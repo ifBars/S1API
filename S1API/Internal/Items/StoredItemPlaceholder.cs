@@ -105,8 +105,8 @@ namespace S1API.Internal.Items
 
         /// <summary>
         /// INTERNAL: Puts <paramref name="icon"/> on the definition's StoredItem when it is the placeholder
-        /// <see cref="Create"/> made for that definition. Shelf copies made before the change keep the old icon until
-        /// the storage draws them again.
+        /// <see cref="Create"/> made for that definition. Only shelf copies made from the prefab after the change get
+        /// the new icon: the game pools and reuses earlier copies, so those keep the old icon until the scene reloads.
         /// </summary>
         /// <returns>True when the definition holds its own placeholder; otherwise false.</returns>
         internal static bool RefreshIcon(S1ItemFramework.ItemDefinition definition, Sprite? icon)
