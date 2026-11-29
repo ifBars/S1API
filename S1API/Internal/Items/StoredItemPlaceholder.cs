@@ -12,7 +12,6 @@ using S1Tiles = ScheduleOne.Tiles;
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
@@ -24,15 +23,8 @@ namespace S1API.Internal.Items
     /// INTERNAL: The StoredItem an item gets when its builder was given none through <c>WithStoredItem</c>.
     /// </summary>
     /// <remarks>
-    /// Every storage with a visualizer (shelves, racks, closets) redraws its contents when a slot changes and reads
-    /// the footprint of each item's StoredItem for that. A bare StoredItem has no footprint tiles, so
-    /// <c>StoredItem.SizeX</c>/<c>SizeY</c> throw inside <c>ItemSlot.SetStoredItem</c>. The drop then stops halfway:
-    /// the item is already in the storage slot, but the inventory never loses it, and every later drop into that
-    /// storage throws the same way.
-    ///
-    /// The placeholder is a copy of a small vanilla item's StoredItem, which keeps its footprint tiles and build
-    /// point. The vanilla model is removed and the item's icon stands in its place as two crossed sprites, so it
-    /// reads from any side of a shelf. Without an icon the item is stored without a visible model.
+    /// Storage visualizers read the StoredItem footprint, which a bare StoredItem lacks. The placeholder is a copy of
+    /// a small vanilla StoredItem with its model replaced by the item icon as two crossed sprites.
     /// </remarks>
     internal static class StoredItemPlaceholder
     {
@@ -50,70 +42,100 @@ namespace S1API.Internal.Items
         private const string IconChildName = "S1API_StoredItemIcon";
 
         private static GameObject? _root;
+        private static bool _loggedMissingTemplate;
 
-        // Item ID -> the icon sprites of its placeholder prefab and the spot they stand on, so a late icon change
-        // reaches shelf copies made after it.
-        private static readonly Dictionary<string, IconStand> IconStands =
-            new Dictionary<string, IconStand>(StringComparer.OrdinalIgnoreCase);
-
-        private sealed class IconStand
-        {
-            internal readonly List<SpriteRenderer> Renderers = new List<SpriteRenderer>(2);
-            internal Bounds Spot;
-        }
+        // Placeholder GameObject instance ID -> the definition it was made for and the spot of the removed model.
+        // A cloned definition can share the prefab, so only the owner may change its icon.
+        private static readonly Dictionary<int, (int OwnerId, Bounds Spot)> Placeholders =
+            new Dictionary<int, (int OwnerId, Bounds Spot)>();
 
         /// <summary>
-        /// INTERNAL: Builds the placeholder StoredItem prefab for an item. Returns null, with an error logged, when no
-        /// vanilla template is available or the copy fails.
+        /// INTERNAL: Builds the placeholder StoredItem prefab for a definition. Returns null, with an error logged,
+        /// when no vanilla template is available or the copy fails.
         /// </summary>
-        internal static S1Storage.StoredItem? Create(string itemId, string? displayName, Sprite? icon)
+        internal static S1Storage.StoredItem? Create(S1ItemFramework.ItemDefinition definition)
         {
+            string itemId = definition.ID;
+            string? displayName = definition.Name;
+            Sprite? icon = definition.Icon;
             var template = FindTemplate(out string templateId);
             if (template == null)
             {
-                Logger.Error(
+                string message =
                     $"No vanilla StoredItem to copy for '{itemId}' (tried {string.Join(", ", TemplateIds)}). " +
-                    "Putting this item into a shelf or closet will throw; give it a StoredItem with WithStoredItem(...).");
+                    "Items built without WithStoredItem(...) will throw when put into a shelf or closet; " +
+                    "give them a StoredItem with WithStoredItem(...).";
+                if (_loggedMissingTemplate)
+                {
+                    Logger.Debug(message);
+                }
+                else
+                {
+                    _loggedMissingTemplate = true;
+                    Logger.Error(message);
+                }
+
                 return null;
             }
 
+            GameObject? copy = null;
             try
             {
-                var copy = Object.Instantiate(template.gameObject, EnsureRoot().transform);
+                copy = Object.Instantiate(template.gameObject, EnsureRoot().transform);
                 copy.name = $"{(string.IsNullOrEmpty(displayName) ? itemId : displayName)}_StoredItem";
 
                 Bounds spot = StripModel(copy);
-                AddIcon(itemId, copy.transform, spot, icon);
+                AddIcon(copy.transform, spot, icon);
 
                 var storedItem = copy.GetComponent<S1Storage.StoredItem>();
-                Logger.Msg(
+                Placeholders[copy.GetInstanceID()] = (definition.GetInstanceID(), spot);
+                Logger.Debug(
                     $"'{itemId}' has no StoredItem of its own; using a copy of '{templateId}' " +
                     (icon != null ? "with the item icon." : "without a model until the item gets an icon."));
                 return storedItem;
             }
             catch (Exception ex)
             {
+                if (copy != null)
+                    Object.Destroy(copy);
                 Logger.Error($"Building the StoredItem placeholder for '{itemId}' from '{templateId}' failed: {ex}");
                 return null;
             }
         }
 
         /// <summary>
-        /// INTERNAL: Puts a new icon on the placeholder prefab of an item, if it has one. Shelf copies made before the
-        /// change keep the old icon until the storage draws them again.
+        /// INTERNAL: Puts <paramref name="icon"/> on the definition's StoredItem when it is the placeholder
+        /// <see cref="Create"/> made for that definition. Shelf copies made before the change keep the old icon until
+        /// the storage draws them again.
         /// </summary>
-        internal static void RefreshIcon(string? itemId, Sprite? icon)
+        /// <returns>True when the definition holds its own placeholder; otherwise false.</returns>
+        internal static bool RefreshIcon(S1ItemFramework.ItemDefinition definition, Sprite? icon)
         {
-            if (string.IsNullOrEmpty(itemId) || !IconStands.TryGetValue(itemId!, out var stand))
-                return;
+            if (definition == null ||
+                !CrossType.Is(definition, out S1ItemFramework.StorableItemDefinition storable))
+                return false;
 
-            for (int i = 0; i < stand.Renderers.Count; i++)
+            var storedItem = storable.StoredItem;
+            if (storedItem == null ||
+                !Placeholders.TryGetValue(storedItem.gameObject.GetInstanceID(), out var placeholder) ||
+                placeholder.OwnerId != definition.GetInstanceID())
+                return false;
+
+            Transform root = storedItem.transform;
+            for (int i = 0; i < root.childCount; i++)
             {
-                if (stand.Renderers[i] != null)
-                    stand.Renderers[i].sprite = icon;
+                Transform child = root.GetChild(i);
+                if (child.name != IconChildName)
+                    continue;
+
+                var renderer = child.GetComponent<SpriteRenderer>();
+                if (renderer == null)
+                    continue;
+                renderer.sprite = icon;
+                PlaceIcon(child, placeholder.Spot, icon);
             }
 
-            PlaceIcon(stand, icon);
+            return true;
         }
 
         /// <summary>
@@ -143,7 +165,7 @@ namespace S1API.Internal.Items
                 var stored = storable.StoredItem;
                 if (FootprintTileCount(stored) <= 0 || BuildPoint(stored) == null)
                 {
-                    Logger.Msg($"Vanilla '{TemplateIds[i]}' StoredItem has no footprint tiles or build point; trying the next one.");
+                    Logger.Debug($"Vanilla '{TemplateIds[i]}' StoredItem has no footprint tiles or build point; trying the next one.");
                     continue;
                 }
 
@@ -162,6 +184,7 @@ namespace S1API.Internal.Items
             // Inactive, so the copies never run Awake themselves; storages instantiate them as prefabs.
             _root = new GameObject("S1API_StoredItemPlaceholders");
             _root.SetActive(false);
+            _root.hideFlags = HideFlags.HideAndDontSave;
             Object.DontDestroyOnLoad(_root);
             return _root;
         }
@@ -205,11 +228,8 @@ namespace S1API.Internal.Items
         /// <summary>
         /// Stands the icon on the spot of the removed model as two crossed sprites.
         /// </summary>
-        private static void AddIcon(string itemId, Transform root, Bounds spot, Sprite? icon)
+        private static void AddIcon(Transform root, Bounds spot, Sprite? icon)
         {
-            var stand = new IconStand { Spot = spot };
-            IconStands[itemId] = stand;
-
             for (int i = 0; i < 2; i++)
             {
                 var child = new GameObject(IconChildName);
@@ -217,30 +237,22 @@ namespace S1API.Internal.Items
                 child.transform.localRotation = Quaternion.Euler(0f, i * 90f, 0f);
                 var sprite = child.AddComponent<SpriteRenderer>();
                 sprite.sprite = icon;
-                stand.Renderers.Add(sprite);
+                PlaceIcon(child.transform, spot, icon);
             }
-
-            PlaceIcon(stand, icon);
         }
 
-        private static void PlaceIcon(IconStand stand, Sprite? icon)
+        private static void PlaceIcon(Transform iconTransform, Bounds spot, Sprite? icon)
         {
-            Bounds spot = stand.Spot;
             Vector2 spriteSize = icon != null ? (Vector2)icon.bounds.size : Vector2.one;
-            float scale = FitScale(spriteSize.x, spriteSize.y, Mathf.Max(spot.size.x, spot.size.z), spot.size.y);
+            // The sprites cross on X and Z, so the narrower side bounds both.
+            float scale = FitScale(spriteSize.x, spriteSize.y, Mathf.Min(spot.size.x, spot.size.z), spot.size.y);
             if (scale <= 0f)
                 scale = 0.1f;
 
             // Bottom of the sprite on the bottom of the removed model.
-            var position = new Vector3(spot.center.x, spot.min.y + spriteSize.y * scale * 0.5f, spot.center.z);
-            for (int i = 0; i < stand.Renderers.Count; i++)
-            {
-                if (stand.Renderers[i] == null)
-                    continue;
-                var transform = stand.Renderers[i].transform;
-                transform.localPosition = position;
-                transform.localScale = Vector3.one * scale;
-            }
+            iconTransform.localPosition =
+                new Vector3(spot.center.x, spot.min.y + spriteSize.y * scale * 0.5f, spot.center.z);
+            iconTransform.localScale = Vector3.one * scale;
         }
 
         private static void Encapsulate(ref Bounds bounds, ref bool has, Matrix4x4 toRoot, Bounds local)
@@ -272,17 +284,14 @@ namespace S1API.Internal.Items
 
         private static Transform? BuildPoint(S1Storage.StoredItem stored) => stored.buildPoint;
 #elif (MONOMELON)
-        private static readonly FieldInfo? PairsField = typeof(S1Storage.StoredItem).GetField(
-            "_coordinateFootprintTilePairs", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-
-        private static readonly FieldInfo? BuildPointField = typeof(S1Storage.StoredItem).GetField(
-            "buildPoint", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-
+        // Both fields are private in the Mono assembly; the IL2CPP interop exposes them directly.
         private static int FootprintTileCount(S1Storage.StoredItem stored) =>
-            PairsField?.GetValue(stored) is ICollection pairs ? pairs.Count : 0;
+            ReflectionUtils.TryGetFieldOrProperty(stored, "_coordinateFootprintTilePairs") is ICollection pairs
+                ? pairs.Count
+                : 0;
 
         private static Transform? BuildPoint(S1Storage.StoredItem stored) =>
-            BuildPointField?.GetValue(stored) as Transform;
+            ReflectionUtils.TryGetFieldOrProperty(stored, "buildPoint") as Transform;
 #endif
     }
 }
