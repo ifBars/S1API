@@ -1,7 +1,9 @@
 #if IL2CPPMELON
+using Il2CppTMPro;
 using S1Dialogue = Il2CppScheduleOne.Dialogue;
 using S1UI = Il2CppScheduleOne.UI;
 #elif MONOMELON
+using TMPro;
 using S1Dialogue = ScheduleOne.Dialogue;
 using S1UI = ScheduleOne.UI;
 #endif
@@ -34,7 +36,16 @@ namespace S1API.Internal.Patches
             AccessTools.FieldRefAccess<S1UI.DialogueCanvas, S1UI.DialogueChoiceEntry>("continueChoice");
         private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, S1Dialogue.DialogueHandler> CurrentHandler =
             AccessTools.FieldRefAccess<S1UI.DialogueCanvas, S1Dialogue.DialogueHandler>("currentHandler");
+        private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, TextMeshProUGUI> DialogueText =
+            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, TextMeshProUGUI>("dialogueText");
 #endif
+
+        /// <summary>
+        /// True when the open canvas reads a continue press: its text is still rolling out or the continue prompt is
+        /// showing. A choice menu, or a node waiting on something else, never reads it.
+        /// </summary>
+        internal static bool AcceptsContinue(S1UI.DialogueCanvas canvas) =>
+            AtContinuePrompt(canvas) || IsRollingOut(canvas);
 
         // Update clears the flag and then sets it from the continue input; the dialogue coroutine reads it after
         // Update in the same frame. A press from code is set here like the player's key, and a held press is
@@ -81,6 +92,21 @@ namespace S1API.Internal.Patches
             var entry = ContinueChoice(canvas);
 #endif
             return entry != null && entry.GameObject != null && entry.GameObject.activeSelf;
+        }
+
+        // RolloutDialogue reveals the node text by raising maxVisibleCharacters from 0 and sets it to the full text
+        // length when the rollout ends or is skipped, before it shows the continue prompt or the choices.
+        private static bool IsRollingOut(S1UI.DialogueCanvas canvas)
+        {
+#if IL2CPPMELON
+            var label = canvas.dialogueText;
+#else
+            var label = DialogueText(canvas);
+#endif
+            if (label == null)
+                return false;
+            string? text = label.text;
+            return text != null && label.maxVisibleCharacters < text.Length;
         }
 
         private static S1Dialogue.DialogueHandler GetHandler(S1UI.DialogueCanvas canvas)

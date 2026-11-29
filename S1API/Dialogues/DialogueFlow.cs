@@ -8,6 +8,7 @@ using ScheduleOne.UI;
 
 using System.Runtime.CompilerServices;
 using S1API.Internal.Dialogues;
+using S1API.Internal.Patches;
 
 namespace S1API.Dialogues
 {
@@ -25,19 +26,21 @@ namespace S1API.Dialogues
         /// Presses continue for the open dialogue, the same as the player pressing the continue key.
         /// </summary>
         /// <remarks>
-        /// The press is applied on the next dialogue canvas update: it skips the text rollout or answers the continue
-        /// prompt, as the player's key would. A continue hold (<c>NPCDialogue.HoldContinue</c>) applies at the continue
-        /// prompt, not to skipping the rollout. A press that is held is dropped, not kept for later.
-        /// Returns false and logs a warning when no dialogue is open.
+        /// The dialogue state is checked when this is called, and the press is applied on the next dialogue canvas
+        /// update: it skips the text rollout or answers the continue prompt, as the player's key would. A continue
+        /// hold (<see cref="global::S1API.Entities.NPCDialogue.HoldContinue"/>) applies at the continue prompt, not to
+        /// skipping the rollout; a queued press that a hold blocks is dropped, not kept for later. The dialogue
+        /// canvas is local UI, so this affects only the local player's dialogue and is safe to poll.
         /// </remarks>
-        /// <returns>True when the press was queued.</returns>
+        /// <returns>
+        /// <see langword="true"/> when the press was queued because a dialogue is open and its text is rolling out or
+        /// its continue prompt is showing. <see langword="false"/> when no dialogue is open, or when the open dialogue
+        /// is showing choices or otherwise not waiting for continue.
+        /// </returns>
         public static bool TryContinue()
         {
-            if (!CanvasOpen())
-            {
-                DialogueHolds.Warn("TryContinue ignored: no dialogue is open.");
+            if (!AcceptsContinue())
                 return false;
-            }
             DialogueHolds.PendingContinue = true;
             return true;
         }
@@ -45,5 +48,9 @@ namespace S1API.Dialogues
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool CanvasOpen() =>
             Singleton<DialogueCanvas>.InstanceExists && Singleton<DialogueCanvas>.Instance.IsOpen;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool AcceptsContinue() =>
+            CanvasOpen() && DialogueFlowPatches.AcceptsContinue(Singleton<DialogueCanvas>.Instance);
     }
 }

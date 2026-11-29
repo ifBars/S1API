@@ -175,16 +175,28 @@ namespace S1API.Entities
         /// Keeps this NPC's dialogue from advancing or ending on continue while <paramref name="hold"/> returns true.
         /// </summary>
         /// <remarks>
-        /// Applies to the player's continue key and to <see cref="S1API.Dialogues.DialogueFlow.TryContinue"/> at the
-        /// continue prompt; skipping the text rollout still works, and so do choices. The continue prompt stays while
-        /// held, and the first press after <paramref name="hold"/> returns false advances the dialogue. A hold that
-        /// throws is logged once and treated as released. Holds are removed when the scene changes. Dispose the result
-        /// to remove the hold earlier.
+        /// <para>
+        /// Applies to the player's continue key and to
+        /// <see cref="global::S1API.Dialogues.DialogueFlow.TryContinue"/> at the continue prompt; skipping the text
+        /// rollout still works, and so do choices. The continue prompt stays while held, and the first press after
+        /// <paramref name="hold"/> returns false advances the dialogue.
+        /// </para>
+        /// <para>
+        /// The hold applies only to conversations with this NPC, and only on this client: the dialogue canvas is local
+        /// UI and holds are not synchronized. Several holds may be active at once; any one returning true holds the
+        /// dialogue. A hold that throws is logged once and removed. Holds are removed when a save loads or the game
+        /// exits to the menu; dispose the result to remove the hold earlier.
+        /// </para>
         /// </remarks>
-        /// <param name="hold">Asked on every continue press of this NPC's dialogue.</param>
-        /// <returns>A handle that removes the hold when disposed.</returns>
-        public IDisposable HoldContinue(Func<bool> hold) =>
-            global::S1API.Internal.Dialogues.DialogueHolds.Add(this, NPC?.ID ?? "an NPC", hold);
+        /// <param name="hold">Asked on every continue press at this NPC's continue prompt; return true to hold.</param>
+        /// <returns>A handle that removes the hold when disposed. Disposing it more than once has no effect.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="hold"/> is null.</exception>
+        public IDisposable HoldContinue(Func<bool> hold)
+        {
+            if (hold == null)
+                throw new ArgumentNullException(nameof(hold));
+            return global::S1API.Internal.Dialogues.DialogueHolds.Add(this, NPC?.ID ?? "an NPC", hold);
+        }
 
         /// <summary>
         /// Shows worldspace dialogue text at the NPC for a duration.

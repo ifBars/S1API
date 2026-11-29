@@ -38,10 +38,12 @@ public sealed class DialogueHoldTests : IDisposable
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("_continuePressed", flags));
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("continueChoice", flags));
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("currentHandler", flags));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("dialogueText", flags));
 #else
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("_continuePressed"));
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("continueChoice"));
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("currentHandler"));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("dialogueText"));
 #endif
     }
 
@@ -64,26 +66,29 @@ public sealed class DialogueHoldTests : IDisposable
         Assert.False(DialogueHolds.IsHeld(o => o == _other));
         hold = false;
         Assert.False(DialogueHolds.IsHeld(o => o == _ray));
-        Assert.Contains(_log, l => l.Message == "Continue on ray is held; the dialogue stays open.");
+        hold = true;
+        Assert.True(DialogueHolds.IsHeld(o => o == _ray));
     }
 
     [Fact]
-    public void BlockAndReleaseAreLoggedOncePerHoldPhase()
+    public void RoutineHoldAndPressStateLogsOnlyAtDebugLevel()
     {
         bool hold = true;
-        DialogueHolds.Add(_ray, "ray", () => hold);
-
-        Assert.True(DialogueHolds.IsHeld(o => o == _ray));
-        Assert.True(DialogueHolds.IsHeld(o => o == _ray));
-        Assert.True(DialogueHolds.IsHeld(o => o == _ray));
+        var handle = DialogueHolds.Add(_ray, "ray", () => hold);
+        DialogueHolds.IsHeld(o => o == _ray);
+        DialogueHolds.IsHeld(o => o == _ray);
         hold = false;
-        Assert.False(DialogueHolds.IsHeld(o => o == _ray));
-        Assert.False(DialogueHolds.IsHeld(o => o == _ray));
-        hold = true;
-        Assert.True(DialogueHolds.IsHeld(o => o == _ray));
+        DialogueHolds.IsHeld(o => o == _ray);
+        DialogueHolds.PendingContinue = true;
+        DialogueHolds.TakePendingContinue();
+        DialogueHolds.PendingContinue = true;
+        DialogueHolds.DropPendingContinue();
+        handle.Dispose();
+        DialogueHolds.Add(_other, "other", () => true);
+        DialogueHolds.ClearForSceneChange();
 
-        Assert.Equal(2, _log.Count(l => l.Message == "Continue on ray is held; the dialogue stays open."));
-        Assert.Single(_log, l => l.Message == "Continue hold on ray released; the press goes through.");
+        Assert.NotEmpty(_log);
+        Assert.All(_log, l => Assert.Equal("debug", l.Level));
     }
 
     [Fact]
@@ -97,11 +102,11 @@ public sealed class DialogueHoldTests : IDisposable
 
         Assert.Equal(0, DialogueHolds.Count);
         Assert.False(DialogueHolds.PendingContinue);
-        Assert.Single(_log, l => l.Message == "Continue holds removed on the scene change: 2.");
+        Assert.False(DialogueHolds.IsHeld(_ => true));
     }
 
     [Fact]
-    public void PendingPressIsDroppedWithALogLine()
+    public void DroppedPendingPressIsNotApplied()
     {
         DialogueHolds.PendingContinue = true;
 
@@ -109,8 +114,6 @@ public sealed class DialogueHoldTests : IDisposable
         DialogueHolds.DropPendingContinue();
 
         Assert.False(DialogueHolds.TakePendingContinue());
-        Assert.Single(_log, l => l.Message == "Continue from code dropped: the dialogue closed before the press was applied.");
-        Assert.DoesNotContain(_log, l => l.Message == "Continue pressed from code.");
     }
 
     [Fact]
@@ -122,17 +125,35 @@ public sealed class DialogueHoldTests : IDisposable
 
         Assert.False(DialogueHolds.IsHeld(o => o == _ray));
         Assert.Equal(0, DialogueHolds.Count);
-        Assert.Single(_log, l => l.Message == "Continue hold on ray removed.");
     }
 
     [Fact]
-    public void ThrowingHoldIsLoggedOnceAndReleased()
+    public void ThrowingConditionIsReportedOnceAndRemoved()
     {
         DialogueHolds.Add(_ray, "ray", () => throw new InvalidOperationException("boom"));
+        DialogueHolds.Add(_other, "other", () => true);
 
         Assert.False(DialogueHolds.IsHeld(o => o == _ray));
         Assert.False(DialogueHolds.IsHeld(o => o == _ray));
-        Assert.Single(_log, l => l.Level == "error" && l.Message.Contains("treated as released"));
+        Assert.True(DialogueHolds.IsHeld(o => o == _other));
+        Assert.Equal(1, DialogueHolds.Count);
+        Assert.Single(_log, l => l.Level == "error");
+    }
+
+    [Fact]
+    public void ThrowingOwnerMatchIsReportedOnceAndRemovesOnlyThatHold()
+    {
+        // Mirrors an NPC destroyed mid-scene: resolving its dialogue handler throws on every press.
+        DialogueHolds.Add(_ray, "ray", () => true);
+        DialogueHolds.Add(_other, "other", () => true);
+        bool Matches(object owner) => owner == _ray ? throw new InvalidOperationException("destroyed") : owner == _other;
+
+        Assert.True(DialogueHolds.IsHeld(Matches));
+        Assert.True(DialogueHolds.IsHeld(Matches));
+        Assert.True(DialogueHolds.IsHeld(Matches));
+
+        Assert.Equal(1, DialogueHolds.Count);
+        Assert.Single(_log, l => l.Level == "error");
     }
 
     [Fact]
@@ -142,7 +163,6 @@ public sealed class DialogueHoldTests : IDisposable
 
         Assert.True(DialogueHolds.TakePendingContinue());
         Assert.False(DialogueHolds.TakePendingContinue());
-        Assert.Single(_log, l => l.Message == "Continue pressed from code.");
     }
 
     [Fact]
@@ -150,8 +170,11 @@ public sealed class DialogueHoldTests : IDisposable
     {
         Assert.Throws<ArgumentNullException>(() => DialogueHolds.Add(_ray, "ray", null!));
         Assert.Throws<ArgumentNullException>(() => DialogueHolds.Add(null!, "ray", () => true));
+        var dialogue = new global::S1API.Entities.NPCDialogue(null!);
+        var ex = Assert.Throws<ArgumentNullException>(() => dialogue.HoldContinue(null!));
+        Assert.Equal("hold", ex.ParamName);
+        Assert.Equal(0, DialogueHolds.Count);
     }
-
     [Fact]
     public void PublicSurfaceExists()
     {
