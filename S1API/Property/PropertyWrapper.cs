@@ -96,7 +96,9 @@ namespace S1API.Property
         /// Represents the maximum number of employees that can be allocated to the property.
         /// This property is both readable and writable, allowing for dynamic configuration
         /// of employee capacity based on the property's current requirements or constraints.
-        /// Raising it adds employee idle points first, so the next hire has one (see <see cref="EnsureEmployeeIdlePoints"/>).
+        /// Raising it above the property's idle point count first adds points that copy the last one, so every
+        /// employee hired into the new slots has one (see <see cref="EnsureEmployeeIdlePoints"/>). Employees already
+        /// assigned keep their points, and lowering it removes none.
         /// </summary>
         public override int EmployeeCapacity
         {

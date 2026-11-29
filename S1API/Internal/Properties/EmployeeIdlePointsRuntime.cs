@@ -70,7 +70,7 @@ namespace S1API.Internal.Properties
                 points[i] = NewPoint(holder, i, position, rotation);
             property.EmployeeIdlePoints = points;
 
-            Logger.Msg($"{Describe(property)}: added {missing} employee idle point(s) for {reason}, {points.Length} in total.");
+            Logger.Debug($"{Describe(property)}: added {missing} employee idle point(s) for {reason}, {points.Length} in total.");
             return missing;
         }
 
@@ -81,7 +81,7 @@ namespace S1API.Internal.Properties
         {
             if (property == null)
             {
-                Logger.Error("AddEmployeeIdlePoint: there is no property; no point added.");
+                Logger.Warning("AddEmployeeIdlePoint: the property wrapper has no game property; no point added.");
                 return null;
             }
 
@@ -92,7 +92,7 @@ namespace S1API.Internal.Properties
             points[have] = point;
             property.EmployeeIdlePoints = points;
 
-            Logger.Msg($"{Describe(property)}: idle point #{have} added at {position}, {points.Length} in total.");
+            Logger.Debug($"{Describe(property)}: idle point #{have} added at {position}, {points.Length} in total.");
             return point;
         }
 

@@ -39,7 +39,11 @@ public sealed class EmployeeIdlePointTests
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-        Assert.NotNull(typeof(S1Employees.Employee).GetMethod("AssignProperty", flags));
+        MethodInfo? target = typeof(S1Employees.Employee).GetMethod("AssignProperty", flags);
+
+        Assert.NotNull(target);
+        // Harmony binds the prefix's `prop` argument by parameter name.
+        Assert.Equal("prop", target!.GetParameters()[0].Name);
     }
 
     [Fact]
