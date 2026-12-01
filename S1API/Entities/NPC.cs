@@ -4714,6 +4714,10 @@ namespace S1API.Entities
         {
             try
             {
+                // Clients observing at spawn already agree with this state, through native
+                // OnSpawnServer or their own RelationData.Init. Anything restored or defaulted
+                // below has to be sent to them.
+                var relationshipAtSpawn = NPCRelationshipReplication.State.Of(S1NPC);
                 RestoreLoadedRelationship();
 
                 // Ensure NPCAwareness.Responses reference is valid after spawn
@@ -4880,6 +4884,15 @@ namespace S1API.Entities
                 {
                     // NPC was loaded from save, relationship data is already initialized, mark as complete
                     _relationshipDataAppliedFromPrefab = true;
+                }
+
+                try
+                {
+                    NPCRelationshipReplication.SendChangesToObservers(S1NPC, relationshipAtSpawn);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warning($"[NPC] FinalizeNetworkSpawn: Failed to send relationship defaults to clients for '{GetSafeNpcId()}': {ex.Message}");
                 }
 
                 _relationship?.EnsureUnlockedHook();

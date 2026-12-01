@@ -62,6 +62,8 @@
         <Reference Include="$(Il2CppAssembliesPath)\UnityEngine.AIModule.dll" />
 
         <Reference Include="$(Il2CppAssembliesPath)\Il2CppFishNet.Runtime.dll" />
+        <!-- Aliased so its HashSet<T> does not collide with System.Collections.Generic. -->
+        <Reference Include="$(Il2CppAssembliesPath)\Il2CppSystem.Core.dll" Aliases="Il2CppSystemCore" />
     </ItemGroup>
 
     <!-- Mono Specific Deps -->
