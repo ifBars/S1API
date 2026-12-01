@@ -39,6 +39,9 @@ env:
 jobs:
   publish-release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.metadata.outputs.tag }}
+      badge_base_branch: ${{ steps.metadata.outputs.prerelease == 'true' && 'beta' || 'stable' }}
     steps:
       - name: Resolve release metadata
         id: metadata
@@ -497,3 +500,16 @@ jobs:
       - name: Skip external prerelease uploads
         if: ${{ steps.metadata.outputs.prerelease == 'true' }}
         run: echo "::notice::Experimental releases are published to GitHub only; Nexus Mods and Thunderstore uploads are disabled."
+
+  # A release created with GITHUB_TOKEN does not trigger `release` workflows, so the
+  # attestation is called directly once the release exists.
+  mlvscan-attestation:
+    needs: publish-release
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/mlvscan-attestation.yml
+    with:
+      tag: ${{ needs.publish-release.outputs.tag }}
+      badge_base_branch: ${{ needs.publish-release.outputs.badge_base_branch }}
+    secrets: inherit

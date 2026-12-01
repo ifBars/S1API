@@ -1,13 +1,33 @@
 name: MLVScan Attestation
 
 on:
+  # Called by publish-github-release.yml after it publishes a release. Its releases are
+  # created with GITHUB_TOKEN, which does not trigger `release` events.
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build and attest
+        required: true
+        type: string
+      badge_base_branch:
+        description: Branch that receives the README badge pull request
+        required: true
+        type: string
   workflow_dispatch:
-  release:
-    types:
-      - published
+    inputs:
+      tag:
+        description: Release tag to build and attest (for example v3.2.4). Leave empty to use the selected ref.
+        required: false
+        type: string
+      badge_base_branch:
+        description: Branch that receives the README badge pull request
+        required: false
+        default: stable
+        type: string
 
 permissions:
   contents: write
+  pull-requests: write
 
 env:
   MLVSCAN_API_BASE_URL: ${{ vars.MLVSCAN_API_BASE_URL }}
@@ -19,11 +39,16 @@ jobs:
       - name: Resolve checkout ref
         id: ref
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BADGE_BASE: ${{ inputs.badge_base_branch }}
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            target_ref="${{ github.event.release.target_commitish }}"
+          if [[ -n "$INPUT_TAG" ]]; then
+            target_ref="$INPUT_TAG"
+            canonical_source_url="https://github.com/${{ github.repository }}/releases/tag/${INPUT_TAG}"
           else
             target_ref="${{ github.ref_name }}"
+            canonical_source_url=""
           fi
 
           if [[ -z "$target_ref" ]]; then
@@ -32,6 +57,8 @@ jobs:
           fi
 
           echo "target_ref=${target_ref}" >> "$GITHUB_OUTPUT"
+          echo "canonical_source_url=${canonical_source_url}" >> "$GITHUB_OUTPUT"
+          echo "badge_base_branch=${INPUT_BADGE_BASE:-stable}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout S1API
         uses: actions/checkout@v4
@@ -144,10 +171,9 @@ jobs:
         id: metadata
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            canonical_source_url="${{ github.event.release.html_url }}"
-          else
-            canonical_source_url="https://github.com/${{ github.repository }}/commit/${{ github.sha }}"
+          canonical_source_url="${{ steps.ref.outputs.canonical_source_url }}"
+          if [[ -z "$canonical_source_url" ]]; then
+            canonical_source_url="https://github.com/${{ github.repository }}/commit/$(git rev-parse HEAD)"
           fi
 
           echo "canonical_source_url=${canonical_source_url}" >> "$GITHUB_OUTPUT"
@@ -319,8 +345,28 @@ jobs:
           echo "publication_status=${publication_status}" >> "$GITHUB_OUTPUT"
 
       - name: Update README attestation badge
+        id: badge
         shell: bash
+        env:
+          BASE_BRANCH: ${{ steps.ref.outputs.badge_base_branch }}
+          UPDATE_BRANCH: automation/mlvscan-badge-${{ steps.ref.outputs.badge_base_branch }}
         run: |
+          if [[ -z "${{ steps.publish.outputs.badge_url }}" || -z "${{ steps.publish.outputs.public_url }}" ]]; then
+            echo "::error::Published attestation did not include a badge URL and public URL"
+            exit 1
+          fi
+
+          if ! git ls-remote --exit-code --heads origin "$BASE_BRANCH" >/dev/null 2>&1; then
+            echo "::warning::Skipping README badge update because origin/${BASE_BRANCH} does not exist"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The build ran from the release tag; the badge change is based on the
+          # current tip of the target branch instead.
+          git fetch --quiet origin "$BASE_BRANCH"
+          git checkout --force -B "$UPDATE_BRANCH" "origin/${BASE_BRANCH}"
+
           badge_markdown="[![MLVScan Attestation](${{ steps.publish.outputs.badge_url }}?corners=flat)](${{ steps.publish.outputs.public_url }})"
 
           if grep -q '^\[!\[MLVScan Attestation\]' README.md; then
@@ -365,33 +411,53 @@ jobs:
             mv README.md.tmp README.md
           fi
 
-      - name: Commit README badge update
-        shell: bash
-        run: |
-          case "${{ steps.ref.outputs.target_ref }}" in
-            agent/*|automation/*|dependabot/*|feat/*|fix/*|hotfix/*|release/*)
-              ;;
-            *)
-              echo "::notice::Skipping README badge push because the target branch requires the documentation check"
-              exit 0
-              ;;
-          esac
-
-          if git diff --quiet README.md; then
+          if git diff --quiet -- README.md; then
             echo "README badge already up to date"
-            exit 0
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff -- README.md
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-          if ! git ls-remote --exit-code --heads origin "${{ steps.ref.outputs.target_ref }}" >/dev/null 2>&1; then
-            echo "::warning::Skipping README push because origin/${{ steps.ref.outputs.target_ref }} does not exist as a branch"
-            exit 0
-          fi
-
+      - name: Open README badge pull request
+        if: steps.badge.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_BRANCH: ${{ steps.ref.outputs.badge_base_branch }}
+          UPDATE_BRANCH: automation/mlvscan-badge-${{ steps.ref.outputs.badge_base_branch }}
+          VERSION: ${{ steps.artifact.outputs.version }}
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add README.md
-          git commit -m "chore: update MLVScan attestation badge [skip ci]"
-          git push origin "HEAD:${{ steps.ref.outputs.target_ref }}"
+          git commit -m "chore: update MLVScan attestation badge for ${VERSION}"
+
+          REMOTE_SHA=$(git ls-remote --heads origin "refs/heads/$UPDATE_BRANCH" | cut -f1)
+          if [ -n "$REMOTE_SHA" ]; then
+            git push --force-with-lease="refs/heads/$UPDATE_BRANCH:$REMOTE_SHA" origin "HEAD:$UPDATE_BRANCH"
+          else
+            git push origin "HEAD:$UPDATE_BRANCH"
+          fi
+
+          EXISTING_PR=$(gh pr list \
+            --repo "${{ github.repository }}" \
+            --base "$BASE_BRANCH" \
+            --head "$UPDATE_BRANCH" \
+            --state open \
+            --json url \
+            --jq '.[0].url')
+
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Updated existing MLVScan badge pull request: $EXISTING_PR"
+          else
+            gh pr create \
+              --repo "${{ github.repository }}" \
+              --base "$BASE_BRANCH" \
+              --head "$UPDATE_BRANCH" \
+              --title "chore: update MLVScan attestation badge for ${VERSION}" \
+              --body "Automated MLVScan attestation badge update for S1API ${VERSION} ([attestation](${{ steps.publish.outputs.public_url }})), generated by [workflow run ${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+          fi
 
       - name: Write workflow summary
         shell: bash
