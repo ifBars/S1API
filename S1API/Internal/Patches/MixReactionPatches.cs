@@ -155,9 +155,8 @@ namespace S1API.Internal.Patches
         {
             try
             {
-                S1Product.ProductDefinition? source =
-                    S1Registry.GetItem(productID) as S1Product.ProductDefinition;
-                if (source == null || !CustomProductDefinitionRegistry.TryGetMetadata(source, out CustomProductDefinitionMetadata? metadata))
+                if (!NativeRegistryLookup.TryGet(productID, out S1Product.ProductDefinition source) ||
+                    !CustomProductDefinitionRegistry.TryGetMetadata(source, out CustomProductDefinitionMetadata? metadata))
                     return true;
 
                 if (!ProductMixingProfiles.TryGet(metadata!.ProductKind.Id, out ProductMixingProfile? profile))
@@ -371,8 +370,8 @@ namespace S1API.Internal.Patches
         [HarmonyPrefix]
         private static void FinishAndNameMix_Prefix(string productID, ref string mixID)
         {
-            S1Product.ProductDefinition? source = S1Registry.GetItem(productID) as S1Product.ProductDefinition;
-            if (source == null || !CustomProductDefinitionRegistry.TryGetMetadata(source, out CustomProductDefinitionMetadata? metadata))
+            if (!NativeRegistryLookup.TryGet(productID, out S1Product.ProductDefinition source) ||
+                !CustomProductDefinitionRegistry.TryGetMetadata(source, out CustomProductDefinitionMetadata? metadata))
                 return;
             if (ProductMixingProfiles.TryGet(metadata!.ProductKind.Id, out _) &&
                 !CustomProductMixingIdentity.IsGeneratedIdForSource(productID, mixID))
@@ -389,8 +388,8 @@ namespace S1API.Internal.Patches
         [HarmonyPrefix]
         private static void SendFinishAndNameMix_Prefix(string productID, ref string mixID)
         {
-            S1Product.ProductDefinition? source = S1Registry.GetItem(productID) as S1Product.ProductDefinition;
-            if (source == null || !CustomProductDefinitionRegistry.TryGetMetadata(source, out CustomProductDefinitionMetadata? metadata))
+            if (!NativeRegistryLookup.TryGet(productID, out S1Product.ProductDefinition source) ||
+                !CustomProductDefinitionRegistry.TryGetMetadata(source, out CustomProductDefinitionMetadata? metadata))
                 return;
             if (ProductMixingProfiles.TryGet(metadata!.ProductKind.Id, out _) &&
                 !CustomProductMixingIdentity.IsGeneratedIdForSource(productID, mixID))
