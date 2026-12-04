@@ -364,7 +364,10 @@ namespace S1API.Items
                 root.hideFlags = HideFlags.HideAndDontSave;
                 Object.DontDestroyOnLoad(root);
 
-                // Place it far below the world; keep it active so instantiated prefabs remain active by default.
+                // Keep the root inactive so cached station-item clones behave like prefab assets: their
+                // scripts never run outside a station. Object.Instantiate preserves each clone's own
+                // activeSelf, so station instances are still active once parented under an active station.
+                root.SetActive(false);
                 root.transform.position = new Vector3(0f, -10000f, 0f);
 
                 _stationItemRoot = root;
