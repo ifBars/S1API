@@ -26,6 +26,7 @@ using System.IO;
 using MelonLoader;
 using S1API.Entities;
 using S1API.Internal.Abstraction;
+using S1API.Internal.Localization;
 using S1API.Internal.Utils;
 using S1API.Quests.Constants;
 using S1API.Saveables;
@@ -74,7 +75,14 @@ namespace S1API.Quests
         [SaveableField("QuestData")]
         private readonly QuestData _questData;
 
-        internal string? SaveFolder => S1Quest.SaveFolderName;
+        internal string? SaveFolder => GetSaveFolderName(S1Quest);
+
+        /// <summary>
+        /// INTERNAL: Folder name for this quest's S1API sidecar data. Game 0.4.8 removed <c>Quest.SaveFolderName</c>;
+        /// this keeps the 0.4.7 name (<c>Quest_</c> plus the first six GUID characters) so existing saves resolve.
+        /// </summary>
+        internal static string GetSaveFolderName(S1Quests.Quest quest) =>
+            "Quest_" + quest.GUID.ToString().Substring(0, 6);
         /// <summary>
         /// Optional icon sprite to display for the quest.
         /// Override to use a custom icon loaded at runtime (e.g., from a file).
@@ -101,6 +109,9 @@ namespace S1API.Quests
 #elif IL2CPPMELON
             S1Quest.title = Title;
 #endif
+            // Game 0.4.8 resolves quest text through Unity Localization; S1API quests supply plain strings.
+            TextOverrides.Set(S1Quest, TextOverrides.Slot.Name, Title);
+            TextOverrides.Set(S1Quest, TextOverrides.Slot.Description, Description);
             S1Quest.onActiveState = new UnityEvent();
             S1Quest.onComplete = new UnityEvent();
             S1Quest.onInitialComplete = new UnityEvent();
@@ -180,7 +191,7 @@ namespace S1API.Quests
             base.CreateInternal();
 
             // Initialize the quest
-            S1Quest.InitializeQuest(Title, Description, Array.Empty<S1Data.QuestEntryData>(), S1Quest?.StaticGUID);
+            S1Quest.InitializeQuest(S1Quest.StaticGUID ?? string.Empty);
 
             if (AutoBegin)
                 S1Quest?.Begin();
@@ -188,7 +199,7 @@ namespace S1API.Quests
 
         internal override void SaveInternal(string folderPath, ref List<string> extraSaveables)
         {
-            string questDataPath = Path.Combine(folderPath, S1Quest.SaveFolderName);
+            string questDataPath = Path.Combine(folderPath, GetSaveFolderName(S1Quest));
             if (!Directory.Exists(questDataPath))
                 Directory.CreateDirectory(questDataPath);
 

@@ -104,7 +104,8 @@ namespace S1API.Conditions
         {
             S1Quests.QuestStateSetter questStateSetter = new S1Quests.QuestStateSetter
             {
-                QuestName = questData.S1Quest.Title,
+                // Native QuestStateSetter resolves quests by EnglishTitle (S1API quests return their plain title).
+                QuestName = questData.S1Quest.EnglishTitle,
             };
 
             if (questAction.HasValue)

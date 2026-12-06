@@ -66,10 +66,7 @@ namespace S1API.Internal.Patches
                 };
 
                 foreach (var path in approved)
-                {
-                    if (!saveManager.ApprovedBaseLevelPaths.Contains(path))
-                        saveManager.ApprovedBaseLevelPaths.Add(path);
-                }
+                    global::S1API.Internal.Persistence.SaveApprovals.Approve(saveManager, path);
 
                 var questsPath = Path.Combine(saveFolderPath, "Modded", "Quests");
                 Directory.CreateDirectory(questsPath);
@@ -83,17 +80,18 @@ namespace S1API.Internal.Patches
                         if (string.IsNullOrEmpty(dirName))
                             continue;
 
-                        var guidStr = dirName.StartsWith("Quest_") && dirName.Length > 6 ? dirName.Substring(6) : string.Empty;
+                        // Compare with the same name SaveInternal writes. The old check compared the six-character
+                        // folder suffix with the full StaticGUID, which never matched and deleted live quest folders
+                        // before they were rewritten.
                         var stillActive = false;
-                        if (!string.IsNullOrEmpty(guidStr))
+                        foreach (var quest in QuestManager.Quests)
                         {
-                            foreach (var quest in QuestManager.Quests)
-                            {
-                                if (quest == null || quest.S1Quest == null || quest.S1Quest.StaticGUID != guidStr)
-                                    continue;
-                                stillActive = true;
-                                break;
-                            }
+                            if (quest?.S1Quest == null)
+                                continue;
+                            if (!string.Equals(Quest.GetSaveFolderName(quest.S1Quest), dirName, StringComparison.Ordinal))
+                                continue;
+                            stillActive = true;
+                            break;
                         }
 
                         if (stillActive) continue;

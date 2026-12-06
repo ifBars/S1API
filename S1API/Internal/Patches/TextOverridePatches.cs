@@ -18,7 +18,9 @@ using S1API.Internal.Localization;
 namespace S1API.Internal.Patches
 {
     // Each target type has its own patch class: MelonLoader applies patch classes independently, so a target that
-    // fails to resolve on a future game build only disables that one override.
+    // fails to resolve on a future game build only disables that one override. Getters use skipping prefixes rather
+    // than postfixes: an object S1API builds in code may lack the localized backing data the original getter
+    // dereferences, and a postfix never runs when the original throws.
 
     /// <summary>
     /// INTERNAL: Returns S1API plain-string names and descriptions for custom item definitions.
@@ -27,23 +29,23 @@ namespace S1API.Internal.Patches
     internal static class ItemDefinitionTextPatches
     {
         [HarmonyPatch(nameof(S1CoreItems.BaseItemDefinition.Name), MethodType.Getter)]
-        [HarmonyPostfix]
-        private static void NamePostfix(S1CoreItems.BaseItemDefinition __instance, ref string __result)
+        [HarmonyPrefix]
+        private static bool NamePrefix(S1CoreItems.BaseItemDefinition __instance, ref string __result)
         {
-            if (TextOverrides.IsEmpty)
-                return;
-            if (TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
-                __result = text;
+            if (TextOverrides.IsEmpty || !TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
+                return true;
+            __result = text;
+            return false;
         }
 
         [HarmonyPatch(nameof(S1CoreItems.BaseItemDefinition.Description), MethodType.Getter)]
-        [HarmonyPostfix]
-        private static void DescriptionPostfix(S1CoreItems.BaseItemDefinition __instance, ref string __result)
+        [HarmonyPrefix]
+        private static bool DescriptionPrefix(S1CoreItems.BaseItemDefinition __instance, ref string __result)
         {
-            if (TextOverrides.IsEmpty)
-                return;
-            if (TextOverrides.TryGet(__instance, TextOverrides.Slot.Description, out var text))
-                __result = text;
+            if (TextOverrides.IsEmpty || !TextOverrides.TryGet(__instance, TextOverrides.Slot.Description, out var text))
+                return true;
+            __result = text;
+            return false;
         }
     }
 
@@ -54,13 +56,13 @@ namespace S1API.Internal.Patches
     internal static class EffectTextPatches
     {
         [HarmonyPatch(nameof(S1Effects.Effect.Name), MethodType.Getter)]
-        [HarmonyPostfix]
-        private static void NamePostfix(S1Effects.Effect __instance, ref string __result)
+        [HarmonyPrefix]
+        private static bool NamePrefix(S1Effects.Effect __instance, ref string __result)
         {
-            if (TextOverrides.IsEmpty)
-                return;
-            if (TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
-                __result = text;
+            if (TextOverrides.IsEmpty || !TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
+                return true;
+            __result = text;
+            return false;
         }
     }
 
@@ -75,23 +77,23 @@ namespace S1API.Internal.Patches
     internal static class QuestTextPatches
     {
         [HarmonyPatch(nameof(S1Quests.Quest.DisplayTitle), MethodType.Getter)]
-        [HarmonyPostfix]
-        private static void DisplayTitlePostfix(S1Quests.Quest __instance, ref string __result)
+        [HarmonyPrefix]
+        private static bool DisplayTitlePrefix(S1Quests.Quest __instance, ref string __result)
         {
-            if (TextOverrides.IsEmpty)
-                return;
-            if (TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
-                __result = text;
+            if (TextOverrides.IsEmpty || !TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
+                return true;
+            __result = text;
+            return false;
         }
 
         [HarmonyPatch(nameof(S1Quests.Quest.DisplayDescription), MethodType.Getter)]
-        [HarmonyPostfix]
-        private static void DisplayDescriptionPostfix(S1Quests.Quest __instance, ref string __result)
+        [HarmonyPrefix]
+        private static bool DisplayDescriptionPrefix(S1Quests.Quest __instance, ref string __result)
         {
-            if (TextOverrides.IsEmpty)
-                return;
-            if (TextOverrides.TryGet(__instance, TextOverrides.Slot.Description, out var text))
-                __result = text;
+            if (TextOverrides.IsEmpty || !TextOverrides.TryGet(__instance, TextOverrides.Slot.Description, out var text))
+                return true;
+            __result = text;
+            return false;
         }
 
         [HarmonyPatch(nameof(S1Quests.Quest.EnglishTitle), MethodType.Getter)]
@@ -114,13 +116,13 @@ namespace S1API.Internal.Patches
     internal static class QuestEntryTextPatches
     {
         [HarmonyPatch(nameof(S1Quests.QuestEntry.DisplayTitle), MethodType.Getter)]
-        [HarmonyPostfix]
-        private static void DisplayTitlePostfix(S1Quests.QuestEntry __instance, ref string __result)
+        [HarmonyPrefix]
+        private static bool DisplayTitlePrefix(S1Quests.QuestEntry __instance, ref string __result)
         {
-            if (TextOverrides.IsEmpty)
-                return;
-            if (TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
-                __result = text;
+            if (TextOverrides.IsEmpty || !TextOverrides.TryGet(__instance, TextOverrides.Slot.Name, out var text))
+                return true;
+            __result = text;
+            return false;
         }
     }
 

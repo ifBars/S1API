@@ -3,6 +3,7 @@ using System.IO;
 using HarmonyLib;
 using Newtonsoft.Json;
 using S1API.Internal.Abstraction;
+using S1API.Internal.Persistence;
 using S1API.Saveables;
 
 #if (IL2CPPMELON)
@@ -47,10 +48,8 @@ namespace S1API.Internal.Patches
 				var saveManager = S1Persistence.SaveManager.Instance;
 				string approvedModded = "Modded";
 				string approvedFolder = Path.Combine("Modded", "Saveables");
-				if (!saveManager.ApprovedBaseLevelPaths.Contains(approvedModded))
-					saveManager.ApprovedBaseLevelPaths.Add(approvedModded);
-				if (!saveManager.ApprovedBaseLevelPaths.Contains(approvedFolder))
-					saveManager.ApprovedBaseLevelPaths.Add(approvedFolder);
+				SaveApprovals.Approve(saveManager, approvedModded);
+				SaveApprovals.Approve(saveManager, approvedFolder);
 
 				string basePath = Path.Combine(saveFolderPath, "Modded", "Saveables");
 				Directory.CreateDirectory(basePath);

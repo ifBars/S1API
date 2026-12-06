@@ -5,6 +5,7 @@ using S1Quests = ScheduleOne.Quests;
 #endif
 
 using System;
+using S1API.Internal.Localization;
 using System.Collections;
 using MelonLoader;
 using S1API.Entities;
@@ -55,8 +56,16 @@ namespace S1API.Quests
         /// </summary>
         public string Title
         {
-            get => S1QuestEntry.Title;
-            set => S1QuestEntry.SetEntryTitle(value);
+            get => S1QuestEntry.DisplayTitle;
+            set
+            {
+                // Game 0.4.8 removed SetEntryTitle; entry titles are localized, so S1API holds the plain string and
+                // refreshes the same UI the native title-replacement path refreshes.
+                TextOverrides.Set(S1QuestEntry, TextOverrides.Slot.Name, value);
+                S1QuestEntry.ParentQuest?.UpdateHUDUI();
+                if (S1QuestEntry.PoI != null)
+                    S1QuestEntry.PoI.SetMainText(S1QuestEntry.DisplayTitle);
+            }
         }
 
         /// <summary>
