@@ -24,6 +24,12 @@ on:
 permissions:
   contents: write
 
+# Runs for the same tag replace the release zip. Serialize them so the DLLs one run
+# attests are the DLLs left in the published release.
+concurrency:
+  group: publish-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
   NEXUSMODS_FILE_GROUP_ID: ${{ secrets.NEXUSMODS_FILE_GROUP_ID || vars.NEXUSMODS_FILE_GROUP_ID }}
@@ -332,6 +338,8 @@ jobs:
           path: artifacts/build/*.dll
           if-no-files-found: error
           retention-days: 7
+          # A re-run attempt uploads the same artifact name again.
+          overwrite: true
 
       - name: Publish or update GitHub release
         id: github-release

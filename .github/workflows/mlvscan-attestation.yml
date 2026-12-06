@@ -59,8 +59,8 @@ jobs:
           # The signed OIDC token names the ref this run was triggered for. Only
           # declare the release URL when that ref is the tag, otherwise MLVScan
           # binds the attestation to the signed commit instead.
-          if [[ "${{ github.ref }}" == "refs/tags/${INPUT_TAG}" ]]; then
-            canonical_source_url="https://github.com/${{ github.repository }}/releases/tag/${INPUT_TAG}"
+          if [[ "$GITHUB_REF" == "refs/tags/${INPUT_TAG}" ]]; then
+            canonical_source_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${INPUT_TAG}"
           else
             canonical_source_url=""
           fi
@@ -152,7 +152,7 @@ jobs:
             fi
 
             echo "::group::Attest ${display_name}"
-            oidc_token=$(request_oidc_token)
+            oidc_token=$(request_oidc_token) || return 1
 
             status_code=$(curl --silent --show-error \
               -o upload.json -w "%{http_code}" \
@@ -291,17 +291,28 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           }
 
-          attest mono release-dlls/S1API.Mono.MelonLoader.dll s1api/mono "S1API MonoMelon ${VERSION}"
-          attest il2cpp release-dlls/S1API.Il2Cpp.MelonLoader.dll s1api/il2cpp "S1API Il2CppMelon ${VERSION}"
+          # Each runtime is attested on its own, so one failure still publishes and
+          # badges the other. Every check in attest() returns explicitly, because
+          # errexit does not apply inside a function called from `||`.
+          failed=()
+          attest mono release-dlls/S1API.Mono.MelonLoader.dll s1api/mono "S1API MonoMelon ${VERSION}" || failed+=(mono)
+          attest il2cpp release-dlls/S1API.Il2Cpp.MelonLoader.dll s1api/il2cpp "S1API Il2CppMelon ${VERSION}" || failed+=(il2cpp)
+          echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"
+          if (( ${#failed[@]} > 0 )); then
+            echo "::error::Attestation failed for: ${failed[*]}"
+          fi
 
       - name: Update README attestation badges
         id: badge
+        if: steps.attest.outputs.mono_public_url != '' || steps.attest.outputs.il2cpp_public_url != ''
         shell: bash
         env:
           BASE_BRANCH: ${{ steps.ref.outputs.badge_base_branch }}
           UPDATE_BRANCH: automation/mlvscan-badge-${{ steps.ref.outputs.badge_base_branch }}
-          MONO_BADGE: "[![MLVScan Attestation (Mono)](${{ steps.attest.outputs.mono_badge_url }}?corners=flat)](${{ steps.attest.outputs.mono_public_url }})"
-          IL2CPP_BADGE: "[![MLVScan Attestation (IL2CPP)](${{ steps.attest.outputs.il2cpp_badge_url }}?corners=flat)](${{ steps.attest.outputs.il2cpp_public_url }})"
+          MONO_BADGE_URL: ${{ steps.attest.outputs.mono_badge_url }}
+          MONO_PUBLIC_URL: ${{ steps.attest.outputs.mono_public_url }}
+          IL2CPP_BADGE_URL: ${{ steps.attest.outputs.il2cpp_badge_url }}
+          IL2CPP_PUBLIC_URL: ${{ steps.attest.outputs.il2cpp_public_url }}
         run: |
           if ! git ls-remote --exit-code --heads origin "$BASE_BRANCH" >/dev/null 2>&1; then
             echo "::warning::Skipping README badge update because origin/${BASE_BRANCH} does not exist"
@@ -314,12 +325,29 @@ jobs:
           git fetch --quiet origin "$BASE_BRANCH"
           git checkout --force -B "$UPDATE_BRANCH" "origin/${BASE_BRANCH}"
 
+          # A runtime whose attestation failed keeps its current badge. The old
+          # single "MLVScan Attestation" badge was the Mono one.
+          if [[ -n "$MONO_PUBLIC_URL" ]]; then
+            mono_line="[![MLVScan Attestation (Mono)](${MONO_BADGE_URL}?corners=flat)](${MONO_PUBLIC_URL})"
+          else
+            mono_line=$(grep -m1 -E '^\[!\[MLVScan Attestation( \(Mono\))?\]' README.md || true)
+          fi
+          if [[ -n "$IL2CPP_PUBLIC_URL" ]]; then
+            il2cpp_line="[![MLVScan Attestation (IL2CPP)](${IL2CPP_BADGE_URL}?corners=flat)](${IL2CPP_PUBLIC_URL})"
+          else
+            il2cpp_line=$(grep -m1 -E '^\[!\[MLVScan Attestation \(IL2CPP\)\]' README.md || true)
+          fi
+
           if grep -q '^\[!\[MLVScan Attestation' README.md; then
-            # Replace every existing MLVScan badge (including the old single Mono
-            # badge) with the Mono and IL2CPP pair, at the first badge's position.
-            awk -v mono="$MONO_BADGE" -v il2cpp="$IL2CPP_BADGE" '
+            # Replace every existing MLVScan badge with the Mono and IL2CPP pair,
+            # at the first badge's position.
+            awk -v mono="$mono_line" -v il2cpp="$il2cpp_line" '
               /^\[!\[MLVScan Attestation/ {
-                if (!written) { print mono; print il2cpp; written = 1 }
+                if (!written) {
+                  if (mono != "") print mono
+                  if (il2cpp != "") print il2cpp
+                  written = 1
+                }
                 next
               }
               { print }
@@ -356,9 +384,12 @@ jobs:
               }
             ' README.md | head -1)
 
-            awk -v line="$insert_after" -v mono="$MONO_BADGE" -v il2cpp="$IL2CPP_BADGE" '
+            awk -v line="$insert_after" -v mono="$mono_line" -v il2cpp="$il2cpp_line" '
               { print }
-              NR == line { print mono; print il2cpp }
+              NR == line {
+                if (mono != "") print mono
+                if (il2cpp != "") print il2cpp
+              }
             ' README.md > README.md.tmp
             mv README.md.tmp README.md
           fi
@@ -379,6 +410,8 @@ jobs:
           BASE_BRANCH: ${{ steps.ref.outputs.badge_base_branch }}
           UPDATE_BRANCH: automation/mlvscan-badge-${{ steps.ref.outputs.badge_base_branch }}
           VERSION: ${{ steps.ref.outputs.version }}
+          MONO_PUBLIC_URL: ${{ steps.attest.outputs.mono_public_url }}
+          IL2CPP_PUBLIC_URL: ${{ steps.attest.outputs.il2cpp_public_url }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -393,7 +426,7 @@ jobs:
           fi
 
           EXISTING_PR=$(gh pr list \
-            --repo "${{ github.repository }}" \
+            --repo "$GITHUB_REPOSITORY" \
             --base "$BASE_BRANCH" \
             --head "$UPDATE_BRANCH" \
             --state open \
@@ -403,13 +436,27 @@ jobs:
           if [ -n "$EXISTING_PR" ]; then
             echo "Updated existing MLVScan badge pull request: $EXISTING_PR"
           else
+            links=()
+            [[ -n "$MONO_PUBLIC_URL" ]] && links+=("[Mono](${MONO_PUBLIC_URL})")
+            [[ -n "$IL2CPP_PUBLIC_URL" ]] && links+=("[IL2CPP](${IL2CPP_PUBLIC_URL})")
+            run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            joined=$(IFS=,; echo "${links[*]}" | sed 's/,/, /g')
             gh pr create \
-              --repo "${{ github.repository }}" \
+              --repo "$GITHUB_REPOSITORY" \
               --base "$BASE_BRANCH" \
               --head "$UPDATE_BRANCH" \
               --title "chore: update MLVScan attestation badges for ${VERSION}" \
-              --body "Automated MLVScan attestation badge update for S1API ${VERSION} ([Mono](${{ steps.attest.outputs.mono_public_url }}), [IL2CPP](${{ steps.attest.outputs.il2cpp_public_url }})), generated by [workflow run ${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+              --body "Automated MLVScan attestation badge update for S1API ${VERSION} (${joined}), generated by [workflow run ${GITHUB_RUN_ID}](${run_url})."
           fi
+
+      - name: Fail when a runtime was not attested
+        if: steps.attest.outputs.failed != ''
+        shell: bash
+        env:
+          FAILED: ${{ steps.attest.outputs.failed }}
+        run: |
+          echo "::error::MLVScan attestation failed for: ${FAILED}"
+          exit 1
 
       - name: Write workflow summary
         if: always()
