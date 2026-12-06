@@ -1124,20 +1124,16 @@ namespace S1API.Entities
                 var closestPlayer = GetClosestPlayer(NPC.gameObject.transform.position, out var distance);
                 if (closestPlayer == S1PlayerScripts.Player.Local && distance < 6f)
                 {
-                    // Get dialogue database from the NPC's dialogue handler
+                    // Same key and placeholder as the native Customer.RecommendDealer since game 0.4.8
                     var dialogueHandler = NPC.S1NPC?.DialogueHandler;
-                    if (dialogueHandler != null && dialogueHandler.Database != null)
+                    if (dialogueHandler != null)
                     {
-                        // Get dialogue line
-                        var dialogueLine = dialogueHandler.Database.GetLine(
-                            S1Dialogue.EDialogueModule.Customer, 
-                            "post_deal_recommend_dealer"
-                        );
+                        var dialogueLine = NPC.Dialogue.GetDialogueLine("Customer/post_deal_recommend_dealer");
                         
                         if (!string.IsNullOrEmpty(dialogueLine))
                         {
-                            // Replace placeholder with dealer name
-                            dialogueLine = dialogueLine.Replace("<NAME>", dealer.NPC.FullName);
+                            // Native lines use {Name}; <NAME> covers lines set by mods written for older games.
+                            dialogueLine = ReplaceNamePlaceholder(dialogueLine, dealer.NPC.FullName);
                             
                             // Create dialogue container
                             var container = ScriptableObject.CreateInstance<S1Dialogue.Conversation>();
@@ -1171,6 +1167,13 @@ namespace S1API.Entities
                 Logger.Warning($"Exception in RecommendDealer for {NPC.ID}: {ex.Message}");
             }
         }
+
+        private static string ReplaceNamePlaceholder(string line, string name) =>
+            System.Text.RegularExpressions.Regex.Replace(
+                line,
+                @"\{name\}|<name>",
+                _ => name ?? string.Empty,
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         private System.Collections.IEnumerator WaitAndShowDialogue(S1Dialogue.Conversation container, S1Dialogue.DialogueHandler handler)
         {
