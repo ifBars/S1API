@@ -2,10 +2,12 @@
 using S1ScriptableObjects = Il2CppScheduleOne.ScriptableObjects;
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Variables = Il2CppScheduleOne.Variables;
+using LocalizedString = UnityEngine.Localization.LocalizedString;
 #elif MONOMELON
 using S1ScriptableObjects = ScheduleOne.ScriptableObjects;
 using S1Quests = ScheduleOne.Quests;
 using S1Variables = ScheduleOne.Variables;
+using LocalizedString = UnityEngine.Localization.LocalizedString;
 #endif
 
 #if MONOMELON
@@ -17,6 +19,7 @@ using Il2CppSystem.Collections.Generic;
 using System;
 
 using S1API.Conditions;
+using S1API.Internal.Phone;
 using S1API.Internal.Utils;
 using S1API.PhoneCalls.Constants;
 
@@ -57,11 +60,22 @@ namespace S1API.PhoneCalls
         /// <summary>
         /// The text to display in this Stage
         /// </summary>
+        /// <remarks>
+        /// The text is shown as given in every game language. Since game 0.4.8 call stages are localized natively, so
+        /// S1API keeps this text itself and supplies it when the call screen shows the stage.
+        /// </remarks>
         public string Text
         {
-            get => S1Stage.Text;
-            set => S1Stage.Text = value;
+            get => _text;
+            set
+            {
+                _text = value;
+                S1Stage.LocalizedText ??= new LocalizedString();
+                CallStageTexts.Set(S1Stage.LocalizedText, value);
+            }
         }
+
+        private string _text = null!;
 
         /// <summary>
         /// Adds a start trigger to the <see cref="CallStageEntry"/> instance.
