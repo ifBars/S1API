@@ -32,12 +32,12 @@ namespace S1API.Internal.Patches
 #if MONOMELON
         private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, bool> ContinuePressed =
             AccessTools.FieldRefAccess<S1UI.DialogueCanvas, bool>("_continuePressed");
-        private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, S1UI.DialogueChoiceEntry> ContinueChoice =
-            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, S1UI.DialogueChoiceEntry>("continueChoice");
+        private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, S1UI.DialogueChoiceButton> ContinueChoice =
+            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, S1UI.DialogueChoiceButton>("_continueChoice");
         private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, S1Dialogue.DialogueHandler> CurrentHandler =
-            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, S1Dialogue.DialogueHandler>("currentHandler");
+            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, S1Dialogue.DialogueHandler>("_currentHandler");
         private static readonly AccessTools.FieldRef<S1UI.DialogueCanvas, TextMeshProUGUI> DialogueText =
-            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, TextMeshProUGUI>("dialogueText");
+            AccessTools.FieldRefAccess<S1UI.DialogueCanvas, TextMeshProUGUI>("_dialogueText");
 #endif
 
         /// <summary>
@@ -87,11 +87,11 @@ namespace S1API.Internal.Patches
         private static bool AtContinuePrompt(S1UI.DialogueCanvas canvas)
         {
 #if IL2CPPMELON
-            var entry = canvas.continueChoice;
+            var button = canvas._continueChoice;
 #else
-            var entry = ContinueChoice(canvas);
+            var button = ContinueChoice(canvas);
 #endif
-            return entry != null && entry.GameObject != null && entry.GameObject.activeSelf;
+            return button != null && button.gameObject.activeSelf;
         }
 
         // RolloutDialogue reveals the node text by raising maxVisibleCharacters from 0 and sets it to the full text
@@ -99,7 +99,7 @@ namespace S1API.Internal.Patches
         private static bool IsRollingOut(S1UI.DialogueCanvas canvas)
         {
 #if IL2CPPMELON
-            var label = canvas.dialogueText;
+            var label = canvas._dialogueText;
 #else
             var label = DialogueText(canvas);
 #endif
@@ -112,7 +112,7 @@ namespace S1API.Internal.Patches
         private static S1Dialogue.DialogueHandler GetHandler(S1UI.DialogueCanvas canvas)
         {
 #if IL2CPPMELON
-            return canvas.currentHandler;
+            return canvas._currentHandler;
 #else
             return CurrentHandler(canvas);
 #endif
