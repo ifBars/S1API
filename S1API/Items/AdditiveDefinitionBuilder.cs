@@ -15,6 +15,7 @@ using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using S1API.Internal.Items;
 
 namespace S1API.Items
 {
@@ -80,13 +81,12 @@ namespace S1API.Items
                 return;
 
             // Basic ItemDefinition properties
-            _definition.Name = source.Name;
-            _definition.Description = source.Description;
+            ItemDefinitionAccess.CopyText(_definition, source);
             _definition.Category = source.Category;
             _definition.StackLimit = source.StackLimit;
             _definition.AvailableInDemo = source.AvailableInDemo;
             _definition.UsableInFilters = source.UsableInFilters;
-            _definition.Icon = source.Icon;
+            ItemDefinitionAccess.SetIcon(_definition, source.Icon);
             _definition.legalStatus = source.legalStatus;
             _definition.PickpocketDifficultyMultiplier = source.PickpocketDifficultyMultiplier;
             _definition.CombatUtility = source.CombatUtility;
@@ -113,9 +113,9 @@ namespace S1API.Items
         /// </summary>
         public AdditiveDefinitionBuilder WithBasicInfo(string id, string name, string description, ItemCategory category)
         {
-            _definition.ID = id;
-            _definition.Name = name;
-            _definition.Description = description;
+            ItemDefinitionAccess.SetId(_definition, id);
+            ItemDefinitionAccess.SetDisplayName(_definition, name);
+            ItemDefinitionAccess.SetDescription(_definition, description);
             _definition.Category = (S1CoreItemFramework.EItemCategory)category;
 
             var displayName = string.IsNullOrEmpty(name) ? id : name;
@@ -145,7 +145,7 @@ namespace S1API.Items
         /// </summary>
         public AdditiveDefinitionBuilder WithIcon(Sprite icon)
         {
-            _definition.Icon = icon;
+            ItemDefinitionAccess.SetIcon(_definition, icon);
             return this;
         }
 

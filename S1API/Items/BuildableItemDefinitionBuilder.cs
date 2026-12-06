@@ -10,6 +10,7 @@ using S1Registry = ScheduleOne.Registry;
 
 using System;
 using UnityEngine;
+using S1API.Internal.Items;
 
 namespace S1API.Items
 {
@@ -56,13 +57,12 @@ namespace S1API.Items
         private void CopyPropertiesFrom(S1ItemFramework.BuildableItemDefinition source)
         {
             // Basic ItemDefinition properties
-            _definition.Name = source.Name;
-            _definition.Description = source.Description;
+            ItemDefinitionAccess.CopyText(_definition, source);
             _definition.Category = source.Category;
             _definition.StackLimit = source.StackLimit;
             _definition.AvailableInDemo = source.AvailableInDemo;
             _definition.UsableInFilters = source.UsableInFilters;
-            _definition.Icon = source.Icon;
+            ItemDefinitionAccess.SetIcon(_definition, source.Icon);
             _definition.legalStatus = source.legalStatus;
             _definition.PickpocketDifficultyMultiplier = source.PickpocketDifficultyMultiplier;
             _definition.CombatUtility = source.CombatUtility;
@@ -90,9 +90,9 @@ namespace S1API.Items
         /// <returns>The builder instance for fluent chaining.</returns>
         public BuildableItemDefinitionBuilder WithBasicInfo(string id, string name, string description)
         {
-            _definition.ID = id;
-            _definition.Name = name;
-            _definition.Description = description;
+            ItemDefinitionAccess.SetId(_definition, id);
+            ItemDefinitionAccess.SetDisplayName(_definition, name);
+            ItemDefinitionAccess.SetDescription(_definition, description);
 
             // Update the underlying ScriptableObject name for clarity
             if (!string.IsNullOrEmpty(name))
@@ -121,7 +121,7 @@ namespace S1API.Items
         /// <returns>The builder instance for fluent chaining.</returns>
         public BuildableItemDefinitionBuilder WithIcon(Sprite icon)
         {
-            _definition.Icon = icon;
+            ItemDefinitionAccess.SetIcon(_definition, icon);
             return this;
         }
 

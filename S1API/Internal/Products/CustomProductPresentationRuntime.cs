@@ -26,6 +26,7 @@ using S1API.Products;
 using S1API.Rendering;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using S1API.Internal.Items;
 
 namespace S1API.Internal.Products
 {
@@ -347,7 +348,7 @@ namespace S1API.Internal.Products
             definition.Equippable = held;
             definition.StationItem = station;
             definition.FunctionalProduct = functional;
-            definition.Icon = icon;
+            ItemDefinitionAccess.SetIcon(definition, icon);
             definition.ConsumeAnimation = consumption;
 
             List<Object> previous = state.GeneratedObjects;
@@ -749,7 +750,7 @@ namespace S1API.Internal.Products
                                 out lastError);
                         if (result == GeneratedIconAttemptResult.Success)
                         {
-                            request.Product.Definition.Icon = icon;
+                            ItemDefinitionAccess.SetIcon(request.Product.Definition, icon);
                             state.GeneratedObjects.Add(texture!);
                             state.GeneratedObjects.Add(icon!);
                             state.IsGeneratedIconPending = false;
@@ -1552,7 +1553,7 @@ namespace S1API.Internal.Products
                 throw new InvalidOperationException(
                     "Presentation state was not initialized.");
             S1Product.ProductDefinition definition = product.Definition;
-            definition.Icon = state.BaselineIcon;
+            ItemDefinitionAccess.SetIcon(definition, state.BaselineIcon);
             definition.StoredItem = state.BaselineStoredItem;
             definition.Equippable = state.BaselineEquippable;
             definition.StationItem = state.BaselineStationItem;
