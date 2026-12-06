@@ -3705,9 +3705,7 @@ namespace S1API.Entities
 
         internal override void SaveInternal(string folderPath, ref List<string> extraSaveables)
         {
-            // Trim whitespace from SaveFolderName to prevent trailing spaces in folder paths
-            // This handles cases where lastName is empty but hasLastName is still true
-            string saveFolderName = GetGameMember<string>(S1NPC, "SaveFolderName")?.Trim() ?? "UnknownNPC";
+            string saveFolderName = NpcNames.GetSaveFolderName(S1NPC);
             string npcPath = Path.Combine(folderPath, saveFolderName);
             base.SaveInternal(npcPath, ref extraSaveables);
         }

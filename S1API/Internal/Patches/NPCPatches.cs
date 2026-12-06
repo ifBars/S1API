@@ -818,7 +818,7 @@ namespace S1API.Internal.Patches
                 // Initialize default state from legacy per-NPC folder (if it exists) to give new NPCs sensible defaults.
                 try
                 {
-                    string npcPath = Path.Combine(mainPath, customNPC.S1NPC.SaveFolderName);
+                    string npcPath = Path.Combine(mainPath, NpcNames.GetSaveFolderName(customNPC.S1NPC));
                     customNPC.LoadInternal(npcPath);
                 }
                 catch
@@ -899,7 +899,7 @@ namespace S1API.Internal.Patches
                 string npcId = baseNpc.ID ?? "<null>";
 
                 // Load SaveableFields from per-NPC folder for legacy saves
-                string npcPath = Path.Combine(mainPath, baseNpc.SaveFolderName);
+                string npcPath = Path.Combine(mainPath, NpcNames.GetSaveFolderName(baseNpc));
                 customNPC.LoadInternal(npcPath);
 
                 try

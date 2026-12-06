@@ -79,6 +79,25 @@ namespace S1API.Internal.Entities
         internal static string Join(string first, string last, string separator) =>
             HasLastName(last) ? first + separator + last : first;
 
+        /// <summary>
+        /// Returns the per-NPC folder name that S1API saves custom NPC data under.
+        /// </summary>
+        /// <remarks>
+        /// Before game 0.4.8 this was the native <c>SaveFolderName</c>, which equalled <c>FullName</c>; 0.4.8 removed
+        /// both. The same first-plus-last rule keeps existing saves loading. The ID is the fallback for an NPC with no
+        /// name, so unnamed NPCs never share a folder.
+        /// </remarks>
+        internal static string GetSaveFolderName(S1NPCs.NPC npc)
+        {
+            if (npc == null)
+                return "UnknownNPC";
+
+            var name = Join(GetFirstName(npc), GetLastName(npc), " ").Trim();
+            if (name.Length > 0)
+                return name;
+            return string.IsNullOrWhiteSpace(npc.ID) ? "UnknownNPC" : npc.ID.Trim();
+        }
+
         /// <summary>Re-applies stored names after the game copies its localized names into the NPC.</summary>
         internal static void ReapplyNative(S1NPCs.NPC npc)
         {

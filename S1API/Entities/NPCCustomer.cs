@@ -1117,7 +1117,8 @@ namespace S1API.Entities
                 var hintDisplay = S1DevUtilities.Singleton<S1UI.HintDisplay>.Instance;
                 if (hintDisplay != null)
                 {
-                    hintDisplay.ShowHint_20s($"You can now hire <h1>{dealer.NPC.FullName}</h> as a dealer.");
+                    // Game 0.4.8 removed ShowHint_20s; this is its 20-second equivalent.
+                    hintDisplay.ShowHintForDuration($"You can now hire <h1>{dealer.NPC.FullName}</h> as a dealer.", 20f);
                 }
                 
                 // Show dialogue if player is nearby
