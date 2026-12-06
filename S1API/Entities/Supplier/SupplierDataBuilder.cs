@@ -28,8 +28,9 @@ namespace S1API.Entities.Supplier
                 new List<string>();
             public string SupplierRecommendMessage { get; set; } =
                 "My friend <NAME> can hook you up with <PRODUCT>. I've passed your number on to them.";
+            // No <PURPOSE> clause: neither game version fills it, so it showed as literal text.
             public string SupplierUnlockHint { get; set; } =
-                "You can now order <PRODUCT> from <NAME>. <PRODUCT> can be used to <PURPOSE>.";
+                "You can now order <PRODUCT> from <NAME>.";
             public string? StashDeadDropGuid { get; set; }
             public string? PersistentId { get; set; }
 
