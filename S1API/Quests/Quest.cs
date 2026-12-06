@@ -27,6 +27,7 @@ using MelonLoader;
 using S1API.Entities;
 using S1API.Internal.Abstraction;
 using S1API.Internal.Localization;
+using S1API.Internal.Map;
 using S1API.Internal.Utils;
 using S1API.Quests.Constants;
 using S1API.Saveables;
@@ -170,13 +171,8 @@ namespace S1API.Quests
             poiPrefabObject.SetActive(false);
             poiPrefabObject.transform.SetParent(_gameObject.transform);
             S1Map.POI poi = poiPrefabObject.AddComponent<S1Map.POI>();
-            poi.DefaultMainText = "Did it work?";
-#if MONOMELON
-            FieldInfo uiPrefabField = AccessTools.Field(typeof(S1Map.POI), "UIPrefab");
-            uiPrefabField.SetValue(poi, uiPrefabObject);
-#elif IL2CPPMELON
-            poi.UIPrefab = uiPrefabObject;
-#endif
+            PoiAccess.SetDefaultMainText(poi, "Did it work?");
+            PoiAccess.SetUIPrefab(poi, uiPrefabObject);
             S1Quest.PoIPrefab = poiPrefabObject;
 
             S1Quest.onQuestEnd.AddListener((UnityAction<S1Quests.EQuestState>)OnQuestEnded);
