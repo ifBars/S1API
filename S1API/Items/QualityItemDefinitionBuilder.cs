@@ -98,6 +98,11 @@ namespace S1API.Items
         /// <param name="description">Item description shown in tooltips.</param>
         /// <param name="category">Item category for inventory organization.</param>
         /// <returns>The builder instance for fluent chaining.</returns>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. S1API returns <paramref name="name"/> and
+        /// <paramref name="description"/> from the native getters as given, so they do not change with the game
+        /// language.
+        /// </remarks>
         public QualityItemDefinitionBuilder WithBasicInfo(string id, string name, string description, ItemCategory category)
         {
             ItemDefinitionAccess.SetId(_definition, id);

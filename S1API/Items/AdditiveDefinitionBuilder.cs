@@ -111,6 +111,11 @@ namespace S1API.Items
         /// <summary>
         /// Sets the basic information for the additive.
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. S1API returns <paramref name="name"/> and
+        /// <paramref name="description"/> from the native getters as given, so they do not change with the game
+        /// language.
+        /// </remarks>
         public AdditiveDefinitionBuilder WithBasicInfo(string id, string name, string description, ItemCategory category)
         {
             ItemDefinitionAccess.SetId(_definition, id);

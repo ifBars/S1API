@@ -47,6 +47,10 @@ namespace S1API.Items
         /// <summary>
         /// The display name for this item.
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. A name set through S1API is returned as given in every
+        /// game language; a vanilla item's name follows the game language until you set your own.
+        /// </remarks>
         public string Name
         {
             get => S1ItemDefinition.Name;
@@ -56,6 +60,10 @@ namespace S1API.Items
         /// <summary>
         /// A short description for this item.
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. A description set through S1API is returned as given in every
+        /// game language; a vanilla item's description follows the game language until you set your own.
+        /// </remarks>
         public string Description
         {
             get => S1ItemDefinition.Description;
