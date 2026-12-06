@@ -3,14 +3,14 @@ using S1CoreItems = Il2CppScheduleOne.Core.Items.Framework;
 using S1Effects = Il2CppScheduleOne.Effects;
 using S1EntityFramework = Il2CppScheduleOne.EntityFramework;
 using S1Quests = Il2CppScheduleOne.Quests;
-using LocalizedString = Il2CppUnityEngine.Localization.LocalizedString;
 #elif MONOMELON
 using S1CoreItems = ScheduleOne.Core.Items.Framework;
 using S1Effects = ScheduleOne.Effects;
 using S1EntityFramework = ScheduleOne.EntityFramework;
 using S1Quests = ScheduleOne.Quests;
-using LocalizedString = UnityEngine.Localization.LocalizedString;
 #endif
+
+using LocalizedString = UnityEngine.Localization.LocalizedString;
 
 using HarmonyLib;
 using S1API.Internal.Localization;

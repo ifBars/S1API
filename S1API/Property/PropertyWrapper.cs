@@ -182,8 +182,12 @@ namespace S1API.Property
         /// <summary>
         /// Gets a value indicating whether the property is available in the demo version of the game.
         /// </summary>
-        public bool AvailableInDemo =>
-            InnerProperty.AvailableInDemo;
+        /// <remarks>
+        /// Game 0.4.8 removed the demo flag. This always returns <see langword="true"/>, the value the flag held for
+        /// every property unless a scene overrode it.
+        /// </remarks>
+        [System.Obsolete("Game 0.4.8 removed the demo flag; this always returns true.", false)]
+        public bool AvailableInDemo => true;
 
         /// <summary>
         /// Gets or sets a value indicating whether the property's content is currently culled.
