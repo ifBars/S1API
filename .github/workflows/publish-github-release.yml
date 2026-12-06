@@ -24,6 +24,12 @@ on:
 permissions:
   contents: write
 
+# Runs for the same tag replace the release zip. Serialize them so the DLLs one run
+# attests are the DLLs left in the published release.
+concurrency:
+  group: publish-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
   NEXUSMODS_FILE_GROUP_ID: ${{ secrets.NEXUSMODS_FILE_GROUP_ID || vars.NEXUSMODS_FILE_GROUP_ID }}
@@ -323,6 +329,18 @@ jobs:
           echo "zip_path=${zip_path}" >> "$GITHUB_OUTPUT"
           echo "thunderstore_zip_path=${thunderstore_zip_path}" >> "$GITHUB_OUTPUT"
 
+      # The attestation job scans these exact files, so its hash matches the DLL
+      # that ships in the release, Nexus, and Thunderstore packages.
+      - name: Upload shipped DLLs for attestation
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1api-release-dlls
+          path: artifacts/build/*.dll
+          if-no-files-found: error
+          retention-days: 7
+          # A re-run attempt uploads the same artifact name again.
+          overwrite: true
+
       - name: Publish or update GitHub release
         id: github-release
         uses: actions/github-script@v7
@@ -508,8 +526,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write
     uses: ./.github/workflows/mlvscan-attestation.yml
     with:
       tag: ${{ needs.publish-release.outputs.tag }}
       badge_base_branch: ${{ needs.publish-release.outputs.badge_base_branch }}
+      release_artifact: s1api-release-dlls
     secrets: inherit
