@@ -36,14 +36,14 @@ public sealed class DialogueHoldTests : IDisposable
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetMethod("Update", flags, null, Type.EmptyTypes, null));
 #if MONOMELON
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("_continuePressed", flags));
-        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("continueChoice", flags));
-        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("currentHandler", flags));
-        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("dialogueText", flags));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("_continueChoice", flags));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("_currentHandler", flags));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetField("_dialogueText", flags));
 #else
         Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("_continuePressed"));
-        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("continueChoice"));
-        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("currentHandler"));
-        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("dialogueText"));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("_continueChoice"));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("_currentHandler"));
+        Assert.NotNull(typeof(S1UI.DialogueCanvas).GetProperty("_dialogueText"));
 #endif
     }
 
