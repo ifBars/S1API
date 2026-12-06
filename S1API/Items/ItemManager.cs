@@ -5,6 +5,7 @@ using S1Registry = Il2CppScheduleOne.Registry;
 using S1Clothing = Il2CppScheduleOne.Clothing;
 using S1Packaging = Il2CppScheduleOne.Product.Packaging;
 #elif MONOMELON
+using HarmonyLib;
 using S1ItemFramework = ScheduleOne.ItemFramework;
 using S1Product = ScheduleOne.Product;
 using S1Registry = ScheduleOne.Registry;
@@ -18,7 +19,7 @@ using S1API.Money;
 using S1API.Products;
 using S1API.Products.Packaging;
 using System;
-using System.Reflection;
+using System.Collections.Generic;
 
 namespace S1API.Items
 {
@@ -27,6 +28,11 @@ namespace S1API.Items
     /// </summary>
     public static class ItemManager
     {
+#if MONOMELON
+        private static readonly Lazy<AccessTools.FieldRef<S1Registry, List<S1Registry.ItemRegister>>> RuntimeItemsField =
+            new(() => AccessTools.FieldRefAccess<S1Registry, List<S1Registry.ItemRegister>>("_itemsAddedAtRuntime"));
+#endif
+
         /// <summary>
         /// Gets the definition of an item by its ID.
         /// </summary>
@@ -271,46 +277,39 @@ namespace S1API.Items
 
         private static bool RemoveFromRuntimeCleanupQueue(S1ItemFramework.ItemDefinition nativeDefinition, string itemId)
         {
-            if (S1Registry.Instance == null || nativeDefinition == null || string.IsNullOrWhiteSpace(itemId))
+            var registry = S1Registry.Instance;
+            if (registry == null || nativeDefinition == null || string.IsNullOrWhiteSpace(itemId))
             {
                 return false;
             }
 
-            object? runtimeItems = ReflectionUtils.TryGetFieldOrProperty(S1Registry.Instance, "ItemsAddedAtRuntime");
+#if IL2CPPMELON
+            var runtimeItems = registry._itemsAddedAtRuntime;
+#elif MONOMELON
+            var runtimeItems = RuntimeItemsField.Value(registry);
+#endif
             if (runtimeItems == null)
             {
                 return false;
             }
 
-            Type runtimeItemsType = runtimeItems.GetType();
-            PropertyInfo? countProperty = runtimeItemsType.GetProperty("Count", BindingFlags.Public | BindingFlags.Instance);
-            PropertyInfo? indexerProperty = runtimeItemsType.GetProperty("Item", BindingFlags.Public | BindingFlags.Instance);
-            MethodInfo? removeAtMethod = runtimeItemsType.GetMethod("RemoveAt", BindingFlags.Public | BindingFlags.Instance);
-            if (countProperty == null || indexerProperty == null || removeAtMethod == null)
-            {
-                return false;
-            }
-
-            int count = Convert.ToInt32(countProperty.GetValue(runtimeItems));
             bool removed = false;
 
-            for (int index = count - 1; index >= 0; index--)
+            for (int index = runtimeItems.Count - 1; index >= 0; index--)
             {
-                object? register = indexerProperty.GetValue(runtimeItems, new object[] { index });
+                var register = runtimeItems[index];
                 if (register == null)
                 {
                     continue;
                 }
 
-                string? registeredId = ReflectionUtils.TryGetFieldOrProperty(register, "ID") as string;
-                object? registeredDefinition = ReflectionUtils.TryGetFieldOrProperty(register, "Definition");
-                if (!string.Equals(registeredId, itemId, StringComparison.OrdinalIgnoreCase) &&
-                    !ReferenceEquals(registeredDefinition, nativeDefinition))
+                if (!string.Equals(register.ID, itemId, StringComparison.OrdinalIgnoreCase) &&
+                    register.Definition != nativeDefinition)
                 {
                     continue;
                 }
 
-                removeAtMethod.Invoke(runtimeItems, new object[] { index });
+                runtimeItems.RemoveAt(index);
                 removed = true;
             }
 
