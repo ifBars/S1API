@@ -210,6 +210,12 @@ namespace S1API.Entities.Supplier
         /// </summary>
         /// <param name="message">Recommendation text. Native placeholders such as &lt;NAME&gt; and &lt;PRODUCT&gt; are supported. Null clears the text.</param>
         /// <returns>The current builder for chaining.</returns>
+        /// <remarks>
+        /// Since game 0.4.8 the recommending customer speaks a line from its own dialogue
+        /// (<c>Customer/post_deal_recommend_dealer</c>) with the supplier's name and drug type filled in, so this text
+        /// is stored but no longer shown.
+        /// </remarks>
+        [Obsolete("Game 0.4.8 builds supplier recommendations from the customer's own dialogue; this text is no longer shown. Use WithUnlockHint for supplier-specific text.", false)]
         public SupplierDataBuilder WithRecommendationMessage(string? message)
         {
             data.SupplierRecommendMessage = message ?? string.Empty;
@@ -221,6 +227,10 @@ namespace S1API.Entities.Supplier
         /// </summary>
         /// <param name="hint">Unlock hint text. Native placeholders are supported. Null clears the text.</param>
         /// <returns>The current builder for chaining.</returns>
+        /// <remarks>
+        /// Since game 0.4.8 the game fills <c>{Name}</c> (the supplier's name) and <c>{DrugType}</c> (the first delivery
+        /// item's name). The legacy <c>&lt;NAME&gt;</c> and <c>&lt;PRODUCT&gt;</c> placeholders are converted to them.
+        /// </remarks>
         public SupplierDataBuilder WithUnlockHint(string? hint)
         {
             data.SupplierUnlockHint = hint ?? string.Empty;

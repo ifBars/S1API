@@ -10,6 +10,7 @@ using S1Messaging = Il2CppScheduleOne.Messaging;
 using S1NPCFramework = Il2CppScheduleOne.NPCs.Framework;
 using S1NPCs = Il2CppScheduleOne.NPCs;
 using S1VoiceOver = Il2CppScheduleOne.VoiceOver;
+using S1Localization = Il2CppScheduleOne.Core.Localization;
 #elif MONOMELON
 using S1AvatarFramework = ScheduleOne.AvatarFramework;
 using S1DevUtilities = ScheduleOne.DevUtilities;
@@ -21,6 +22,7 @@ using S1Messaging = ScheduleOne.Messaging;
 using S1NPCFramework = ScheduleOne.NPCs.Framework;
 using S1NPCs = ScheduleOne.NPCs;
 using S1VoiceOver = ScheduleOne.VoiceOver;
+using S1Localization = ScheduleOne.Core.Localization;
 #endif
 using System;
 using System.Collections.Generic;
@@ -28,6 +30,7 @@ using System.Linq;
 using System.Reflection;
 using S1API.Entities.Dealer;
 using S1API.Entities.Supplier;
+using S1API.Internal.Localization;
 using S1API.Internal.Utils;
 using UnityEngine;
 
@@ -128,37 +131,39 @@ namespace S1API.Internal.Entities
             string? firstName,
             string? lastName)
         {
+            // Game 0.4.8 stores names as localized strings; plain-string names live in NpcNames.
+            NpcNames.Set(npc,
+                string.IsNullOrWhiteSpace(firstName) ? null : firstName,
+                NpcNames.HasLastName(lastName ?? string.Empty) ? lastName : string.Empty);
             return ApplyToData(npc, data =>
             {
-                S1NPCFramework.BasicInfo basicInfo = data.BasicInfo;
                 if (!string.IsNullOrWhiteSpace(id))
-                    basicInfo.ID = id;
-                if (!string.IsNullOrWhiteSpace(firstName))
-                    basicInfo.FirstName = firstName;
-
-                basicInfo.HasLastName = !string.IsNullOrWhiteSpace(lastName);
-                basicInfo.LastName = basicInfo.HasLastName ? lastName : string.Empty;
+                    data.BasicInfo.ID = id;
             });
         }
 
         internal static string GetId(S1NPCs.NPC npc) =>
             GetCurrentData(npc)?.BasicInfo?.ID ?? string.Empty;
 
-        internal static string GetFirstName(S1NPCs.NPC npc) =>
-            GetCurrentData(npc)?.BasicInfo?.FirstName ?? string.Empty;
+        internal static string GetFirstName(S1NPCs.NPC npc) => NpcNames.GetFirstName(npc);
 
-        internal static string GetLastName(S1NPCs.NPC npc) =>
-            GetCurrentData(npc)?.BasicInfo?.LastName ?? string.Empty;
+        internal static string GetLastName(S1NPCs.NPC npc) => NpcNames.GetLastName(npc);
 
-        internal static bool ApplyFirstName(S1NPCs.NPC npc, string firstName) =>
-            ApplyToData(npc, data => data.BasicInfo.FirstName = firstName ?? string.Empty);
+        internal static bool ApplyFirstName(S1NPCs.NPC npc, string firstName)
+        {
+            if (npc == null)
+                return false;
+            NpcNames.Set(npc, firstName ?? string.Empty, null);
+            return true;
+        }
 
-        internal static bool ApplyLastName(S1NPCs.NPC npc, string lastName) =>
-            ApplyToData(npc, data =>
-            {
-                data.BasicInfo.HasLastName = !string.IsNullOrWhiteSpace(lastName);
-                data.BasicInfo.LastName = data.BasicInfo.HasLastName ? lastName : string.Empty;
-            });
+        internal static bool ApplyLastName(S1NPCs.NPC npc, string lastName)
+        {
+            if (npc == null)
+                return false;
+            NpcNames.Set(npc, null, NpcNames.HasLastName(lastName ?? string.Empty) ? lastName : string.Empty);
+            return true;
+        }
 
         internal static bool ApplyId(S1NPCs.NPC npc, string id) =>
             ApplyToData(npc, data => data.BasicInfo.ID = id ?? string.Empty);
@@ -324,9 +329,25 @@ namespace S1API.Internal.Entities
             dealerData.SigningFee = data.SigningFee;
             dealerData.SalesCutPercentage = data.Cut;
             dealerData.DealerType = (S1Economy.EDealerType)(int)data.DealerType;
-            if (!string.IsNullOrWhiteSpace(data.HomeName))
-                dealerData.HomeName = data.HomeName;
+            // Game 0.4.8 removed DealerNPCData.HomeName; S1API resolves the home building itself (NPCPrefabIdentity).
         }
+
+#if MONOMELON
+        private static readonly HarmonyLib.AccessTools.FieldRef<S1NPCFramework.SupplierNPCData, S1Localization.LocalizableString> SupplierUnlockHintField =
+            HarmonyLib.AccessTools.FieldRefAccess<S1NPCFramework.SupplierNPCData, S1Localization.LocalizableString>("_unlockHint");
+#endif
+
+        private static void SetSupplierUnlockHint(S1NPCFramework.SupplierNPCData supplierData, string hint)
+        {
+#if IL2CPPMELON
+            supplierData._unlockHint = LocalizableStrings.SetPlainText(supplierData._unlockHint, hint);
+#else
+            SupplierUnlockHintField(supplierData) = LocalizableStrings.SetPlainText(SupplierUnlockHintField(supplierData), hint);
+#endif
+        }
+
+        internal static string ConvertLegacyHintPlaceholders(string? hint) =>
+            (hint ?? string.Empty).Replace("<NAME>", "{Name}").Replace("<PRODUCT>", "{DrugType}");
 
         private static void ApplySupplierDefaults(
             S1NPCFramework.SupplierNPCData supplierData,
@@ -334,8 +355,9 @@ namespace S1API.Internal.Entities
         {
             supplierData.MinimumDeaddropOrderLimit = data.MinimumDeaddropOrderLimit;
             supplierData.MaximumDeaddropOrderLimit = data.MaximumDeaddropOrderLimit;
-            supplierData.SupplierRecommendMessage = data.SupplierRecommendMessage;
-            supplierData.SupplierUnlockHint = data.SupplierUnlockHint;
+            // Game 0.4.8: the unlock hint is a LocalizableString read by Supplier.GetUnlockHint; the recommendation
+            // message has no native successor (customers speak their own dialogue line).
+            SetSupplierUnlockHint(supplierData, ConvertLegacyHintPlaceholders(data.SupplierUnlockHint));
 
 #if IL2CPPMELON
             IReadOnlyList<S1ItemFramework.StorableItemDefinition> deliveryItems =
