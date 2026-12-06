@@ -7,7 +7,7 @@ The dialogue system allows you to create interactive conversations with branchin
 1. [Overview](#overview)
 2. [Native Dialogue Reference](#native-dialogue-reference)
 3. [Basic Dialogue Setup](#basic-dialogue-setup)
-4. [Dialogue Database](#dialogue-database)
+4. [Dialogue Lines](#dialogue-lines)
 5. [Dialogue Containers](#dialogue-containers)
 6. [Choice Callbacks](#choice-callbacks)
 7. [Dynamic Navigation](#dynamic-navigation)
@@ -17,18 +17,16 @@ The dialogue system allows you to create interactive conversations with branchin
 
 ## Overview
 
-The dialogue system uses a modular approach with databases and containers:
+The dialogue system uses keyed dialogue lines and containers:
 
 ```csharp
 protected override void OnCreated()
 {
     base.OnCreated();
     
-    // Build dialogue database
-    Dialogue.BuildAndSetDatabase(db => {
-        db.WithModuleEntry("Reactions", "GREETING", "Hello there!");
-        db.WithModuleEntry("Reactions", "ANGRY", "I'm not happy about this!");
-    });
+    // Set keyed dialogue lines
+    Dialogue.SetDialogueLines("Reaction/greeting", "Hello there!")
+        .SetDialogueLines("Reaction/angry", "I'm not happy about this!");
     
     // Create dialogue container
     Dialogue.BuildAndRegisterContainer("ShopDialogue", c => {
@@ -71,11 +69,11 @@ protected override void OnCreated()
 
 ## Native Dialogue Reference
 
-S1API's builders create dialogue that follows the same native model, but they do not expose the game-owned dialogue controller or its serialized content directly. This section explains that model so you can choose the correct module and avoid assuming that a custom container replaces a native interaction.
+S1API's builders create dialogue that follows the same native model, but they do not expose the game-owned dialogue controller or its serialized content directly. This section explains that model so you can choose the correct dialogue key and avoid assuming that a custom container replaces a native interaction.
 
 ### How a Native NPC Interaction Runs
 
-Each NPC has a `DialogueHandler`, a dialogue database, and usually a `DialogueController`:
+Each NPC has a `DialogueHandler`, a collection of dialogue lines, and usually a `DialogueController`:
 
 1. The controller decides whether interaction is currently allowed and gathers its enabled choices.
 2. If at least one choice is available, the controller opens its generic dialogue container at `ENTRY`; the greeting becomes that entry's displayed text.
@@ -84,56 +82,53 @@ Each NPC has a `DialogueHandler`, a dialogue database, and usually a `DialogueCo
 
 Native controllers can also add temporary choices and greeting overrides for gameplay state. Customer requests, supplier meetings, police interactions, and scripted characters use that layer; a container alone does not automatically opt your NPC into those systems.
 
-### Native Dialogue Modules
+### Native Dialogue Keys
 
-The game currently defines these module names. Pass these exact names to `WithModuleEntry`; names are parsed as the native `EDialogueModule` enum, so an unrecognized name is not a safe custom category.
+Since game 0.4.8 there are no dialogue databases or modules. Every line belongs to a dialogue key, and the game groups its keys by prefix. Pass the full key, including the prefix, to `SetDialogueLines` and `GetDialogueLine`. Keys are case-insensitive.
 
-| Module | Native use | Example keys observed in native behaviour |
+| Key prefix | Native use | Example keys observed in native behaviour |
 | --- | --- | --- |
-| `Generic` | General NPC and progression lines, including text-message chains. Use `WithGeneric` for this module. | `supplier_meeting_greeting`, `cartel_deal_request` |
-| `Greetings` | The default response when a player talks to an NPC without an active choice. | `rainy_greeting`, `morning_greeting`, `afternoon_greeting`, `night_greeting` |
-| `Reactions` | Short reactive world-space lines used by NPC response behaviour. | `noticed_pickpocket` |
-| `Customer` | Deal, contract, product-request, sample, and post-deal dialogue. | `awaiting_deal`, `contract_request`, `deal_completed` |
-| `Police` | Checkpoint and body-search state dialogue. | `checkpoint_search_start`, `bodysearch_begin` |
-| `Supplier` | Supplier delivery, dead-drop, and repayment dialogue. | `deaddrop_requested`, `supplier_request_repayment` |
-| `Dealer` | Dealer robbery and inventory-status messages. | `dealer_rob_defended`, `inventory_depleted` |
-| `CartelGoon` | Cartel ambush dialogue. | `ambush_start` |
+| `Greeting/` | The default response when a player talks to an NPC without an active choice. | `Greeting/rainy_greeting`, `Greeting/morning_greeting`, `Greeting/afternoon_greeting`, `Greeting/night_greeting` |
+| `Reaction/` | Short reactive world-space lines used by NPC response behaviour and `PlayReaction`. | `Reaction/noticed_pickpocket`, `Reaction/hurt` |
+| `Customer/` | Deal, product-request, sample, and post-deal dialogue. | `Customer/awaiting_deal`, `Customer/deal_request`, `Customer/deal_completed` |
+| `Police/` | Arrest, body-search, and vehicle-search dialogue. | `Police/arrest`, `Police/bodysearch_begin` |
+| `Supplier/` | Supplier unlock, meeting, dead-drop, and repayment dialogue. | `Supplier/dead_drop_requested`, `Supplier/request_repayment` |
+| `Dealer/` | Dealer robbery and inventory-status messages. | `Dealer/fully_defended_against_robbery`, `Dealer/inventory_depleted` |
+| `CartelGoon/` | Cartel ambush dialogue. | `CartelGoon/ambush_start` |
+| No prefix | Keys your mod defines for its own use. | `my_intro` |
 
 These keys describe the currently inspected game build, not a compatibility promise from S1API. Do not overwrite a game-owned key unless your mod intentionally replaces that native line; prefer a distinct key for dialogue used only by your own code.
 
 ### Greeting Selection
 
-The stock `DialogueController` checks active greeting overrides first, in list order. If no override is active, it chooses from `Greetings` as follows:
+The stock `DialogueController` checks active greeting overrides first, in list order. If no override is active, it chooses a `Greeting/` line as follows:
 
-- `rainy_greeting` may be selected when the local weather is rainy (above the native threshold) and the random rainy check succeeds.
-- `morning_greeting` is used from 04:00 through 12:00.
-- `afternoon_greeting` is used from 12:00 through 18:00.
-- `night_greeting` is used at other times.
+- `Greeting/rainy_greeting` may be selected when the local weather is rainy (above the native threshold) and the random rainy check succeeds.
+- `Greeting/morning_greeting` is used from 04:00 through 12:00.
+- `Greeting/afternoon_greeting` is used from 12:00 through 18:00.
+- `Greeting/night_greeting` is used at other times.
 
-The greeting is independent of a conversation tree. It becomes the text of the controller's generic `ENTRY` node when there are active choices, or appears as a short world-space line when there are none. For custom NPCs, include the relevant `Greetings` keys only when you rely on this native controller behaviour; otherwise, put your intended opening text directly in your container's `ENTRY` node.
+The greeting is independent of a conversation tree. It becomes the text of the controller's generic `ENTRY` node when there are active choices, or appears as a short world-space line when there are none. For custom NPCs, set the relevant `Greeting/` keys only when you rely on this native controller behaviour; otherwise, put your intended opening text directly in your container's `ENTRY` node.
 
-### Database Lookup and Fallback
+### Line Lookup and Fallback
 
-`DialogueHandler` gives each NPC a runtime `Generic` module, then attaches the modules configured by its dialogue database. A lookup first uses that NPC's runtime module and otherwise falls back to the game-wide dialogue manager's module of the same type. This is why a custom NPC should supply every key that its own native-style behaviour requires instead of depending on a particular vanilla NPC database.
-
-Use `WithGeneric` for general entries and `WithModuleEntry` with an exact module name for the remaining native modules:
+A key is looked up in this order: lines set with `SetDialogueLines` for that NPC, then the NPC's own native lines, then the game's shared role dialogue (for example `Supplier/*` and `Dealer/*` keys). This is why a custom NPC should set every key that its own native-style behaviour requires instead of depending on a particular vanilla NPC's lines.
 
 ```csharp
-Dialogue.BuildAndSetDatabase(db =>
-{
-    db.WithGeneric("my_intro", "I have something to discuss.");
-    db.WithModuleEntry("Greetings", "morning_greeting", "Morning.");
-    db.WithModuleEntry("Greetings", "afternoon_greeting", "Afternoon.");
-    db.WithModuleEntry("Greetings", "night_greeting", "Evening.");
-    db.WithModuleEntry("Reactions", "noticed_pickpocket", "Hey! What was that?");
-});
+Dialogue.SetDialogueLines("my_intro", "I have something to discuss.")
+    .SetDialogueLines("Greeting/morning_greeting", "Morning.")
+    .SetDialogueLines("Greeting/afternoon_greeting", "Afternoon.")
+    .SetDialogueLines("Greeting/night_greeting", "Evening.")
+    .SetDialogueLines("Reaction/noticed_pickpocket", "Hey! What was that?");
 ```
+
+> **Updating from game 0.4.7 or earlier:** `BuildAndSetDatabase`, `DialogueDatabaseBuilder.WithGeneric`, and `DialogueDatabaseBuilder.WithModuleEntry` are obsolete. They still apply each entry through `SetDialogueLines`: `Greetings` entries become `Greeting/key`, `Reactions` entries become `Reaction/key`, `Generic` entries keep the bare key, and any other module becomes `Module/key`. Every line is now a random variant, where single-line uses previously showed only the first line. Native keys were also renamed (for example `supplier_unlocked` is now `Supplier/unlocked`), so lines set under old key names no longer replace native lines.
 
 ### Native Systems Versus Custom Containers
 
 Use `BuildAndRegisterContainer` and `UseContainerOnInteract` for an interaction that your mod owns. Use [Dialogue Injection](dialogue-injection.md) to add a branch to an existing vanilla container. Do not use either approach to replace a native customer, supplier, dealer, police, or cartel state machine: those systems can add their own greeting overrides, choices, validation, and callbacks as gameplay state changes.
 
-If you need a native line for reference, inspect your locally installed game build and record only the module and key in your mod's source or documentation. Do not commit or redistribute game assemblies, decompiled source, prefabs, or dialogue assets.
+If you need a native line for reference, inspect your locally installed game build and record only the key in your mod's source or documentation. Do not commit or redistribute game assemblies, decompiled source, prefabs, or dialogue assets.
 
 ## Basic Dialogue Setup
 
@@ -147,9 +142,7 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Basic dialogue setup
-    Dialogue.BuildAndSetDatabase(db => {
-        db.WithModuleEntry("Reactions", "GREETING", "Hello!");
-    });
+    Dialogue.SetDialogueLines("Reaction/greeting", "Hello!");
     
     Dialogue.BuildAndRegisterContainer("BasicDialogue", c => {
         c.AddNode("ENTRY", "Hello there!", ch => {
@@ -162,35 +155,52 @@ protected override void OnCreated()
 }
 ```
 
-## Dialogue Database
+## Dialogue Lines
 
-### Building a Database
+### Setting Lines
 
-The dialogue database stores modular dialogue entries:
+`SetDialogueLines` sets this NPC's lines for a dialogue key. Every line you pass is a random variant of the key:
 
 ```csharp
-Dialogue.BuildAndSetDatabase(db => {
-    // Reaction entries
-    db.WithModuleEntry("Reactions", "GREETING", "Hello there!");
-    db.WithModuleEntry("Reactions", "ANGRY", "I'm not happy about this!");
-    db.WithModuleEntry("Reactions", "HAPPY", "That's great news!");
-    
-    // Question entries
-    db.WithModuleEntry("Questions", "HOW_ARE_YOU", "How are you doing?");
-    db.WithModuleEntry("Questions", "WHAT_DO_YOU_DO", "What do you do for work?");
-    
-    // Response entries
-    db.WithModuleEntry("Responses", "GOOD", "I'm doing well, thanks!");
-    db.WithModuleEntry("Responses", "BAD", "Not so good, actually.");
-});
+// Reaction lines
+Dialogue.SetDialogueLines("Reaction/greeting", "Hello there!");
+Dialogue.SetDialogueLines("Reaction/angry", "I'm not happy about this!");
+Dialogue.SetDialogueLines("Reaction/happy", "That's great news!", "Good to hear!");
+
+// Question lines
+Dialogue.SetDialogueLines("Questions/how_are_you", "How are you doing?");
+Dialogue.SetDialogueLines("Questions/what_do_you_do", "What do you do for work?");
+
+// Response lines
+Dialogue.SetDialogueLines("Responses/good", "I'm doing well, thanks!");
+Dialogue.SetDialogueLines("Responses/bad", "Not so good, actually.");
 ```
 
-### Database Features
+### Reading and Playing Lines
 
-- **Modular Design**: Separate dialogue modules for different contexts
-- **Reusable Entries**: Use the same entries across multiple containers
-- **Easy Updates**: Change dialogue text in one place
-- **Localization Support**: Easy to translate and maintain
+```csharp
+// A random line for the key, or an empty string when the key has no line
+string question = Dialogue.GetDialogueLine("Questions/how_are_you");
+
+// Looks up "Reaction/angry"; a key that contains '/' is used as given
+Dialogue.PlayReaction("angry");
+
+// Shows raw text above the NPC for exactly three seconds
+Dialogue.ShowWorldText("Over here!", 3f);
+```
+
+`GetDialogueLine` returns placeholders such as `{Name}` unreplaced. `PlayReaction` with the default duration of `-1` derives the duration from the line length. `ShowWorldText` shows its text as given, not as a dialogue key, and replaces the obsolete `OverrideText`, which does nothing.
+
+> **Game 0.4.8:** world-space text is local to the client that shows it. `PlayReaction(..., network: true)` no longer sends the reaction to other clients, so call it on every client that should see the reaction.
+
+### Line Features
+
+- **Random Variants**: Each key can hold several lines; one is picked at random
+- **Per-NPC Lines**: Lines replace this NPC's native lines for the same key and apply only to this NPC
+- **Reusable Keys**: Read the same key from multiple containers and callbacks
+- **Local Only**: Lines are not saved or synchronized, so set them on every client, for example in `OnCreated`
+
+Calling `SetDialogueLines` again for the same key replaces its lines. Passing no non-empty lines removes this NPC's S1API lines for the key and restores the native ones.
 
 ## Dialogue Containers
 
@@ -379,6 +389,8 @@ invoked in registration order, duplicate registrations are preserved, and
 hooks. Callback exceptions are isolated from other callbacks.
 
 ### Important: StopOverride Usage
+
+`Dialogue.StopOverride()` clears the container override set by `UseContainerOnInteract` or `UseContainerOnInteractOnce`, so later interactions use the NPC's normal dialogue flow.
 
 **Safe**: Call `Dialogue.StopOverride()` from `Dialogue.OnChoiceSelected(...)` when you want a temporary container to stop after a choice.
 

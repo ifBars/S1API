@@ -48,7 +48,7 @@ The read APIs are:
 - `GetAll()`: Returns active deliveries currently known to the loaded world.
 - `GetById(string)`: Finds an active delivery by its persistent delivery ID, or returns `null` when it is not present.
 - `GetForShop(Shop)`: Returns active deliveries associated with a public `Shop` wrapper.
-- `GetForShop(string)`: Returns active deliveries whose stable store name exactly matches the supplied value.
+- `GetForShop(string)`: Returns active deliveries for a shop code, such as `dans_hardware`. A pre-0.4.8 shop name such as `Dan's Hardware` is also accepted and converted with the game's own shop-code corrections.
 - `GetHistory()`: Returns the delivery order receipts displayed by the current save. Receipts are recorded when orders are submitted, not when their vehicles are unloaded.
 
 Registry results reflect the local peer's loaded state. Query after the world has loaded, and do not retain wrappers across scene changes.
@@ -57,11 +57,13 @@ Registry results reflect the local peer's loaded state. Query after the world ha
 
 The delivery surface is deliberately split by concern:
 
-- `Delivery`: A read-only live view of an active supplier delivery. It exposes `Id`, `StoreName`, `DestinationCode`, the wrapped `Destination` and `LoadingDock`, `LoadingDockIndex`, `Status`, `MinutesUntilArrival`, `Items`, `Shop`, and `ActiveVehicle`. `Shop`, `Destination`, or `LoadingDock` may be unavailable during world setup, while `ActiveVehicle` is normally unavailable until arrival.
+- `Delivery`: A read-only live view of an active supplier delivery. It exposes `Id`, `ShopCode`, `DestinationCode`, the wrapped `Destination` and `LoadingDock`, `LoadingDockIndex`, `Status`, `MinutesUntilArrival`, `Items`, `Shop`, and `ActiveVehicle`. `Shop`, `Destination`, or `LoadingDock` may be unavailable during world setup, while `ActiveVehicle` is normally unavailable until arrival.
 - `LoadingDock`: A read-only live view of one property dock, including stable identity, transit slots, accepting/destroyed state, and its dynamic and delivery-vehicle occupants.
 - `DeliveryItem`: An immutable `ItemId` and `Quantity` entry from an order.
-- `DeliveryReceipt`: An immutable delivery order-details snapshot with the delivery identity, destination, loading dock, and ordered items. `GetHistory()` returns receipts that were recorded in order history.
+- `DeliveryReceipt`: An immutable delivery order-details snapshot with the delivery identity, `ShopCode`, destination, loading dock, and ordered items. `GetHistory()` returns receipts that were recorded in order history.
 - `DeliveryStatus`: The public delivery lifecycle state.
+
+Game 0.4.8 identifies shops and deliveries by shop code. `Delivery.StoreName` and `DeliveryReceipt.StoreName` are obsolete and now return the shop code, the same value as `ShopCode`, rather than a display name such as `Dan's Hardware`. Custom S1API supplier shops keep their previous value.
 
 `DeliveryStatus` progresses through `InTransit`, `Waiting`, `Arrived`, and `Completed`. Observe the value; do not use an enum cast to invoke native state changes.
 

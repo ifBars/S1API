@@ -26,15 +26,15 @@ public sealed class WarehouseSupplier : NPC
             .WithSupplierDefaults(supplier => supplier
                 .WithOrderLimits(minimum: 250f, maximum: 2500f)
                 .WithDeliveryItem("my_registered_supply_item")
-                .WithRecommendationMessage(
-                    "My friend <NAME> can supply <PRODUCT>. I've passed your number on to them.")
                 .WithUnlockHint(
-                    "You can now order <PRODUCT> from <NAME>."));
+                    "You can now order {DrugType} from {Name}."));
     }
 }
 ```
 
 `IsSupplier` is the role declaration. `WithSupplierDefaults(...)` only supplies optional order, listing, and message configuration; omit it when the native defaults are sufficient.
+
+The game fills `{Name}` with the supplier's name and `{DrugType}` with the first delivery item's name. The pre-0.4.8 `<NAME>` and `<PRODUCT>` placeholders are converted to these. `WithRecommendationMessage(...)` is obsolete: since game 0.4.8 the recommending customer speaks a line from its own dialogue, so that text is no longer shown.
 
 The string overload of `WithDeliveryItem(...)` is declaration-order safe: S1API
 stores the stable ID during NPC prefab discovery and resolves it when supplier
@@ -61,6 +61,17 @@ Do not add an ordinary roaming schedule merely to make a supplier physical.
 Native suppliers remain hidden while idle. When the player requests a meeting,
 the game activates the reserved location-dialogue action, warps the supplier to
 the selected supplier stand point, and makes them visible until the meeting ends.
+
+Custom suppliers speak the game's shared `Supplier/*` dialogue lines, such as
+`Supplier/meeting_greeting` and `Supplier/dead_drop_ready`. To give a supplier
+its own lines, set those keys with `SetDialogueLines`. Lines are not saved or
+synchronized, so set them on every client, for example in `OnCreated`:
+
+```csharp
+Dialogue.SetDialogueLines("Supplier/meeting_greeting", "You came alone? Good.");
+```
+
+See [Dialogue System](dialogue-system.md) for the key format.
 
 ## Runtime Access
 
