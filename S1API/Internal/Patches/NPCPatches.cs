@@ -337,7 +337,7 @@ namespace S1API.Internal.Patches
 
                 Logger.Debug(
                     $"[NPCDoorKnock] Exiting summoned custom NPC '{npc.ID}' from " +
-                    $"'{building!.BuildingName}' after native summon behaviour activation.");
+                    $"'{Internal.Map.BuildingNames.GetKey(building)}' after native summon behaviour activation.");
                 npc.ExitBuilding();
             }
         }
