@@ -701,6 +701,9 @@ namespace S1API.Internal.Entities
             foreach (S1NPCFramework.DealerNPCData target in targets)
                 ready &= PopulateDealerDialogueDefaults(target);
 
+            if (ready && dealer != null)
+                LinkDealerRecruitConversation(dealer);
+
             if (!ready && logFailure)
             {
                 Logger.Error(
@@ -709,6 +712,44 @@ namespace S1API.Internal.Entities
             }
 
             return ready;
+        }
+
+        /// <summary>
+        /// Points the private <c>_recruitConversation</c> of the dealer's controller at
+        /// <c>DealerData.RecruitDialogue</c>. Vanilla fills &lt;SIGNING_FEE&gt;/&lt;CUT&gt;, charges the fee
+        /// and recruits only while the active dialogue is that conversation. On a vanilla dealer the
+        /// serialized field already references the same asset; a controller added at runtime has it null.
+        /// </summary>
+        private static void LinkDealerRecruitConversation(S1Economy.Dealer dealer)
+        {
+            string id = GetId(dealer);
+            S1Dialogue.DialogueController_Dealer? controller = dealer.DialogueController;
+            if (controller == null)
+                controller = dealer.GetComponentInChildren<S1Dialogue.DialogueController_Dealer>(true);
+            if (controller == null)
+            {
+                Logger.Warning($"[S1API][DealerDialogue] '{id}': no dealer dialogue controller; recruit dialogue placeholders will not be filled.");
+                return;
+            }
+
+            S1Dialogue.Conversation? recruit = dealer.DealerData?.RecruitDialogue;
+            if (recruit == null)
+            {
+                Logger.Warning($"[S1API][DealerDialogue] '{id}': dealer data has no recruit dialogue; recruit dialogue placeholders will not be filled.");
+                return;
+            }
+
+            object? current = ReflectionUtils.TryGetFieldOrProperty(controller, "_recruitConversation");
+            if (current is UnityEngine.Object currentObject && currentObject == (UnityEngine.Object)recruit)
+                return;
+
+            if (!ReflectionUtils.TrySetFieldOrProperty(controller, "_recruitConversation", recruit))
+            {
+                Logger.Error($"[S1API][DealerDialogue] '{id}': could not set _recruitConversation on DialogueController_Dealer; the recruit dialogue will show raw placeholders and cannot recruit.");
+                return;
+            }
+
+            Logger.Msg($"[S1API][DealerDialogue] '{id}': linked the recruit conversation to the dealer controller.");
         }
 
         private static void AddDealerDataTarget(
