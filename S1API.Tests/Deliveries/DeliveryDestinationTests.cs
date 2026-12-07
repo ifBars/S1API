@@ -208,7 +208,7 @@ public sealed class DeliveryDestinationTests : IDisposable
 
         Assert.NotNull(shop.GetMethod("RefreshLoadingDockUI", flags));
         Assert.NotNull(shop.GetMethod("SubmitOrder", flags));
-        Assert.NotNull((MemberInfo?)shop.GetField("LoadingDockDropdown", flags) ?? shop.GetProperty("LoadingDockDropdown", flags));
+        Assert.NotNull((MemberInfo?)shop.GetField("_loadingDockDropdown", flags) ?? shop.GetProperty("_loadingDockDropdown", flags));
         // The one-line setter LoadingDockDropdownSelected must stay unpatched (IL2CPP folds identical bodies).
         Assert.Null(typeof(global::S1API.Internal.Patches.DeliveryDestinationPatches).GetMethod("LoadingDockDropdownSelectedPrefix",
             BindingFlags.Static | BindingFlags.NonPublic));

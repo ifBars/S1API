@@ -7,6 +7,7 @@ using S1Property = Il2CppScheduleOne.Property;
 using S1PropertyList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Property.Property>;
 using S1Vehicles = Il2CppScheduleOne.Vehicles;
 using Il2CppFishNet;
+using S1TMP = Il2CppTMPro;
 #elif MONOMELON
 using S1Delivery = ScheduleOne.Delivery;
 using S1DeliveryUi = ScheduleOne.UI.Phone.Delivery;
@@ -16,6 +17,7 @@ using S1Property = ScheduleOne.Property;
 using S1PropertyList = System.Collections.Generic.List<ScheduleOne.Property.Property>;
 using S1Vehicles = ScheduleOne.Vehicles;
 using FishNet;
+using S1TMP = TMPro;
 using HarmonyLib;
 #endif
 
@@ -322,7 +324,7 @@ namespace S1API.Internal.Deliveries
                 return;
             }
 
-            UnityEngine.UI.Dropdown? dropdown = shop.LoadingDockDropdown;
+            S1TMP.TMP_Dropdown? dropdown = SupplierDeliveryUiBridge.GetLoadingDockDropdown(shop);
             if (dropdown == null)
             {
                 WarnOnce("shop:nodropdown", "The delivery app has no loading dock dropdown; reserved docks are not filtered.");
@@ -337,7 +339,7 @@ namespace S1API.Internal.Deliveries
         /// <paramref name="rebuild"/> is set, fills the dropdown with the live docks only; otherwise vanilla's 1:1
         /// options stand.
         /// </summary>
-        private static void ShowDocks(S1DeliveryUi.DeliveryShop shop, S1Property.Property property, UnityEngine.UI.Dropdown dropdown, bool rebuild)
+        private static void ShowDocks(S1DeliveryUi.DeliveryShop shop, S1Property.Property property, S1TMP.TMP_Dropdown dropdown, bool rebuild)
         {
             List<int> live = LiveDocks(property);
             int length = DockLength(property);
@@ -354,9 +356,9 @@ namespace S1API.Internal.Deliveries
                 option = 1;
 
             dropdown.ClearOptions();
-            dropdown.options.Add(new UnityEngine.UI.Dropdown.OptionData("-"));
+            dropdown.options.Add(new S1TMP.TMP_Dropdown.OptionData("-"));
             foreach (int index in live)
-                dropdown.options.Add(new UnityEngine.UI.Dropdown.OptionData((index + 1).ToString()));
+                dropdown.options.Add(new S1TMP.TMP_Dropdown.OptionData((index + 1).ToString()));
             dropdown.SetValueWithoutNotify(option);
             dropdown.RefreshShownValue();
             SetShopDockNumber(shop, DockOfOption(live, option));
@@ -365,7 +367,7 @@ namespace S1API.Internal.Deliveries
 
         // Vanilla adds its own listener in DeliveryShop.Initialize, before the first dock refresh, so this one runs
         // after it and overwrites the option index vanilla stored with the dock the option stands for.
-        private static void ListenToDropdown(S1DeliveryUi.DeliveryShop shop, UnityEngine.UI.Dropdown dropdown)
+        private static void ListenToDropdown(S1DeliveryUi.DeliveryShop shop, S1TMP.TMP_Dropdown dropdown)
         {
             if (!ListenedDropdowns.Add(dropdown.GetInstanceID()))
                 return;
@@ -413,7 +415,7 @@ namespace S1API.Internal.Deliveries
                 return true;
 
             Info($"Delivery app: dock #{DockOfOption(shown.Docks, option)} of '{shown.Code}' is gone since the list was shown; the dock choice is reset.");
-            UnityEngine.UI.Dropdown? dropdown = shop.LoadingDockDropdown;
+            S1TMP.TMP_Dropdown? dropdown = SupplierDeliveryUiBridge.GetLoadingDockDropdown(shop);
             if (dropdown == null)
             {
                 WarnOnce("shop:nodropdown", "The delivery app has no loading dock dropdown; reserved docks are not filtered.");
@@ -686,11 +688,11 @@ namespace S1API.Internal.Deliveries
                     continue;
                 }
 
-                var shop = manager.GetShopInterface(delivery.StoreName);
+                var shop = manager.GetShopInterface(delivery.ShopCode);
                 S1Delivery.DeliveryVehicle? van = shop == null ? null : shop.DeliveryVehicle;
                 if (van == null)
                 {
-                    Warn($"Held delivery {delivery.DeliveryID} from '{delivery.StoreName}' has no shop van; its items are not saved.");
+                    Warn($"Held delivery {delivery.DeliveryID} from '{delivery.ShopCode}' has no shop van; its items are not saved.");
                     continue;
                 }
 

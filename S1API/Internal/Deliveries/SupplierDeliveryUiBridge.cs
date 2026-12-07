@@ -244,7 +244,7 @@ namespace S1API.Internal.Deliveries
 #endif
         }
 
-        private static TMP_Dropdown? GetLoadingDockDropdown(S1Delivery.DeliveryShop shop)
+        internal static TMP_Dropdown? GetLoadingDockDropdown(S1Delivery.DeliveryShop shop)
         {
 #if IL2CPPMELON
             return shop._loadingDockDropdown;
