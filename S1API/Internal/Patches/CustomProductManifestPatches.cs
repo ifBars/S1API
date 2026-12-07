@@ -9,6 +9,8 @@ using S1Player = ScheduleOne.PlayerScripts.Player;
 #endif
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using S1API.Internal.Products;
@@ -19,11 +21,30 @@ namespace S1API.Internal.Patches
     [HarmonyPatch]
     internal static class CustomProductManifestLoadPatches
     {
-        [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.StartGame))]
-        [HarmonyPrefix]
-        private static void StartGamePrefix()
+        /// <remarks>
+        /// Game 0.4.8 has two overloads, <c>StartGame(SaveInfo, bool useTugboat)</c> and
+        /// <c>StartGame(SaveInfo, bool, bool)</c>, so a lookup by name alone is ambiguous and the whole patch class
+        /// fails. Every declared overload is patched. When one overload calls the other, the session starts twice
+        /// before anything is sent, which leaves one fresh session.
+        /// </remarks>
+        [HarmonyPatch]
+        private static class StartGamePatch
         {
-            CustomProductManifestRuntime.BeginHostSession();
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                var found = AccessTools.GetDeclaredMethods(typeof(S1Persistence.LoadManager))
+                    .Where(m => m.Name == nameof(S1Persistence.LoadManager.StartGame))
+                    .Cast<MethodBase>()
+                    .ToList();
+                if (found.Count == 0)
+                    throw new MissingMethodException(typeof(S1Persistence.LoadManager).FullName, nameof(S1Persistence.LoadManager.StartGame));
+                return found;
+            }
+
+            private static void Prefix()
+            {
+                CustomProductManifestRuntime.BeginHostSession();
+            }
         }
 
         /// <remarks>
