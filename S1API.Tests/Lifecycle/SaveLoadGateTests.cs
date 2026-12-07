@@ -38,14 +38,14 @@ public sealed class SaveLoadGateTests : IDisposable
         Assert.NotNull(typeof(S1Persistence.SaveManager).GetMethod("Save", flags, null, Type.EmptyTypes, null));
         Assert.NotNull(typeof(S1Persistence.SaveManager).GetMethod("Save", flags, null, new[] { typeof(string) }, null));
         Assert.NotNull(typeof(S1Persistence.LoadManager).GetMethod("StartGame", flags, null,
-            new[] { typeof(S1Persistence.SaveInfo), typeof(bool), typeof(bool) }, null));
-        Assert.NotNull(typeof(S1Persistence.LoadManager).GetMethod("LoadAsClient", flags, null, new[] { typeof(string) }, null));
+            new[] { typeof(S1Persistence.SaveInfo), typeof(bool) }, null));
+        Assert.NotNull(typeof(S1Persistence.LoadManager).GetMethod("JoinGame", flags, null, new[] { typeof(string) }, null));
     }
 
     [Fact]
     public void GatePrefixesRunFirst()
     {
-        foreach (var name in new[] { "SavePrefix", "SaveToFolderPrefix", "StartGamePrefix", "LoadAsClientPrefix" })
+        foreach (var name in new[] { "SavePrefix", "SaveToFolderPrefix", "StartGamePrefix", "JoinGamePrefix" })
         {
             var method = typeof(SaveLoadGatePatches).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic);
             Assert.NotNull(method);
@@ -212,14 +212,14 @@ public sealed class SaveLoadGateTests : IDisposable
     {
         int runs = 0;
         GameLifecycle.AddLoadGate("Stuck", () => false, 5f);
-        Assert.True(SaveLoadGates.TryDefer("LoadAsClient", () => runs++));
+        Assert.True(SaveLoadGates.TryDefer("JoinGame", () => runs++));
 
         Assert.False(SaveLoadGates.Poll(4.9f));
         Assert.True(SaveLoadGates.Poll(5f));
 
         Assert.Equal(1, runs);
         Assert.Contains(_log, l => l.Level == "error" && l.Message == "Load gate from Stuck did not open within 5 s. The load continues without it.");
-        Assert.Contains(_log, l => l.Message.StartsWith("Deferred LoadAsClient starts now (waited 5.0 s, 1 gate(s) timed out)"));
+        Assert.Contains(_log, l => l.Message.StartsWith("Deferred JoinGame starts now (waited 5.0 s, 1 gate(s) timed out)"));
     }
 
     [Fact]
@@ -250,13 +250,13 @@ public sealed class SaveLoadGateTests : IDisposable
         bool ready = false;
         GameLifecycle.AddLoadGate("Mod", () => ready);
         SaveLoadGates.TryDefer("StartGame", () => ran = "first");
-        SaveLoadGates.TryDefer("LoadAsClient", () => ran = "second");
+        SaveLoadGates.TryDefer("JoinGame", () => ran = "second");
 
         ready = true;
         SaveLoadGates.Poll(1f);
 
         Assert.Equal("second", ran);
-        Assert.Contains(_log, l => l.Level == "warn" && l.Message == "LoadAsClient replaces the deferred StartGame.");
+        Assert.Contains(_log, l => l.Level == "warn" && l.Message == "JoinGame replaces the deferred StartGame.");
     }
 
     [Fact]

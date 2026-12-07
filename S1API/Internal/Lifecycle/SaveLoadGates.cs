@@ -14,7 +14,7 @@ namespace S1API.Internal.Lifecycle
     /// </summary>
     /// <remarks>
     /// A veto is asked before every save; the first one that returns a reason blocks it. A load gate defers
-    /// <c>LoadManager.StartGame</c> and <c>LoadManager.LoadAsClient</c> until it opens or its timeout passes; the
+    /// <c>LoadManager.StartGame</c> and <c>LoadManager.JoinGame</c> until it opens or its timeout passes; the
     /// deferred call is then made again with the original arguments.
     /// </remarks>
     internal static class SaveLoadGates

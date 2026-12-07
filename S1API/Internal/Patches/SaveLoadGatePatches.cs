@@ -66,18 +66,19 @@ namespace S1API.Internal.Patches
         [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.StartGame))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
-        private static bool StartGamePrefix(S1Persistence.LoadManager __instance, S1Persistence.SaveInfo info, bool allowLoadStacking, bool allowSaveBackup)
+        private static bool StartGamePrefix(S1Persistence.LoadManager __instance, S1Persistence.SaveInfo info, bool useTugboat)
         {
             try
             {
                 // Vanilla rejects these calls at once; deferring them would delay the rejection by the gate wait.
-                if (info == null || (__instance.IsGameLoaded && !allowLoadStacking) || !Directory.Exists(info.SavePath))
+                // Game 0.4.8 dropped the load-stacking parameter: a loaded game always rejects StartGame.
+                if (info == null || __instance.IsGameLoaded || !Directory.Exists(info.SavePath))
                 {
                     Logger.Msg("StartGame is not deferred: vanilla rejects it at once.");
                     return true;
                 }
 
-                return !SaveLoadGates.TryDefer("StartGame", () => __instance.StartGame(info, allowLoadStacking, allowSaveBackup));
+                return !SaveLoadGates.TryDefer("StartGame", () => __instance.StartGame(info, useTugboat));
             }
             catch (Exception ex)
             {
@@ -86,18 +87,19 @@ namespace S1API.Internal.Patches
             }
         }
 
-        [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.LoadAsClient))]
+        // Game 0.4.8 replaced LoadAsClient(steamId64) with JoinGame(joinCode).
+        [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.JoinGame))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
-        private static bool LoadAsClientPrefix(S1Persistence.LoadManager __instance, string steamId64)
+        private static bool JoinGamePrefix(S1Persistence.LoadManager __instance, string joinCode)
         {
             try
             {
-                return !SaveLoadGates.TryDefer("LoadAsClient", () => __instance.LoadAsClient(steamId64));
+                return !SaveLoadGates.TryDefer("JoinGame", () => __instance.JoinGame(joinCode));
             }
             catch (Exception ex)
             {
-                Logger.Error($"Load gate check for LoadAsClient failed, the load runs: {ex}");
+                Logger.Error($"Load gate check for JoinGame failed, the load runs: {ex}");
                 return true;
             }
         }
