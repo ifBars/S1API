@@ -37,6 +37,8 @@ using RegionList = System.Collections.Generic.List<ScheduleOne.Map.EMapRegion>;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using S1API.Internal.Localization;
+using S1API.Internal.Utils;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -285,7 +287,6 @@ namespace S1API.Internal.Map
                 var data = new S1Map.MapRegionData
                 {
                     Region = (S1Map.EMapRegion)e.Value,
-                    Name = def.Name,
                     UnlockedByDefault = false,
                     RankRequirement = rank,
                     StartingNPCs = MakeArray(new List<S1NPCs.NPC>()),
@@ -294,6 +295,10 @@ namespace S1API.Internal.Map
                     RegionBounds = zone,
                     RegionSprite = def.Image,
                 };
+                // Game 0.4.8 made Name a read-only view of the private LocalizableString _localizedName, so the
+                // name is written as plain text into that field.
+                if (!ReflectionUtils.TrySetFieldOrProperty(data, "_localizedName", LocalizableStrings.SetPlainText(null, def.Name)))
+                    Error($"Could not set the name of region '{e.Id}'; the game's MapRegionData members have changed. The region has no name in the map and contacts app.");
                 // Map.Awake has already run its unlock loop over the vanilla regions.
                 bool unlock = def.UnlockRank == 0 || (saved.TryGetValue(e.Id, out CustomRegionSavedState? s) && s.Unlocked);
                 if (unlock) data.SetUnlocked();

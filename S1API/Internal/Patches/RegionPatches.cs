@@ -18,6 +18,7 @@ using RegionList = System.Collections.Generic.List<ScheduleOne.Map.EMapRegion>;
 using System;
 using HarmonyLib;
 using S1API.Internal.Map;
+using S1API.Internal.Persistence;
 
 namespace S1API.Internal.Patches
 {
@@ -223,8 +224,7 @@ namespace S1API.Internal.Patches
             try
             {
                 var saveManager = S1Persistence.SaveManager.Instance;
-                if (!saveManager.ApprovedBaseLevelPaths.Contains("Modded"))
-                    saveManager.ApprovedBaseLevelPaths.Add("Modded");
+                SaveApprovals.Approve(saveManager, "Modded");
                 CustomRegionWorld.Save(saveFolderPath);
             }
             catch (Exception ex)
