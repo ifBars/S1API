@@ -1937,6 +1937,12 @@ namespace S1API.Internal.Patches
         [HarmonyPrefix]
         private static bool NPC_ShouldSave_Prefix(S1NPCs.NPC __instance, ref bool __result)
         {
+#if IL2CPPMELON
+            // IL2CPP folds NPC.ShouldSave with the methods of other classes and structs, so this prefix also
+            // runs for them; reading __instance on such a call takes the process down. Only a real NPC continues.
+            if (!FoldedCodeGuard.IsInstanceOf<S1NPCs.NPC>(__instance))
+                return true;
+#endif
             try
             {
                 if (__instance != null && __instance.gameObject != null)

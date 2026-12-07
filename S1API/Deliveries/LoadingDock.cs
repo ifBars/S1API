@@ -1,12 +1,15 @@
 #if IL2CPPMELON
 using S1Delivery = Il2CppScheduleOne.Delivery;
 using S1ItemSlotList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.ItemFramework.ItemSlot>;
+using S1Vehicles = Il2CppScheduleOne.Vehicles;
 #elif MONOMELON
 using S1Delivery = ScheduleOne.Delivery;
 using S1ItemSlotList = System.Collections.Generic.List<ScheduleOne.ItemFramework.ItemSlot>;
+using S1Vehicles = ScheduleOne.Vehicles;
 #endif
 
 using System;
+using S1API.Internal.Deliveries;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using S1API.Items;
@@ -146,6 +149,11 @@ namespace S1API.Deliveries
 
         internal bool HasStaticOccupantChangedSubscribers => StaticOccupantChanged != null;
 
+        // The static occupant last seen by ObserveStaticOccupant. IL2CPP cannot patch SetStaticOccupant, so the
+        // change is detected by comparing against this value on the dock's refresh tick.
+        private S1Vehicles.LandVehicle? _observedStaticOccupant;
+        private bool _staticOccupantObserved;
+
         /// <summary>
         /// Raised after the accepting-items state changes.
         /// </summary>
@@ -159,6 +167,11 @@ namespace S1API.Deliveries
                 || loadingDock.S1LoadingDock != native)
             {
                 loadingDock = new LoadingDock(native);
+#if IL2CPPMELON
+                // Start the static-occupant comparison from the occupant present now, so a change before the
+                // first refresh tick is reported.
+                loadingDock.ObserveStaticOccupant(native.StaticOccupant);
+#endif
                 Cache[key] = loadingDock;
             }
 
@@ -171,6 +184,27 @@ namespace S1API.Deliveries
                 return;
 
             Invoke(DynamicOccupantChanged, previous, current, nameof(DynamicOccupantChanged));
+        }
+
+        /// <summary>
+        /// Compares the native static occupant with the one seen last and raises <see cref="StaticOccupantChanged"/>
+        /// when it differs. The first call only records the current occupant.
+        /// </summary>
+        internal void ObserveStaticOccupant(S1Vehicles.LandVehicle? current)
+        {
+            if (!_staticOccupantObserved)
+            {
+                _observedStaticOccupant = current;
+                _staticOccupantObserved = true;
+                return;
+            }
+
+            S1Vehicles.LandVehicle? previous = _observedStaticOccupant;
+            if (previous == current)
+                return;
+
+            _observedStaticOccupant = current;
+            LoadingDockEventBridge.NotifyStaticOccupantChanged(S1LoadingDock, previous, current);
         }
 
         internal void NotifyStaticOccupantChanged(LandVehicle? previous, LandVehicle? current)

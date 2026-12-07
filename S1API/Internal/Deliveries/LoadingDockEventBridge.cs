@@ -46,6 +46,15 @@ namespace S1API.Internal.Deliveries
                 VehicleRegistry.Wrap(current));
         }
 
+        /// <summary>
+        /// Reports a static-occupant change by comparing the native value with the one the wrapper saw last.
+        /// Used where the native setter cannot be patched.
+        /// </summary>
+        internal static void ObserveStaticOccupant(S1Delivery.LoadingDock native)
+        {
+            LoadingDock.Wrap(native).ObserveStaticOccupant(native.StaticOccupant);
+        }
+
         internal static void NotifyAcceptingItemsChanged(
             S1Delivery.LoadingDock native,
             bool previous,

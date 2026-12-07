@@ -27,6 +27,9 @@ public sealed class LoadingDockApiTests
             nameof(S1Delivery.LoadingDock.SetStaticOccupant),
             flags));
         Assert.NotNull(typeof(S1Delivery.LoadingDock).GetMethod(
+            "RefreshOccupant",
+            flags));
+        Assert.NotNull(typeof(S1Delivery.LoadingDock).GetMethod(
             "set_IsAcceptingItems",
             flags));
     }
