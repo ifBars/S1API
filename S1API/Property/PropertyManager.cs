@@ -84,20 +84,31 @@ namespace S1API.Property
         /// <exception cref="System.ArgumentNullException"><paramref name="def"/> is null.</exception>
         /// <exception cref="System.ArgumentException">The definition has no code.</exception>
         /// <remarks>
-        /// Registering in <c>GameLifecycle.OnPreLoad</c> is fine, it runs once per save load. Registering a code again
-        /// replaces its definition (and its <c>Root</c>) and returns a wrapper for the same property.
+        /// Register once at mod startup (for example in <c>OnInitializeMelon</c>). The game starts its heatmap when the
+        /// world scene loads, before <c>GameLifecycle.OnPreLoad</c>, so a property registered in <c>OnPreLoad</c> misses
+        /// the heatmap wait in the first world of a session and has no temperature view until the next world load. Saved
+        /// files and deferred loads are covered either way.
+        /// Registering a code again replaces its definition (and its <c>Root</c>) and returns a wrapper for the same
+        /// property.
+        /// Co-op: S1API does not spawn or sync the property. The mod has to network-spawn the property object so
+        /// clients get it; S1API only keeps the save data and defers loads on the peer that loads the save.
+        /// Give-up: when the property or its <c>Root</c> is still missing 180 seconds after a load was deferred, S1API
+        /// stops waiting. That property's objects and employees stay unloaded, its save file stays as it is, and the
+        /// property is not saved until the next save load.
         /// </remarks>
         public static PropertyWrapper Register(CustomPropertyDefinition def) =>
             global::S1API.Internal.Properties.CustomProperties.Register(def);
 
         /// <summary>
         /// Fired on the peer that loads the save (the host), once per saved property, after its base data is applied and before
-        /// its objects and employees load. The second argument is the number of employees in the save data.
+        /// its objects and employees load. <see cref="PropertyLoadedEventArgs.SavedEmployeeCount"/> is the number of
+        /// employees in the save data.
         /// </summary>
         /// <remarks>
         /// This is the last point to add build tiles, idle points or beds that saved objects and employees need. A
-        /// handler that throws is logged and the other handlers still run.        /// </remarks>
-        public static event System.Action<PropertyWrapper, int>? OnPropertyLoaded
+        /// handler that throws is logged and the other handlers still run.
+        /// </remarks>
+        public static event System.Action<PropertyLoadedEventArgs>? OnPropertyLoaded
         {
             add => global::S1API.Internal.Properties.PropertyHooks.Loaded += value;
             remove => global::S1API.Internal.Properties.PropertyHooks.Loaded -= value;

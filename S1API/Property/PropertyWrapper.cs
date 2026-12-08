@@ -48,6 +48,9 @@ namespace S1API.Property
         private ScheduleOne.Property.Property CurrentInnerProperty()
 #endif
         {
+            // A wrapper made from a game property hands back its stored reference, as it always did.
+            if (_registeredCode == null)
+                return _innerProperty!;
             var cached = _innerProperty;
             if (cached == null)
                 _innerProperty = cached = ResolveInnerProperty();
@@ -70,9 +73,7 @@ namespace S1API.Property
         private ScheduleOne.Property.Property ResolveInnerProperty()
 #endif
         {
-            var found = _registeredCode != null ? global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode) : null;
-            if (_registeredCode == null)
-                throw new System.InvalidOperationException("The property object of this wrapper was destroyed, for example by a scene change.");
+            var found = global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode!);
             if (found == null)
                 throw new System.InvalidOperationException($"Property '{_registeredCode}' is not in the world yet. Check IsInWorld first.");
             return found;
@@ -229,6 +230,10 @@ namespace S1API.Property
         /// Gets or sets a value indicating whether the property's content is currently culled.
         /// Content culling is used to optimize performance by hiding property contents when far away.
         /// </summary>
+        /// <remarks>
+        /// While <see cref="ContentCullingLocked"/> is set, setting this to true is refused and the content stays shown;
+        /// setting it to false still shows the content.
+        /// </remarks>
         public bool IsContentCulled
         {
             get => InnerProperty.IsContentCulled;

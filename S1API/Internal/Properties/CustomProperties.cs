@@ -9,8 +9,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
 using S1API.Lifecycle;
-using S1API.Logging;
 using S1API.Property;
 
 namespace S1API.Internal.Properties
@@ -30,8 +30,9 @@ namespace S1API.Internal.Properties
         /// <summary>Seconds a load or the heatmap waits for a registered property before it gives up.</summary>
         internal const float WaitSeconds = 180f;
 
-        private static readonly Log Logger = new Log("CustomProperties");
-        private static readonly Regex SavedCode = new Regex("\"PropertyCode\"\\s*:\\s*\"([^\"]*)\"", RegexOptions.CultureInvariant);
+        private static readonly PropertyLog Logger = new PropertyLog("CustomProperties");
+        // The value is a JSON string, so it may hold escaped quotes and backslashes.
+        private static readonly Regex SavedCode = new Regex("\"PropertyCode\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.CultureInvariant);
 
         private sealed class Registration
         {
@@ -50,8 +51,9 @@ namespace S1API.Internal.Properties
 
         private static readonly Dictionary<string, Registration> Registrations = new Dictionary<string, Registration>(StringComparer.Ordinal);
         private static readonly List<DeferredLoad> Loads = new List<DeferredLoad>();
+        // Loads that left the queue because their property is ready and whose replay has not returned yet.
+        private static readonly List<DeferredLoad> InFlight = new List<DeferredLoad>();
         private static readonly HashSet<string> TimedOut = new HashSet<string>(StringComparer.Ordinal);
-        private static readonly HashSet<string> HeatmapMissing = new HashSet<string>(StringComparer.Ordinal);
         private static Action? _heatmapStart;
         private static Func<bool>? _heatmapAlive;
         private static float _heatmapDeadline;
@@ -60,14 +62,19 @@ namespace S1API.Internal.Properties
         private static bool _pumpRunning;
         private static bool _lifecycleHooked;
 
-        /// <summary>Test hook that receives every log line in place of MelonLoader.</summary>
-        internal static Action<string, string>? LogSinkForTesting;
-        /// <summary>Test hook that answers "is this property in the world" without the game.</summary>
-        internal static Func<string, bool>? PropertyExistsForTesting;
-        /// <summary>Test hook for the clock, in seconds.</summary>
-        internal static Func<float>? NowForTesting;
-        /// <summary>Test hook that replaces starting the per-frame pump.</summary>
-        internal static Action? StartPumpForTesting;
+        /// <summary>The parts of the game the registry reads, replaceable so unit tests run without Unity.</summary>
+        internal sealed class Environment
+        {
+            /// <summary>Answers "is this property in the world".</summary>
+            internal Func<string, bool>? Exists { get; set; }
+            /// <summary>The clock, in seconds.</summary>
+            internal Func<float>? Now { get; set; }
+            /// <summary>Replaces starting the per-frame pump.</summary>
+            internal Action? StartPump { get; set; }
+        }
+
+        /// <summary>Null in the game; unit tests set it.</summary>
+        internal static Environment? TestEnvironment { get; set; }
 
         internal static int RegisteredCount => Registrations.Count;
         internal static int DeferredLoadCount => Loads.Count;
@@ -81,7 +88,7 @@ namespace S1API.Internal.Properties
                 throw new ArgumentNullException(nameof(def));
             if (string.IsNullOrEmpty(def.Code))
             {
-                Error("Register needs a property code; the definition was refused.");
+                Logger.Error("Register needs a property code; the definition was refused.");
                 throw new ArgumentException("A custom property needs a Code.", nameof(def));
             }
             // A copy, so later edits of the caller's object do not change what was registered.
@@ -96,19 +103,19 @@ namespace S1API.Internal.Properties
             };
             if (Registrations.TryGetValue(def.Code, out var existing))
             {
-                // A mod that registers in OnPreLoad registers once per save load; the latest definition (and its Root,
-                // which usually captures the new world) replaces the old one.
+                // A mod that registers again for every world it builds gets the latest definition (and its Root, which
+                // usually captures the new world) in place of the old one.
                 var old = existing.Def;
                 if (old.Name != copy.Name || old.Price != copy.Price || old.EmployeeCapacity != copy.EmployeeCapacity || old.KeepSaveWhenMissing != copy.KeepSaveWhenMissing)
-                    Warning($"Property '{def.Code}' is registered again with a different definition; the new one replaces the old one.");
+                    Logger.Warning($"Property '{def.Code}' is registered again with a different definition; the new one replaces the old one.");
                 else
-                    Info($"Property '{def.Code}' is registered again; its root is replaced.");
+                    Logger.Debug($"Property '{def.Code}' is registered again; its root is replaced.");
                 existing.Def = copy;
                 existing.RootErrorLogged = false;
                 return new PropertyWrapper(def.Code);
             }
             Registrations[def.Code] = new Registration { Def = copy };
-            Info($"Registered custom property '{def.Code}' (save kept while missing: {def.KeepSaveWhenMissing}, waits for root: {def.Root != null}).");
+            Logger.Debug($"Registered custom property '{def.Code}' (save kept while missing: {def.KeepSaveWhenMissing}, waits for root: {def.Root != null}).");
             EnsureLifecycleHook();
             StartPump();
             return new PropertyWrapper(def.Code);
@@ -144,31 +151,31 @@ namespace S1API.Internal.Properties
                     catch (Exception ex)
                     {
                         // Unreadable: keeping the file is safer than letting vanilla delete data that may belong to a registered property.
-                        Warning($"Could not read '{file}' to check it before the save; it is kept: {ex.Message}");
+                        Logger.Warning($"Could not read '{file}' to check it before the save; it is kept: {ex.Message}");
                         keep(name);
                         continue;
                     }
                     var match = SavedCode.Match(text);
                     if (!match.Success)
                         continue;
-                    var code = match.Groups[1].Value;
+                    var code = DecodeSavedCode(match.Groups[1].Value);
                     if (!Registrations.TryGetValue(code, out var reg))
                         continue;
                     if (IsLoadUnfinished(code))
                     {
                         keep(name);
-                        Info($"Custom {kind} '{code}' has a load that has not finished; its saved file '{name}' is kept unchanged.");
+                        Logger.Debug($"Custom {kind} '{code}' has a load that has not finished; its saved file '{name}' is kept unchanged.");
                     }
                     else if (reg.Def.KeepSaveWhenMissing && !Exists(code))
                     {
                         keep(name);
-                        Info($"Custom {kind} '{code}' is not in the world; its saved file '{name}' is kept unchanged.");
+                        Logger.Debug($"Custom {kind} '{code}' is not in the world; its saved file '{name}' is kept unchanged.");
                     }
                 }
             }
             catch (Exception ex)
             {
-                Error($"Checking the saved {kind} files of custom properties failed; the save may delete them: {ex}");
+                Logger.Error($"Checking the saved {kind} files of custom properties failed; the save may delete them: {ex}");
             }
         }
 
@@ -186,13 +193,7 @@ namespace S1API.Internal.Properties
         }
 
         /// <summary>True while any registered property has a deferred or given-up load.</summary>
-        internal static bool HasUnfinishedLoads() => Registrations.Count > 0 && (TimedOut.Count > 0 || Loads.Count > 0);
-
-        /// <summary>
-        /// True when the heatmap started without this registered property, so vanilla has no temperature view for it and
-        /// its heatmap calls must be skipped.
-        /// </summary>
-        internal static bool IsMissingFromHeatmap(string? code) => code != null && HeatmapMissing.Contains(code);
+        internal static bool HasUnfinishedLoads() => Registrations.Count > 0 && (TimedOut.Count > 0 || Loads.Count > 0 || InFlight.Count > 0);
 
         /// <summary>
         /// Called when the save has finished loading. From then on a property that is still absent and has no pending
@@ -210,9 +211,26 @@ namespace S1API.Internal.Properties
                     continue;
                 var match = SavedCode.Match(File.ReadAllText(path));
                 if (match.Success)
-                    return match.Groups[1].Value;
+                    return DecodeSavedCode(match.Groups[1].Value);
             }
             return null;
+        }
+
+        // The file holds the code as a JSON string, so an escaped quote or backslash is decoded before it is compared
+        // with the registered code.
+        private static string DecodeSavedCode(string raw)
+        {
+            if (raw.IndexOf('\\') < 0)
+                return raw;
+            try
+            {
+                return JsonConvert.DeserializeObject<string>("\"" + raw + "\"") ?? raw;
+            }
+            catch (JsonException ex)
+            {
+                Logger.Warning($"Could not decode the saved property code '{raw}'; it is used as written: {ex.Message}");
+                return raw;
+            }
         }
 
         /// <summary>
@@ -224,7 +242,7 @@ namespace S1API.Internal.Properties
             if (code == null || !Registrations.TryGetValue(code, out var reg) || IsReady(reg))
                 return false;
             Loads.Add(new DeferredLoad { Code = code, What = what, Replay = replay, Deadline = Now() + WaitSeconds });
-            Info($"Loading '{code}' waits until the property and its root exist ({what}).");
+            Logger.Debug($"Loading '{code}' waits until the property and its root exist ({what}).");
             StartPump();
             return true;
         }
@@ -240,13 +258,13 @@ namespace S1API.Internal.Properties
             var waiting = HeatmapWaitList(out var unready);
             if (waiting.Count == 0)
             {
-                RecordHeatmapMissing(unready);
+                LogHeatmapWithout(unready);
                 return false;
             }
             _heatmapStart = start;
             _heatmapAlive = isAlive;
             _heatmapDeadline = Now() + WaitSeconds;
-            Info($"Heatmap start waits for {waiting.Count} custom propert(ies): {string.Join(", ", waiting)}.");
+            Logger.Debug($"Heatmap start waits for {waiting.Count} custom propert(ies): {string.Join(", ", waiting)}.");
             StartPump();
             return true;
         }
@@ -257,13 +275,15 @@ namespace S1API.Internal.Properties
         {
             var waiting = new List<string>();
             unready = new List<string>();
-            foreach (var reg in Registrations.Values)
+            // A copy, because a Root callback may register another property.
+            foreach (var reg in new List<Registration>(Registrations.Values))
             {
-                if (IsReady(reg))
-                    continue;
                 var code = reg.Def.Code;
-                unready.Add(code);
-                if (!_loadComplete || Exists(code) || HasPendingLoad(code))
+                bool ready = IsReady(reg);
+                if (!ready)
+                    unready.Add(code);
+                // A ready property whose saved load is still queued or replaying holds the heatmap back as well.
+                if (HasPendingLoad(code) || (!ready && (!_loadComplete || Exists(code))))
                     waiting.Add(code);
             }
             return waiting;
@@ -274,18 +294,18 @@ namespace S1API.Internal.Properties
             for (int i = 0; i < Loads.Count; i++)
                 if (Loads[i].Code == code)
                     return true;
+            for (int i = 0; i < InFlight.Count; i++)
+                if (InFlight[i].Code == code)
+                    return true;
             return false;
         }
 
-        // Vanilla indexes its heatmap data by property code; the patch on ToggleHeatmapActive uses this list to skip the
-        // properties the heatmap does not know.
-        private static void RecordHeatmapMissing(List<string> unready)
+        // The heatmap sets up a temperature view only for the properties that exist when it starts; vanilla skips the
+        // others when a view is switched on.
+        private static void LogHeatmapWithout(List<string> unready)
         {
-            HeatmapMissing.Clear();
-            foreach (var code in unready)
-                HeatmapMissing.Add(code);
             if (unready.Count > 0)
-                Info($"Heatmap starts without {string.Join(", ", unready)}; their temperature view is not available.");
+                Logger.Debug($"Heatmap starts without {string.Join(", ", unready)}; their temperature view is not available.");
         }
 
         /// <summary>
@@ -319,14 +339,23 @@ namespace S1API.Internal.Properties
                 {
                     Loads.RemoveAt(i--);
                     TimedOut.Add(load.Code);
-                    Error($"Gave up loading '{load.Code}' ({load.What}) after {WaitSeconds:0} s: the property was not built. Its objects and employees are not loaded; the saved file is kept and the property is not saved until the next load.");
+                    Logger.Error($"Gave up loading '{load.Code}' ({load.What}) after {WaitSeconds:0} s: the property was not built. Its objects and employees are not loaded; the saved file is kept and the property is not saved until the next load.");
                 }
             }
+            // The batch counts as unfinished until each replay has returned, so a save written during a replay does not
+            // write a property that has not been loaded yet.
+            InFlight.AddRange(ready);
             foreach (var load in ready)
             {
-                Info($"Loading '{load.Code}' runs now ({load.What}).");
+                Logger.Debug($"Loading '{load.Code}' runs now ({load.What}).");
                 try { load.Replay(); }
-                catch (Exception ex) { Error($"Deferred load of '{load.Code}' ({load.What}) threw: {ex}"); }
+                catch (Exception ex)
+                {
+                    // The replay may have stopped half way, so the property must not overwrite its saved file.
+                    TimedOut.Add(load.Code);
+                    Logger.Error($"Deferred load of '{load.Code}' ({load.What}) threw; the saved file is kept and the property is not saved until the next load: {ex}");
+                }
+                finally { InFlight.Remove(load); }
             }
 
             if (_heatmapStart != null)
@@ -335,14 +364,14 @@ namespace S1API.Internal.Properties
                 try { alive = _heatmapAlive == null || _heatmapAlive(); }
                 catch (Exception ex)
                 {
-                    Warning($"Could not check whether the deferred heatmap still exists; it is dropped: {ex.Message}");
+                    Logger.Warning($"Could not check whether the deferred heatmap still exists; it is dropped: {ex.Message}");
                     alive = false;
                 }
                 if (!alive)
                 {
                     _heatmapStart = null;
                     _heatmapAlive = null;
-                    Warning("The deferred heatmap start was dropped because its heatmap no longer exists.");
+                    Logger.Warning("The deferred heatmap start was dropped because its heatmap no longer exists.");
                 }
             }
 
@@ -354,14 +383,14 @@ namespace S1API.Internal.Properties
                     var start = _heatmapStart;
                     _heatmapStart = null;
                     _heatmapAlive = null;
-                    RecordHeatmapMissing(unready);
+                    LogHeatmapWithout(unready);
                     if (pending.Count > 0)
-                        Warning($"Heatmap starts after {WaitSeconds:0} s without {string.Join(", ", pending)}; those properties have no temperature view.");
+                        Logger.Warning($"Heatmap starts after {WaitSeconds:0} s without {string.Join(", ", pending)}; those properties have no temperature view.");
                     else if (unready.Count == 0)
-                        Info("Heatmap starts now; every custom property is ready.");
+                        Logger.Debug("Heatmap starts now; every custom property is ready.");
                     _startingHeatmap = true;
                     try { start(); }
-                    catch (Exception ex) { Error($"Starting the heatmap failed; temperature views are missing: {ex}"); }
+                    catch (Exception ex) { Logger.Error($"Starting the heatmap failed; temperature views are missing: {ex}"); }
                     finally { _startingHeatmap = false; }
                 }
             }
@@ -376,9 +405,9 @@ namespace S1API.Internal.Properties
         {
             reg.Bound = true;
             var code = reg.Def.Code;
-            if (PropertyExistsForTesting != null)
+            if (TestEnvironment?.Exists != null)
             {
-                Info($"Custom property '{code}' is in the world.");
+                Logger.Debug($"Custom property '{code}' is in the world.");
                 return;
             }
             var property = CustomPropertyWorld.Find(code);
@@ -386,22 +415,25 @@ namespace S1API.Internal.Properties
                 return;
             try
             {
+                // Through the wrapper, so the for-sale sign and the listing show the price and the capacity logic of the
+                // wrapper applies.
+                var wrapper = new PropertyWrapper(property);
                 if (reg.Def.Price > 0f)
-                    property.Price = reg.Def.Price;
+                    wrapper.Price = reg.Def.Price;
                 if (reg.Def.EmployeeCapacity > 0)
-                    property.EmployeeCapacity = reg.Def.EmployeeCapacity;
-                if (!string.IsNullOrEmpty(reg.Def.Name) && property.PropertyName != reg.Def.Name)
-                    Warning($"Custom property '{code}' is named '{property.PropertyName}' in the world, the definition says '{reg.Def.Name}'. The save file follows the world name.");
-                Info($"Custom property '{code}' is in the world (price {property.Price}, {property.EmployeeCapacity} employee(s)).");
+                    wrapper.EmployeeCapacity = reg.Def.EmployeeCapacity;
+                if (!string.IsNullOrEmpty(reg.Def.Name) && wrapper.PropertyName != reg.Def.Name)
+                    Logger.Warning($"Custom property '{code}' is named '{wrapper.PropertyName}' in the world, the definition says '{reg.Def.Name}'. The save file follows the world name.");
+                Logger.Debug($"Custom property '{code}' is in the world (price {wrapper.Price}, {wrapper.EmployeeCapacity} employee(s)).");
             }
             catch (Exception ex)
             {
-                Error($"Applying the definition of custom property '{code}' failed: {ex}");
+                Logger.Error($"Applying the definition of custom property '{code}' failed: {ex}");
             }
         }
 
         internal static bool Exists(string code) =>
-            PropertyExistsForTesting != null ? PropertyExistsForTesting(code) : CustomPropertyWorld.Find(code) != null;
+            TestEnvironment?.Exists != null ? TestEnvironment.Exists(code) : CustomPropertyWorld.Find(code) != null;
 
         private static bool IsReady(Registration reg) => Exists(reg.Def.Code) && RootReady(reg);
 
@@ -419,13 +451,13 @@ namespace S1API.Internal.Properties
                 if (!reg.RootErrorLogged)
                 {
                     reg.RootErrorLogged = true;
-                    Error($"Root of custom property '{reg.Def.Code}' threw, so the property counts as not ready: {ex}");
+                    Logger.Error($"Root of custom property '{reg.Def.Code}' threw, so the property counts as not ready: {ex}");
                 }
                 return false;
             }
         }
 
-        private static float Now() => NowForTesting != null ? NowForTesting() : UnityNow();
+        private static float Now() => TestEnvironment?.Now != null ? TestEnvironment.Now() : UnityNow();
 
         // Kept apart so that the unit tests, which have no Unity runtime, never compile the Unity call.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -438,9 +470,9 @@ namespace S1API.Internal.Properties
             if (_pumpRunning)
                 return;
             _pumpRunning = true;
-            if (StartPumpForTesting != null)
+            if (TestEnvironment?.StartPump != null)
             {
-                StartPumpForTesting();
+                TestEnvironment.StartPump();
                 return;
             }
             MelonLoader.MelonCoroutines.Start(PumpRoutine());
@@ -457,7 +489,7 @@ namespace S1API.Internal.Properties
                 }
                 catch (Exception ex)
                 {
-                    Error($"Waiting for custom properties failed and stopped: {ex}");
+                    Logger.Error($"Waiting for custom properties failed and stopped: {ex}");
                     more = false;
                 }
                 if (!more)
@@ -483,19 +515,19 @@ namespace S1API.Internal.Properties
         private static void ClearSceneState()
         {
             if (Loads.Count > 0 || _heatmapStart != null)
-                Warning($"Scene change dropped {Loads.Count} deferred load(s){(_heatmapStart != null ? " and the deferred heatmap start" : string.Empty)}.");
+                Logger.Warning($"Scene change dropped {Loads.Count} deferred load(s){(_heatmapStart != null ? " and the deferred heatmap start" : string.Empty)}.");
             _heatmapStart = null;
             _heatmapAlive = null;
-            HeatmapMissing.Clear();
             ClearLoadState();
         }
 
-        // The state a load of a new world must not inherit. The heatmap start is not touched: the heatmap of the new
-        // world starts before OnPreLoad and may already be waiting; a stale one is dropped by its liveness check.
+        // The state a load of a new world must not inherit. The heatmap start is not touched: the game starts the heatmap
+        // when the world scene loads, before OnPreLoad, so the one of the new world may already be waiting; a stale one is
+        // dropped by its liveness check.
         private static void ClearLoadState()
         {
             if (Loads.Count > 0)
-                Warning($"A new world loads; {Loads.Count} deferred load(s) of the previous one were dropped.");
+                Logger.Warning($"A new world loads; {Loads.Count} deferred load(s) of the previous one were dropped.");
             Loads.Clear();
             TimedOut.Clear();
             _loadComplete = false;
@@ -509,36 +541,15 @@ namespace S1API.Internal.Properties
         {
             Registrations.Clear();
             Loads.Clear();
+            InFlight.Clear();
             TimedOut.Clear();
-            HeatmapMissing.Clear();
             _heatmapStart = null;
             _heatmapAlive = null;
             _loadComplete = false;
             _startingHeatmap = false;
             _pumpRunning = false;
             _lifecycleHooked = true;
-            LogSinkForTesting = null;
-            PropertyExistsForTesting = null;
-            NowForTesting = null;
-            StartPumpForTesting = () => { };
-        }
-
-        private static void Info(string message)
-        {
-            if (LogSinkForTesting != null) { LogSinkForTesting("info", message); return; }
-            Logger.Msg(message);
-        }
-
-        private static void Warning(string message)
-        {
-            if (LogSinkForTesting != null) { LogSinkForTesting("warn", message); return; }
-            Logger.Warning(message);
-        }
-
-        private static void Error(string message)
-        {
-            if (LogSinkForTesting != null) { LogSinkForTesting("error", message); return; }
-            Logger.Error(message);
+            TestEnvironment = new Environment { StartPump = () => { } };
         }
     }
 }

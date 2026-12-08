@@ -20,11 +20,15 @@ namespace S1API.Internal.Patches
     {
         private static readonly Logging.Log Logger = new Logging.Log("PropertyHookPatches");
 
-        // Virtual, so the call from Property.UpdateCulling is not inlined past this patch.
+        // Virtual, so the call from Property.UpdateCulling is not inlined past this patch. The game calls it for every
+        // property from FixedUpdate, so the property code (a native call and a string on IL2CPP) is read only when a
+        // cull request meets a lock.
         [HarmonyPatch(typeof(S1Property.Property), nameof(S1Property.Property.SetContentCulled))]
         [HarmonyPrefix]
         private static bool SetContentCulledPrefix(S1Property.Property __instance, bool culled)
         {
+            if (!culled || !PropertyHooks.AnyCullLocked)
+                return true;
             try
             {
                 return __instance == null || !PropertyHooks.RefuseCull(__instance.PropertyCode, culled);

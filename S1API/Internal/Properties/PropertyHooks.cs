@@ -7,13 +7,12 @@ using S1Property = ScheduleOne.Property;
 using System;
 using System.Collections.Generic;
 using S1API.Lifecycle;
-using S1API.Logging;
 using S1API.Property;
 
 namespace S1API.Internal.Properties
 {
     /// <summary>
-    /// State behind <see cref="PropertyWrapper.ContentCullingLocked"/> and <see cref="S1API.Property.PropertyManager.OnPropertyLoaded"/>.
+    /// State behind <see cref="PropertyWrapper.ContentCullingLocked"/> and <see cref="PropertyManager.OnPropertyLoaded"/>.
     /// </summary>
     /// <remarks>
     /// Wrappers are created per call, so the lock is kept here by property code. Vanilla culls a property's content by
@@ -22,15 +21,15 @@ namespace S1API.Internal.Properties
     /// </remarks>
     internal static class PropertyHooks
     {
-        private static readonly Log Logger = new Log("PropertyHooks");
+        private static readonly PropertyLog Logger = new PropertyLog("PropertyHooks");
         private static readonly HashSet<string> CullLocked = new HashSet<string>(StringComparer.Ordinal);
         private static readonly HashSet<string> RefusedLogged = new HashSet<string>(StringComparer.Ordinal);
         private static bool _lifecycleHooked;
 
-        internal static event Action<PropertyWrapper, int>? Loaded;
+        internal static event Action<PropertyLoadedEventArgs>? Loaded;
 
-        /// <summary>Test hook that receives every log line in place of MelonLoader.</summary>
-        internal static Action<string, string>? LogSinkForTesting;
+        /// <summary>True while any property has a cull lock; lets the cull patch skip the per-property lookup.</summary>
+        internal static bool AnyCullLocked => CullLocked.Count > 0;
 
         internal static bool IsCullingLocked(string code) => code != null && CullLocked.Contains(code);
 
@@ -38,12 +37,12 @@ namespace S1API.Internal.Properties
         {
             if (string.IsNullOrEmpty(code))
             {
-                Warning("ContentCullingLocked was set on a property without a code; ignored.");
+                Logger.Warning("ContentCullingLocked was set on a property without a code; ignored.");
                 return;
             }
             EnsureLifecycleHook();
             if (locked ? CullLocked.Add(code) : CullLocked.Remove(code))
-                Info($"Content culling of '{code}' {(locked ? "locked, its content stays shown" : "unlocked")}.");
+                Logger.Debug($"Content culling of '{code}' {(locked ? "locked, its content stays shown" : "unlocked")}.");
             if (!locked)
                 RefusedLogged.Remove(code);
         }
@@ -54,7 +53,7 @@ namespace S1API.Internal.Properties
             if (!culled || !IsCullingLocked(code))
                 return false;
             if (RefusedLogged.Add(code))
-                Info($"Content of '{code}' stays shown; culling is locked.");
+                Logger.Debug($"Content of '{code}' stays shown; culling is locked.");
             return true;
         }
 
@@ -63,13 +62,13 @@ namespace S1API.Internal.Properties
             var handlers = Loaded;
             if (handlers == null || ReferenceEquals(property, null))
                 return;
-            var wrapper = new PropertyWrapper(property);
+            var args = new PropertyLoadedEventArgs(new PropertyWrapper(property), savedEmployees);
             var list = handlers.GetInvocationList();
-            Info($"OnPropertyLoaded for '{property.PropertyCode}' ({savedEmployees} saved employee(s), {list.Length} handler(s)).");
+            Logger.Debug($"OnPropertyLoaded for '{property.PropertyCode}' ({savedEmployees} saved employee(s), {list.Length} handler(s)).");
             foreach (var handler in list)
             {
-                try { ((Action<PropertyWrapper, int>)handler)(wrapper, savedEmployees); }
-                catch (Exception ex) { Error($"OnPropertyLoaded handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} threw for '{property.PropertyCode}': {ex}"); }
+                try { ((Action<PropertyLoadedEventArgs>)handler)(args); }
+                catch (Exception ex) { Logger.Error($"OnPropertyLoaded handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} threw for '{property.PropertyCode}': {ex}"); }
             }
         }
 
@@ -85,7 +84,7 @@ namespace S1API.Internal.Properties
         private static void ClearSceneState()
         {
             if (CullLocked.Count > 0)
-                Info($"Content culling locks cleared on scene change ({CullLocked.Count}).");
+                Logger.Debug($"Content culling locks cleared on scene change ({CullLocked.Count}).");
             CullLocked.Clear();
             RefusedLogged.Clear();
         }
@@ -95,26 +94,7 @@ namespace S1API.Internal.Properties
             CullLocked.Clear();
             RefusedLogged.Clear();
             Loaded = null;
-            LogSinkForTesting = null;
             _lifecycleHooked = true;
-        }
-
-        private static void Info(string message)
-        {
-            if (LogSinkForTesting != null) { LogSinkForTesting("info", message); return; }
-            Logger.Msg(message);
-        }
-
-        private static void Warning(string message)
-        {
-            if (LogSinkForTesting != null) { LogSinkForTesting("warn", message); return; }
-            Logger.Warning(message);
-        }
-
-        private static void Error(string message)
-        {
-            if (LogSinkForTesting != null) { LogSinkForTesting("error", message); return; }
-            Logger.Error(message);
         }
     }
 }

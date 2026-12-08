@@ -18,7 +18,7 @@ using S1Property = ScheduleOne.Property;
 
 namespace S1API.Tests.Property;
 
-[Collection("PropertyHooks")]
+[Collection(PropertyHooksCollection.Name)]
 public sealed class CustomPropertyTests : IDisposable
 {
     private readonly List<(string Level, string Message)> _log = new();
@@ -29,15 +29,20 @@ public sealed class CustomPropertyTests : IDisposable
     public CustomPropertyTests()
     {
         CustomProperties.ResetForTesting();
-        CustomProperties.LogSinkForTesting = (level, message) => _log.Add((level, message));
-        CustomProperties.PropertyExistsForTesting = code => _inWorld.Contains(code);
-        CustomProperties.NowForTesting = () => _now;
+        PropertyLog.Sink = (level, message) => _log.Add((level, message));
+        CustomProperties.TestEnvironment = new CustomProperties.Environment
+        {
+            Exists = code => _inWorld.Contains(code),
+            Now = () => _now,
+            StartPump = () => { },
+        };
         Directory.CreateDirectory(Path.Combine(_dir, "Properties"));
     }
 
     public void Dispose()
     {
         CustomProperties.ResetForTesting();
+        PropertyLog.Sink = null;
         if (Directory.Exists(_dir))
             Directory.Delete(_dir, true);
     }
@@ -68,14 +73,13 @@ public sealed class CustomPropertyTests : IDisposable
         Assert.Equal("annex", wrapper.PropertyCode);
         Assert.False(wrapper.IsInWorld);
         Assert.True(CustomProperties.IsRegistered("annex"));
-        Assert.Contains(_log, l => l.Level == "info" && l.Message.Contains("Registered custom property 'annex'"));
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message.Contains("Registered custom property 'annex'"));
     }
 
     [Fact]
     public void ContentCullingLockWorksOnAWrapperWithoutProperty()
     {
         PropertyHooks.ResetForTesting();
-        PropertyHooks.LogSinkForTesting = (_, _) => { };
         var wrapper = PropertyManager.Register(Def("annex"));
 
         wrapper.ContentCullingLocked = true;
@@ -116,7 +120,7 @@ public sealed class CustomPropertyTests : IDisposable
         WriteSave("Vanilla.json", "manor");
 
         Assert.Equal(new[] { file }, Kept());
-        Assert.Contains(_log, l => l.Level == "info" && l.Message.Contains("'annex' is not in the world"));
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message.Contains("'annex' is not in the world"));
     }
 
     [Fact]
@@ -339,7 +343,6 @@ public sealed class CustomPropertyTests : IDisposable
         Assert.NotNull(typeof(S1Loaders.PropertyLoader).GetMethod("Load", flags, null,
             new[] { typeof(S1Datas.PropertyData), typeof(string) }, null));
         Assert.NotNull(typeof(S1Heatmap.HeatmapManager).GetMethod("Start", flags, null, Type.EmptyTypes, null));
-        Assert.NotNull(typeof(S1Heatmap.HeatmapManager).GetMethod("ToggleHeatmapActive", flags, null, new[] { typeof(S1Property.Property) }, null));
     }
 
     // ---- unfinished loads, heatmap cut-off, re-registration ----
@@ -374,6 +377,50 @@ public sealed class CustomPropertyTests : IDisposable
         Assert.True(CustomProperties.HasUnfinishedLoads());
         Assert.Equal(new[] { file }, Kept());
         Assert.Contains(_log, l => l.Level == "error" && l.Message.Contains("not saved until the next load"));
+    }
+
+    [Fact]
+    public void ReplayInProgressKeepsTheWholeBatchProtected()
+    {
+        PropertyManager.Register(Def("annex"));
+        PropertyManager.Register(Def("wing"));
+        bool wingProtectedDuringAnnexReplay = false;
+        CustomProperties.TryDeferLoad("annex", "first", () => wingProtectedDuringAnnexReplay = CustomProperties.IsLoadUnfinished("wing"));
+        CustomProperties.TryDeferLoad("wing", "second", () => { });
+        _inWorld.Add("annex");
+        _inWorld.Add("wing");
+
+        CustomProperties.Pump();
+
+        Assert.True(wingProtectedDuringAnnexReplay);
+        Assert.False(CustomProperties.IsLoadUnfinished("wing"));
+        Assert.False(CustomProperties.HasUnfinishedLoads());
+    }
+
+    [Fact]
+    public void ThrowingReplayKeepsThePropertyProtectedUntilTheNextWorld()
+    {
+        PropertyManager.Register(Def("annex"));
+        CustomProperties.TryDeferLoad("annex", "test", () => throw new InvalidOperationException("boom"));
+        _inWorld.Add("annex");
+        var file = WriteSave("Annex.json", "annex");
+
+        CustomProperties.Pump();
+
+        Assert.True(CustomProperties.IsLoadUnfinished("annex"));
+        Assert.Equal(new[] { file }, Kept());
+        Assert.Contains(_log, l => l.Level == "error" && l.Message.Contains("the property is not saved until the next load"));
+    }
+
+    [Fact]
+    public void SavedFileWithEscapedCodeMatchesTheRegisteredCode()
+    {
+        const string code = "annex\"east\\wing";
+        PropertyManager.Register(Def(code));
+        var file = "Escaped.json";
+        File.WriteAllText(Path.Combine(_dir, "Properties", file), "{\"PropertyCode\":\"annex\\\"east\\\\wing\"}");
+
+        Assert.Equal(new[] { file }, Kept());
     }
 
     [Fact]
@@ -418,8 +465,33 @@ public sealed class CustomPropertyTests : IDisposable
         CustomProperties.Pump();
 
         Assert.Equal(1, starts);
-        Assert.True(CustomProperties.IsMissingFromHeatmap("annex"));
-        Assert.False(CustomProperties.IsMissingFromHeatmap("other"));
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message.Contains("Heatmap starts without annex"));
+    }
+
+    [Fact]
+    public void HeatmapWaitsForAReadyPropertyWhoseLoadIsStillQueued()
+    {
+        PropertyManager.Register(Def("annex"));
+        CustomProperties.TryDeferLoad("annex", "test", () => { });
+
+        // The property is built after its load was queued, but the load has not replayed yet.
+        _inWorld.Add("annex");
+
+        Assert.True(CustomProperties.TryDeferHeatmap(() => { }));
+    }
+
+    [Fact]
+    public void RootThatRegistersAnotherPropertyDoesNotBreakTheHeatmapWait()
+    {
+        _inWorld.Add("annex");
+        PropertyManager.Register(Def("annex", () =>
+        {
+            PropertyManager.Register(Def("wing"));
+            return null;
+        }));
+
+        Assert.True(CustomProperties.TryDeferHeatmap(() => { }));
+        Assert.Equal(2, CustomProperties.RegisteredCount);
     }
 
     [Fact]
@@ -462,7 +534,7 @@ public sealed class CustomPropertyTests : IDisposable
         PropertyManager.Register(Def("annex"));
 
         Assert.Equal(1, CustomProperties.RegisteredCount);
-        Assert.Contains(_log, l => l.Level == "info" && l.Message.Contains("registered again"));
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message.Contains("registered again"));
         Assert.False(CustomProperties.TryDeferLoad("annex", "after", () => { }));
     }
 
@@ -472,9 +544,8 @@ public sealed class CustomPropertyTests : IDisposable
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         foreach (var name in new[] { "PropertyWriteDataPostfix", "BusinessWriteDataPostfix" })
             Assert.NotNull(typeof(CustomPropertyPatches).GetMethod(name, flags)!.GetCustomAttribute<HarmonyPostfix>());
-        foreach (var name in new[] { "LoadFolderPrefix", "LoadDataPrefix", "HeatmapStartPrefix", "ToggleHeatmapPrefix" })
-            Assert.NotNull(typeof(CustomPropertyPatches).GetMethod(name, flags)!.GetCustomAttribute<HarmonyPrefix>());
-        foreach (var name in new[] { "PropertyWriteDataPrefix", "BusinessWriteDataPrefix" })
+        foreach (var name in new[] { "LoadFolderPrefix", "LoadDataPrefix", "HeatmapStartPrefix" })
+            Assert.NotNull(typeof(CustomPropertyPatches).GetMethod(name, flags)!.GetCustomAttribute<HarmonyPrefix>());        foreach (var name in new[] { "PropertyWriteDataPrefix", "BusinessWriteDataPrefix" })
             Assert.NotNull(typeof(CustomPropertyPatches).GetMethod(name, flags)!.GetCustomAttribute<HarmonyPrefix>());
         foreach (var name in new[] { "PropertyWriteDataFinalizer", "BusinessWriteDataFinalizer" })
             Assert.NotNull(typeof(CustomPropertyPatches).GetMethod(name, flags)!.GetCustomAttribute<HarmonyFinalizer>());

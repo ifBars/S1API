@@ -107,7 +107,9 @@ namespace S1API.Internal.Patches
             }
         }
 
-        // The heatmap sets up the temperature view of every property that exists when it starts, and never again.
+        // The heatmap sets up the temperature view of every property that exists when it starts, and never again. Vanilla
+        // skips a property without a view when a view is switched on (HeatmapManager.SetHeatmapActive), so a property the
+        // heatmap started without needs no further patch.
         [HarmonyPatch(typeof(S1Heatmap.HeatmapManager), "Start")]
         [HarmonyPrefix]
         private static bool HeatmapStartPrefix(S1Heatmap.HeatmapManager __instance)
@@ -121,32 +123,6 @@ namespace S1API.Internal.Patches
             catch (Exception ex)
             {
                 Logger.Error($"Checking the heatmap start failed, vanilla starts it now: {ex}");
-                return true;
-            }
-        }
-
-        // Vanilla indexes its heatmap data by property code without a check. A registered property the heatmap started
-        // without (or that is still waiting for it) would throw, so its toggle is skipped.
-        [HarmonyPatch(typeof(S1Heatmap.HeatmapManager), nameof(S1Heatmap.HeatmapManager.ToggleHeatmapActive))]
-        [HarmonyPrefix]
-        private static bool ToggleHeatmapPrefix(S1Property.Property property)
-        {
-            try
-            {
-                if (property == null)
-                    return true;
-                var code = property.PropertyCode;
-                if (CustomProperties.HeatmapDeferred || CustomProperties.IsMissingFromHeatmap(code))
-                {
-                    if (CustomProperties.IsRegistered(code))
-                        Logger.Warning($"Heatmap toggle for '{code}' skipped: the heatmap has no temperature view for it.");
-                    return !CustomProperties.IsRegistered(code);
-                }
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Checking the heatmap toggle failed, vanilla runs it: {ex}");
                 return true;
             }
         }
@@ -246,7 +222,7 @@ namespace S1API.Internal.Patches
                 try { pulled[i](); }
                 catch (Exception ex) { Logger.Error($"Putting an unfinished custom property back into its list failed: {ex}"); }
             }
-            Logger.Msg($"{pulled.Count} unfinished custom propert(ies) put back after the save.");
+            Logger.Debug($"{pulled.Count} unfinished custom propert(ies) put back after the save.");
         }
 
         // Start is protected in the Mono assembly, so it is invoked by name.

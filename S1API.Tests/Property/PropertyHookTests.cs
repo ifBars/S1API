@@ -14,7 +14,7 @@ using S1Property = ScheduleOne.Property;
 
 namespace S1API.Tests.Property;
 
-[Collection("PropertyHooks")]
+[Collection(PropertyHooksCollection.Name)]
 public sealed class PropertyHookTests : IDisposable
 {
     private readonly List<(string Level, string Message)> _log = new();
@@ -22,10 +22,14 @@ public sealed class PropertyHookTests : IDisposable
     public PropertyHookTests()
     {
         PropertyHooks.ResetForTesting();
-        PropertyHooks.LogSinkForTesting = (level, message) => _log.Add((level, message));
+        PropertyLog.Sink = (level, message) => _log.Add((level, message));
     }
 
-    public void Dispose() => PropertyHooks.ResetForTesting();
+    public void Dispose()
+    {
+        PropertyHooks.ResetForTesting();
+        PropertyLog.Sink = null;
+    }
 
     [Fact]
     public void PatchTargetsExistInTargetRuntime()
@@ -65,7 +69,7 @@ public sealed class PropertyHookTests : IDisposable
         Assert.True(PropertyHooks.RefuseCull("rv", true));
         Assert.False(PropertyHooks.RefuseCull("rv", false));
         Assert.False(PropertyHooks.RefuseCull("manor", true));
-        Assert.Single(_log, l => l.Message == "Content of 'rv' stays shown; culling is locked.");
+        Assert.Single(_log, l => l.Level == "debug" && l.Message == "Content of 'rv' stays shown; culling is locked.");
     }
 
     [Fact]
@@ -75,7 +79,19 @@ public sealed class PropertyHookTests : IDisposable
         PropertyHooks.SetCullingLocked("rv", false);
 
         Assert.False(PropertyHooks.RefuseCull("rv", true));
-        Assert.Contains(_log, l => l.Message == "Content culling of 'rv' unlocked.");
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message == "Content culling of 'rv' unlocked.");
+    }
+
+    [Fact]
+    public void AnyCullLockedFollowsTheLocks()
+    {
+        Assert.False(PropertyHooks.AnyCullLocked);
+
+        PropertyHooks.SetCullingLocked("rv", true);
+        Assert.True(PropertyHooks.AnyCullLocked);
+
+        PropertyHooks.SetCullingLocked("rv", false);
+        Assert.False(PropertyHooks.AnyCullLocked);
     }
 
     [Fact]
@@ -92,14 +108,14 @@ public sealed class PropertyHookTests : IDisposable
     {
         var evt = typeof(PropertyManager).GetEvent("OnPropertyLoaded");
         Assert.NotNull(evt);
-        Assert.Equal(typeof(Action<PropertyWrapper, int>), evt!.EventHandlerType);
+        Assert.Equal(typeof(Action<PropertyLoadedEventArgs>), evt!.EventHandlerType);
     }
 
     [Fact]
     public void RaiseLoadedWithoutPropertyDoesNothing()
     {
         bool called = false;
-        PropertyManager.OnPropertyLoaded += (_, _) => called = true;
+        PropertyManager.OnPropertyLoaded += _ => called = true;
 
         PropertyHooks.RaiseLoaded(null!, 3);
 
