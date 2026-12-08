@@ -663,7 +663,7 @@ namespace S1API.Internal.Entities
                 return;
             }
 
-            Logger.Msg($"[S1API][DealerDialogue] '{id}': linked the recruit conversation to the dealer controller.");
+            Logger.Debug($"[S1API][DealerDialogue] '{id}': linked the recruit conversation to the dealer controller.");
         }
 
         private static void AddDealerDataTarget(
