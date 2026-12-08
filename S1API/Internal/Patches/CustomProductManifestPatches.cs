@@ -36,7 +36,7 @@ namespace S1API.Internal.Patches
         [HarmonyPostfix]
         private static void JoinGamePostfix(bool __runOriginal)
         {
-            if (!__runOriginal) return; // deferred or skipped; the prefix runs again for the real load
+            if (!__runOriginal) return; // deferred or skipped; the postfix runs again for the real load
             CustomProductManifestRuntime.BeginClientSession();
         }
 

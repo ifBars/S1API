@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Reflection;
 using HarmonyLib;
 using S1API.Internal.Lifecycle;
@@ -13,19 +12,21 @@ using S1Persistence = ScheduleOne.Persistence;
 
 namespace S1API.Tests.Lifecycle;
 
-[Collection("SaveLoadGates")]
+[CollectionDefinition(SaveLoadGateCollection.Name, DisableParallelization = true)]
+public sealed class SaveLoadGateCollection
+{
+    public const string Name = "SaveLoadGates";
+}
+
+[Collection(SaveLoadGateCollection.Name)]
 public sealed class SaveLoadGateTests : IDisposable
 {
     private readonly List<(string Level, string Message)> _log = new();
-    private float _now;
-    private IEnumerator? _wait;
 
     public SaveLoadGateTests()
     {
         SaveLoadGates.ResetForTesting();
         SaveLoadGates.LogSinkForTesting = (level, message) => _log.Add((level, message));
-        SaveLoadGates.ClockForTesting = () => _now;
-        SaveLoadGates.StartWaitForTesting = routine => _wait = routine;
     }
 
     public void Dispose() => SaveLoadGates.ResetForTesting();
@@ -74,18 +75,46 @@ public sealed class SaveLoadGateTests : IDisposable
     [Fact]
     public void SaveThroughShortOverloadAsksVetoesOnce()
     {
-        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        var patches = typeof(SaveLoadGatePatches);
         int asked = 0;
         GameLifecycle.AddSaveVeto("Counter", () => { asked++; return null; });
 
-        Assert.True((bool)patches.GetMethod("SavePrefix", flags)!.Invoke(null, null)!);
-        Assert.True((bool)patches.GetMethod("SaveToFolderPrefix", flags)!.Invoke(null, null)!);
-        patches.GetMethod("SaveFinalizer", flags)!.Invoke(null, null);
+        Assert.True(SaveLoadGates.BeginSave(null));
+        Assert.True(SaveLoadGates.AllowSaveToFolder(null));
+        SaveLoadGates.EndSave();
         Assert.Equal(1, asked);
 
-        Assert.True((bool)patches.GetMethod("SaveToFolderPrefix", flags)!.Invoke(null, null)!);
+        Assert.True(SaveLoadGates.AllowSaveToFolder(null));
         Assert.Equal(2, asked);
+    }
+
+    [Fact]
+    public void BlockedShortSaveSkipsTheNestedCallToo()
+    {
+        GameLifecycle.AddSaveVeto("Mod", () => "busy");
+
+        Assert.False(SaveLoadGates.BeginSave(null));
+        Assert.Single(_log, l => l.Level == "warn");
+        SaveLoadGates.EndSave();
+    }
+
+    [Theory]
+    [InlineData("not the server")]
+    [InlineData("a save is already running")]
+    public void SaveVanillaIgnoresIsNotAskedAndNotReported(string vanillaRejection)
+    {
+        int asked = 0;
+        int raised = 0;
+        GameLifecycle.OnSaveBlocked += _ => raised++;
+        GameLifecycle.AddSaveVeto("Mod", () => { asked++; return "busy"; });
+
+        Assert.True(SaveLoadGates.BeginSave(vanillaRejection));
+        Assert.True(SaveLoadGates.AllowSaveToFolder(vanillaRejection));
+        SaveLoadGates.EndSave();
+
+        Assert.Equal(0, asked);
+        Assert.Equal(0, raised);
+        Assert.DoesNotContain(_log, l => l.Level == "warn" || l.Level == "error");
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message.Contains(vanillaRejection));
     }
 
     [Fact]
@@ -103,7 +132,7 @@ public sealed class SaveLoadGateTests : IDisposable
     {
         GameLifecycle.AddSaveVeto("Faulty", () => throw new InvalidOperationException("boom"));
         SaveLoadGates.AllowSave("Save");
-        SaveLoadGates.TryDefer("StartGame", () => { });
+        SaveLoadGates.TryDefer("StartGame", () => { }, 0f);
         SaveLoadGates.AllowSave("Save");
 
         Assert.Equal(2, _log.Count(l => l.Level == "error" && l.Message.StartsWith("Save veto from Faulty threw")));
@@ -118,13 +147,15 @@ public sealed class SaveLoadGateTests : IDisposable
     [Fact]
     public void VetoWithReasonBlocksAndRaisesEvent()
     {
-        string? blocked = null;
-        GameLifecycle.OnSaveBlocked += (owner, reason) => blocked = owner + ": " + reason;
+        SaveBlockedEventArgs? blocked = null;
+        GameLifecycle.OnSaveBlocked += args => blocked = args;
         GameLifecycle.AddSaveVeto("Allow", () => null);
         GameLifecycle.AddSaveVeto("Broken", () => "the expansion failed");
 
         Assert.False(SaveLoadGates.AllowSave("Save"));
-        Assert.Equal("Broken: the expansion failed", blocked);
+        Assert.NotNull(blocked);
+        Assert.Equal("Broken", blocked!.Owner);
+        Assert.Equal("the expansion failed", blocked.Reason);
         Assert.Contains(_log, l => l.Level == "warn" && l.Message == "Save blocked by Broken: the expansion failed");
     }
 
@@ -154,7 +185,7 @@ public sealed class SaveLoadGateTests : IDisposable
     [Fact]
     public void ThrowingSaveBlockedHandlerIsLogged()
     {
-        GameLifecycle.OnSaveBlocked += (_, _) => throw new InvalidOperationException("handler");
+        GameLifecycle.OnSaveBlocked += _ => throw new InvalidOperationException("handler");
         GameLifecycle.AddSaveVeto("Mod", () => "busy");
 
         Assert.False(SaveLoadGates.AllowSave("Save"));
@@ -162,12 +193,28 @@ public sealed class SaveLoadGateTests : IDisposable
     }
 
     [Fact]
+    public void RegistrationAndDeferralStayAtDebugLevel()
+    {
+        bool ready = false;
+        var gate = GameLifecycle.AddLoadGate("Capture", () => ready);
+        var veto = GameLifecycle.AddSaveVeto("Mod", () => null);
+        SaveLoadGates.TryDefer("StartGame", () => { }, 0f);
+        ready = true;
+        SaveLoadGates.Poll(1f);
+        gate.Dispose();
+        veto.Dispose();
+
+        Assert.NotEmpty(_log);
+        Assert.All(_log, l => Assert.Equal("debug", l.Level));
+    }
+
+    [Fact]
     public void LoadRunsAtOnceWhenGatesAreOpen()
     {
         GameLifecycle.AddLoadGate("Mod", () => true);
 
-        Assert.False(SaveLoadGates.TryDefer("StartGame", () => throw new InvalidOperationException("must not resume")));
-        Assert.Null(_wait);
+        Assert.False(SaveLoadGates.TryDefer("StartGame", () => throw new InvalidOperationException("must not resume"), 0f));
+        Assert.False(SaveLoadGates.HasPendingLoad);
     }
 
     [Fact]
@@ -177,17 +224,14 @@ public sealed class SaveLoadGateTests : IDisposable
         int runs = 0;
         GameLifecycle.AddLoadGate("Capture", () => ready);
 
-        Assert.True(SaveLoadGates.TryDefer("StartGame", () => runs++));
-        Assert.NotNull(_wait);
+        Assert.True(SaveLoadGates.TryDefer("StartGame", () => runs++, 0f));
         Assert.Contains(_log, l => l.Message == "StartGame deferred until the load gate of Capture opens.");
 
-        _now = 2f;
-        Assert.False(SaveLoadGates.Poll(_now));
+        Assert.False(SaveLoadGates.Poll(2f));
         Assert.Equal(0, runs);
 
         ready = true;
-        _now = 3f;
-        Assert.True(SaveLoadGates.Poll(_now));
+        Assert.True(SaveLoadGates.Poll(3f));
         Assert.Equal(1, runs);
         Assert.False(SaveLoadGates.HasPendingLoad);
         Assert.Contains(_log, l => l.Message == "Deferred StartGame starts now (gates open after 3.0 s).");
@@ -199,7 +243,7 @@ public sealed class SaveLoadGateTests : IDisposable
         bool ready = false;
         bool? deferredAgain = null;
         GameLifecycle.AddLoadGate("Capture", () => ready);
-        Assert.True(SaveLoadGates.TryDefer("StartGame", () => deferredAgain = SaveLoadGates.TryDefer("StartGame", () => { })));
+        Assert.True(SaveLoadGates.TryDefer("StartGame", () => deferredAgain = SaveLoadGates.TryDefer("StartGame", () => { }, 1f), 0f));
 
         ready = true;
         SaveLoadGates.Poll(1f);
@@ -212,7 +256,7 @@ public sealed class SaveLoadGateTests : IDisposable
     {
         int runs = 0;
         GameLifecycle.AddLoadGate("Stuck", () => false, 5f);
-        Assert.True(SaveLoadGates.TryDefer("JoinGame", () => runs++));
+        Assert.True(SaveLoadGates.TryDefer("JoinGame", () => runs++, 0f));
 
         Assert.False(SaveLoadGates.Poll(4.9f));
         Assert.True(SaveLoadGates.Poll(5f));
@@ -227,7 +271,7 @@ public sealed class SaveLoadGateTests : IDisposable
     {
         int runs = 0;
         var gate = GameLifecycle.AddLoadGate("Mod", () => false);
-        Assert.True(SaveLoadGates.TryDefer("StartGame", () => runs++));
+        Assert.True(SaveLoadGates.TryDefer("StartGame", () => runs++, 0f));
 
         gate.Dispose();
         Assert.True(SaveLoadGates.Poll(0.5f));
@@ -239,36 +283,150 @@ public sealed class SaveLoadGateTests : IDisposable
     {
         GameLifecycle.AddLoadGate("Faulty", () => throw new InvalidOperationException("boom"));
 
-        Assert.False(SaveLoadGates.TryDefer("StartGame", () => { }));
+        Assert.False(SaveLoadGates.TryDefer("StartGame", () => { }, 0f));
         Assert.Single(_log, l => l.Level == "error" && l.Message.StartsWith("Load gate from Faulty threw"));
     }
 
     [Fact]
-    public void SecondDeferredLoadReplacesTheFirst()
+    public void SecondDeferredLoadReplacesTheFirstAndAbandonsIt()
     {
         string? ran = null;
+        bool firstAbandoned = false;
         bool ready = false;
         GameLifecycle.AddLoadGate("Mod", () => ready);
-        SaveLoadGates.TryDefer("StartGame", () => ran = "first");
-        SaveLoadGates.TryDefer("JoinGame", () => ran = "second");
+        SaveLoadGates.TryDefer("StartGame", () => ran = "first", 0f, onAbandoned: () => firstAbandoned = true);
+        SaveLoadGates.TryDefer("JoinGame", () => ran = "second", 0f);
 
         ready = true;
         SaveLoadGates.Poll(1f);
 
         Assert.Equal("second", ran);
+        Assert.True(firstAbandoned);
         Assert.Contains(_log, l => l.Level == "warn" && l.Message == "JoinGame replaces the deferred StartGame.");
     }
 
     [Fact]
-    public void ThrowingResumeIsLogged()
+    public void ThrowingResumeIsLoggedAndAbandoned()
     {
         bool ready = false;
+        bool abandoned = false;
         GameLifecycle.AddLoadGate("Mod", () => ready);
-        SaveLoadGates.TryDefer("StartGame", () => throw new InvalidOperationException("load"));
+        SaveLoadGates.TryDefer("StartGame", () => throw new InvalidOperationException("load"), 0f, onAbandoned: () => abandoned = true);
 
         ready = true;
         Assert.True(SaveLoadGates.Poll(1f));
         Assert.Contains(_log, l => l.Level == "error" && l.Message.StartsWith("Deferred StartGame failed"));
+        Assert.True(abandoned);
+    }
+
+    [Fact]
+    public void StaleLoadIsDroppedWithWarningAndCleanedUp()
+    {
+        bool ready = false;
+        int runs = 0;
+        bool abandoned = false;
+        GameLifecycle.AddLoadGate("Mod", () => ready);
+        SaveLoadGates.TryDefer("StartGame", () => runs++, 0f,
+            staleReason: () => "another load started meanwhile",
+            onAbandoned: () => abandoned = true);
+
+        ready = true;
+        Assert.True(SaveLoadGates.Poll(1f));
+
+        Assert.Equal(0, runs);
+        Assert.True(abandoned);
+        Assert.False(SaveLoadGates.HasPendingLoad);
+        Assert.Contains(_log, l => l.Level == "warn" && l.Message == "Deferred StartGame dropped: another load started meanwhile.");
+    }
+
+    [Fact]
+    public void LoadResumesWhenStateCheckReportsNothingStale()
+    {
+        bool ready = false;
+        int runs = 0;
+        GameLifecycle.AddLoadGate("Mod", () => ready);
+        SaveLoadGates.TryDefer("StartGame", () => runs++, 0f, staleReason: () => null);
+
+        ready = true;
+        SaveLoadGates.Poll(1f);
+
+        Assert.Equal(1, runs);
+    }
+
+    [Fact]
+    public void ThrowingStateCheckIsLoggedAndTheLoadStarts()
+    {
+        bool ready = false;
+        int runs = 0;
+        GameLifecycle.AddLoadGate("Mod", () => ready);
+        SaveLoadGates.TryDefer("StartGame", () => runs++, 0f, staleReason: () => throw new InvalidOperationException("scene"));
+
+        ready = true;
+        SaveLoadGates.Poll(1f);
+
+        Assert.Equal(1, runs);
+        Assert.Contains(_log, l => l.Level == "error" && l.Message.StartsWith("State check for the deferred StartGame failed"));
+    }
+
+    [Fact]
+    public void ForceResumeStartsTheDeferredLoad()
+    {
+        int runs = 0;
+        GameLifecycle.AddLoadGate("Mod", () => false);
+        SaveLoadGates.TryDefer("StartGame", () => runs++, 0f);
+
+        SaveLoadGates.ForceResume();
+
+        Assert.Equal(1, runs);
+        Assert.False(SaveLoadGates.HasPendingLoad);
+    }
+
+    private static LoadSnapshot State(bool loading = false, bool gameLoaded = false, bool menu = true, bool lobbyClient = false) =>
+        new(loading, gameLoaded, menu, lobbyClient);
+
+    [Fact]
+    public void UnchangedStateIsNotStale()
+    {
+        Assert.Null(LoadSnapshot.StaleReason(State(), State(), hostOnly: true));
+        Assert.Null(LoadSnapshot.StaleReason(State(), State(), hostOnly: false));
+    }
+
+    [Fact]
+    public void LoadStartedMeanwhileIsStale()
+    {
+        Assert.NotNull(LoadSnapshot.StaleReason(State(), State(loading: true), hostOnly: true));
+        Assert.NotNull(LoadSnapshot.StaleReason(State(), State(loading: true), hostOnly: false));
+    }
+
+    [Fact]
+    public void GameLoadedMeanwhileIsStale()
+    {
+        Assert.NotNull(LoadSnapshot.StaleReason(State(), State(gameLoaded: true), hostOnly: true));
+    }
+
+    [Fact]
+    public void LeavingTheMenuIsStale()
+    {
+        Assert.NotNull(LoadSnapshot.StaleReason(State(menu: true), State(menu: false), hostOnly: true));
+    }
+
+    [Fact]
+    public void HostedLoadIsStaleForALobbyClientButAClientJoinIsNot()
+    {
+        Assert.NotNull(LoadSnapshot.StaleReason(State(), State(lobbyClient: true), hostOnly: true));
+        Assert.Null(LoadSnapshot.StaleReason(State(lobbyClient: true), State(lobbyClient: true), hostOnly: false));
+    }
+
+    [Fact]
+    public void LoadsThatVanillaStartsFromARunningStateAreNotStale()
+    {
+        // ExitToMenuAndLoadSave calls StartGame while IsLoading is set; a join from inside a running game
+        // exits to the menu itself. Neither is a change since the deferral.
+        var exitingToMenu = State(loading: true);
+        var insideGame = State(gameLoaded: true, menu: false, lobbyClient: true);
+
+        Assert.Null(LoadSnapshot.StaleReason(exitingToMenu, exitingToMenu, hostOnly: true));
+        Assert.Null(LoadSnapshot.StaleReason(insideGame, insideGame, hostOnly: false));
     }
 
     [Fact]
@@ -279,5 +437,15 @@ public sealed class SaveLoadGateTests : IDisposable
         Assert.Throws<ArgumentException>(() => GameLifecycle.AddLoadGate("", () => true));
         Assert.Throws<ArgumentNullException>(() => GameLifecycle.AddLoadGate("Mod", null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => GameLifecycle.AddLoadGate("Mod", () => true, 0f));
+    }
+
+    [Theory]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(float.NaN)]
+    [InlineData(-1f)]
+    public void NonFiniteOrNegativeTimeoutIsRejected(float timeout)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => GameLifecycle.AddLoadGate("Mod", () => true, timeout));
     }
 }
