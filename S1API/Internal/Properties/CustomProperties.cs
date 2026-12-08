@@ -416,8 +416,8 @@ namespace S1API.Internal.Properties
             try
             {
                 // Through the wrapper, so the for-sale sign and the listing show the price and the capacity logic of the
-                // wrapper applies.
-                var wrapper = new PropertyWrapper(property);
+                // wrapper applies. The registered wrapper stays quiet about a sign or listing the mod never built.
+                var wrapper = new PropertyWrapper(code);
                 if (reg.Def.Price > 0f)
                     wrapper.Price = reg.Def.Price;
                 if (reg.Def.EmployeeCapacity > 0)

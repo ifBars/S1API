@@ -401,14 +401,20 @@ namespace S1API.Property
             var formattedPrice = MoneyManager.FormatAmount(price);
 
             // Whiteboard update
-            TrySetTMPText(WhiteboardPath, formattedPrice, "whiteboard");
+            bool updated = TrySetTMPText(WhiteboardPath, formattedPrice, "whiteboard");
 
             // Sign updates
             foreach (var path in SignPaths)
             {
                 if (TrySetTMPText(path, formattedPrice, "sign"))
+                {
+                    updated = true;
                     break;
+                }
             }
+
+            if (!updated && _registeredCode != null)
+                Logger.Debug($"Custom property '{_registeredCode}' has no listing or for-sale sign to show the price on.");
         }
 
         /// <summary>
@@ -429,10 +435,12 @@ namespace S1API.Property
                     textComp.text = priceText;
                     return true;
                 }
-                Debug.LogWarning($"TMP_Text not found on {context} price object.");
+                if (_registeredCode == null)
+                    Debug.LogWarning($"TMP_Text not found on {context} price object.");
             }
-            else
+            else if (_registeredCode == null)
             {
+                // A mod-built property usually has no listing or sign, so only vanilla properties report a missing one.
                 Debug.LogWarning($"{context} price object not found at path: {path}");
             }
             return false;
