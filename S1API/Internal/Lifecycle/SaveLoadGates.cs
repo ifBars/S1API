@@ -1,21 +1,18 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.CompilerServices;
-using MelonLoader;
+using S1API.Lifecycle;
 using S1API.Logging;
-using UnityEngine;
 
 namespace S1API.Internal.Lifecycle
 {
     /// <summary>
-    /// Save vetoes and load gates registered through <see cref="S1API.Lifecycle.GameLifecycle"/>.
+    /// Save vetoes and load gates registered through <see cref="GameLifecycle"/>.
     /// </summary>
     /// <remarks>
-    /// A veto is asked before every save; the first one that returns a reason blocks it. A load gate defers
-    /// <c>LoadManager.StartGame</c> and <c>LoadManager.LoadAsClient</c> until it opens or its timeout passes; the
-    /// deferred call is then made again with the original arguments.
+    /// A veto is asked before every save that vanilla would run; the first one that returns a reason blocks it. A
+    /// load gate defers <c>LoadManager.StartGame</c> and the client join until it opens or its timeout passes; the
+    /// deferred call is then made again with the original arguments, unless the load state changed meanwhile.
     /// </remarks>
     internal static class SaveLoadGates
     {
@@ -27,45 +24,35 @@ namespace S1API.Internal.Lifecycle
 
         private static PendingLoad? _pending;
         private static bool _resuming;
-        private static bool _waiting;
+        private static bool _shortSaveAllowed;
 
-        /// <summary>Raised with owner and reason when a veto blocks a save.</summary>
-        internal static event Action<string, string>? SaveBlocked;
+        /// <summary>Raised when a veto blocks a save.</summary>
+        internal static event Action<SaveBlockedEventArgs>? SaveBlocked;
 
-        /// <summary>Test hook that receives every log line in place of MelonLoader.</summary>
+        /// <summary>Test hook that receives every log line (level, message) in place of MelonLoader.</summary>
         internal static Action<string, string>? LogSinkForTesting;
 
-        /// <summary>Test hooks for the clock and for starting the wait routine without Unity.</summary>
-        internal static Func<float>? ClockForTesting;
-        internal static Action<IEnumerator>? StartWaitForTesting;
-
         private static string Num(float value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
-
-        private static float Now() => ClockForTesting != null ? ClockForTesting() : UnityNow();
-
-        // Kept out of Now() so the unit tests never JIT the Unity engine call.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static float UnityNow() => Time.realtimeSinceStartup;
 
         /// <summary>True while a deferred load waits for its gates.</summary>
         internal static bool HasPendingLoad => _pending != null;
 
-        internal static IDisposable AddSaveVeto(string owner, Func<string?> reason)
+        internal static IDisposable AddSaveVeto(string owner, Func<string?> getBlockReason)
         {
             if (string.IsNullOrWhiteSpace(owner))
                 throw new ArgumentException("A save veto needs an owner name.", nameof(owner));
-            if (reason == null)
-                throw new ArgumentNullException(nameof(reason));
+            if (getBlockReason == null)
+                throw new ArgumentNullException(nameof(getBlockReason));
 
-            var entry = new VetoEntry(owner, reason);
+            var entry = new VetoEntry(owner, getBlockReason);
             Vetoes.Add(entry);
-            Info($"Save veto registered by {owner}.");
+            Debug($"Save veto registered by {owner}.");
             return new Registration(() =>
             {
                 if (!Vetoes.Remove(entry))
                     return;
                 Faulted.Remove(entry);
-                Info($"Save veto from {owner} removed.");
+                Debug($"Save veto from {owner} removed.");
             });
         }
 
@@ -75,20 +62,59 @@ namespace S1API.Internal.Lifecycle
                 throw new ArgumentException("A load gate needs an owner name.", nameof(owner));
             if (ready == null)
                 throw new ArgumentNullException(nameof(ready));
-            if (float.IsNaN(timeoutSeconds) || timeoutSeconds <= 0f)
-                throw new ArgumentOutOfRangeException(nameof(timeoutSeconds), "The timeout must be greater than zero.");
+            if (float.IsNaN(timeoutSeconds) || float.IsInfinity(timeoutSeconds) || timeoutSeconds <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(timeoutSeconds), "The timeout must be a finite number greater than zero.");
 
             var entry = new GateEntry(owner, ready, timeoutSeconds);
             Gates.Add(entry);
-            Info($"Load gate registered by {owner} (timeout {Num(timeoutSeconds, "0.#")} s).");
+            Debug($"Load gate registered by {owner} (timeout {Num(timeoutSeconds, "0.#")} s).");
             return new Registration(() =>
             {
                 if (!Gates.Remove(entry))
                     return;
                 TimedOut.Remove(entry);
                 Faulted.Remove(entry);
-                Info($"Load gate from {owner} removed.");
+                Debug($"Load gate from {owner} removed.");
             });
+        }
+
+        /// <summary>
+        /// Asks the vetoes about the save that <c>SaveManager.Save()</c> starts and holds the answer until
+        /// <see cref="EndSave"/>, so the nested <c>Save(string)</c> call does not ask again.
+        /// </summary>
+        /// <param name="vanillaRejection">Why vanilla ignores this save, or null when it runs. Nothing is asked then.</param>
+        internal static bool BeginSave(string? vanillaRejection)
+        {
+            _shortSaveAllowed = false;
+            if (vanillaRejection != null)
+            {
+                Debug($"Save vetoes not asked: vanilla ignores the save ({vanillaRejection}).");
+                return true;
+            }
+
+            bool allowed = AllowSave("Save");
+            _shortSaveAllowed = allowed;
+            return allowed;
+        }
+
+        /// <summary>Ends the hold that <see cref="BeginSave"/> set.</summary>
+        internal static void EndSave() => _shortSaveAllowed = false;
+
+        /// <summary>
+        /// Asks the vetoes about a direct <c>SaveManager.Save(string)</c> call. A call made by <c>Save()</c> was
+        /// already answered by <see cref="BeginSave"/>.
+        /// </summary>
+        /// <param name="vanillaRejection">Why vanilla ignores this save, or null when it runs. Nothing is asked then.</param>
+        internal static bool AllowSaveToFolder(string? vanillaRejection)
+        {
+            if (_shortSaveAllowed)
+                return true;
+            if (vanillaRejection != null)
+            {
+                Debug($"Save vetoes not asked: vanilla ignores the save ({vanillaRejection}).");
+                return true;
+            }
+            return AllowSave("Save");
         }
 
         /// <summary>
@@ -106,7 +132,7 @@ namespace S1API.Internal.Lifecycle
                 string? reason;
                 try
                 {
-                    reason = veto.Reason();
+                    reason = veto.GetBlockReason();
                 }
                 catch (Exception ex)
                 {
@@ -119,7 +145,7 @@ namespace S1API.Internal.Lifecycle
                     continue;
 
                 Warning($"{what} blocked by {veto.Owner}: {reason}");
-                RaiseSaveBlocked(veto.Owner, reason!);
+                RaiseSaveBlocked(new SaveBlockedEventArgs(veto.Owner, reason!));
                 return false;
             }
             return true;
@@ -129,7 +155,12 @@ namespace S1API.Internal.Lifecycle
         /// Defers a load while a gate is closed. Returns true when the call was taken over; <paramref name="resume"/>
         /// makes the same call again once every gate is open or timed out.
         /// </summary>
-        internal static bool TryDefer(string what, Action resume)
+        /// <param name="what">Name of the deferred call, for the log.</param>
+        /// <param name="resume">Makes the call again with the original arguments.</param>
+        /// <param name="now">Current time in seconds; the gate timeouts count from it.</param>
+        /// <param name="staleReason">Checked before the resume; a returned text drops the load instead.</param>
+        /// <param name="onAbandoned">Called when the load is dropped, replaced or fails to resume.</param>
+        internal static bool TryDefer(string what, Action resume, float now, Func<string?>? staleReason = null, Action? onAbandoned = null)
         {
             if (resume == null)
                 throw new ArgumentNullException(nameof(resume));
@@ -141,26 +172,28 @@ namespace S1API.Internal.Lifecycle
             Faulted.Clear();
             var closed = ClosedGates(0f);
             if (closed.Count == 0)
-                return false;
-
-            if (_pending != null)
-                Warning($"{what} replaces the deferred {_pending.What}.");
-
-            _pending = new PendingLoad(what, resume, Now());
-            Info($"{what} deferred until the load gate of {string.Join(", ", closed)} opens.");
-            if (!_waiting)
             {
-                _waiting = true;
-                if (StartWaitForTesting != null) StartWaitForTesting(WaitForGates());
-                else MelonCoroutines.Start(WaitForGates());
+                Debug($"{what} is not deferred: no load gate is closed.");
+                return false;
             }
+
+            var replaced = _pending;
+            if (replaced != null)
+            {
+                Warning($"{what} replaces the deferred {replaced.What}.");
+                Abandon(replaced);
+            }
+
+            _pending = new PendingLoad(what, resume, now, staleReason, onAbandoned);
+            Debug($"{what} deferred until the load gate of {string.Join(", ", closed)} opens.");
             return true;
         }
 
         /// <summary>
         /// Checks the gates of the deferred load once and starts it when none is closed. Called every frame while a
-        /// load waits; exposed for tests.
+        /// load waits.
         /// </summary>
+        /// <returns>True when no load is waiting any more.</returns>
         internal static bool Poll(float now)
         {
             var pending = _pending;
@@ -174,62 +207,59 @@ namespace S1API.Internal.Lifecycle
             _pending = null;
             float waited = now - pending.Since;
             string why = TimedOut.Count > 0 ? $"waited {Num(waited, "0.0")} s, {TimedOut.Count} gate(s) timed out" : $"gates open after {Num(waited, "0.0")} s";
+            Resume(pending, why);
+            TimedOut.Clear();
+            return true;
+        }
+
+        /// <summary>Starts the deferred load now, for a gate check that failed.</summary>
+        internal static void ForceResume()
+        {
+            var pending = _pending;
+            _pending = null;
+            if (pending != null)
+                Resume(pending, "gate check failed");
+        }
+
+        private static void Resume(PendingLoad pending, string why)
+        {
+            string? stale = null;
+            if (pending.StaleReason != null)
+            {
+                try { stale = pending.StaleReason(); }
+                catch (Exception ex) { Error($"State check for the deferred {pending.What} failed, it starts anyway: {ex}"); }
+            }
+
+            if (!string.IsNullOrEmpty(stale))
+            {
+                Warning($"Deferred {pending.What} dropped: {stale}.");
+                Abandon(pending);
+                return;
+            }
+
             _resuming = true;
             try
             {
-                Info($"Deferred {pending.What} starts now ({why}).");
+                Debug($"Deferred {pending.What} starts now ({why}).");
                 pending.Resume();
             }
             catch (Exception ex)
             {
                 Error($"Deferred {pending.What} failed: {ex}");
+                Abandon(pending);
             }
             finally
             {
                 _resuming = false;
-                TimedOut.Clear();
-            }
-            return true;
-        }
-
-        private static IEnumerator WaitForGates()
-        {
-            try
-            {
-                while (_pending != null)
-                {
-                    bool done;
-                    try
-                    {
-                        done = Poll(Now());
-                    }
-                    catch (Exception ex)
-                    {
-                        Error($"Load gate check failed, the deferred load starts now: {ex}");
-                        ForceResume();
-                        done = true;
-                    }
-                    if (done && _pending == null)
-                        break;
-                    yield return null;
-                }
-            }
-            finally
-            {
-                _waiting = false;
             }
         }
 
-        private static void ForceResume()
+        private static void Abandon(PendingLoad pending)
         {
-            var pending = _pending;
-            _pending = null;
-            if (pending == null)
+            if (pending.OnAbandoned == null)
                 return;
-            _resuming = true;
-            try { pending.Resume(); }
-            catch (Exception ex) { Error($"Deferred {pending.What} failed: {ex}"); }
-            finally { _resuming = false; }
+            try { pending.OnAbandoned(); }
+            catch (Exception ex) { Error($"Cleanup of the deferred {pending.What} failed: {ex}"); }
         }
 
         /// <summary>Owners of the gates that are still closed after <paramref name="waited"/> seconds.</summary>
@@ -269,14 +299,14 @@ namespace S1API.Internal.Lifecycle
             return closed;
         }
 
-        private static void RaiseSaveBlocked(string owner, string reason)
+        private static void RaiseSaveBlocked(SaveBlockedEventArgs args)
         {
             var handlers = SaveBlocked;
             if (handlers == null)
                 return;
             foreach (var handler in handlers.GetInvocationList())
             {
-                try { ((Action<string, string>)handler)(owner, reason); }
+                try { ((Action<SaveBlockedEventArgs>)handler)(args); }
                 catch (Exception ex) { Error($"OnSaveBlocked handler {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} threw: {ex}"); }
             }
         }
@@ -289,17 +319,15 @@ namespace S1API.Internal.Lifecycle
             Faulted.Clear();
             _pending = null;
             _resuming = false;
-            _waiting = false;
+            _shortSaveAllowed = false;
             SaveBlocked = null;
             LogSinkForTesting = null;
-            ClockForTesting = null;
-            StartWaitForTesting = null;
         }
 
-        private static void Info(string message)
+        private static void Debug(string message)
         {
-            if (LogSinkForTesting != null) { LogSinkForTesting("info", message); return; }
-            Logger.Msg(message);
+            if (LogSinkForTesting != null) { LogSinkForTesting("debug", message); return; }
+            Logger.Debug(message);
         }
 
         private static void Warning(string message)
@@ -316,9 +344,9 @@ namespace S1API.Internal.Lifecycle
 
         private sealed class VetoEntry
         {
-            internal VetoEntry(string owner, Func<string?> reason) { Owner = owner; Reason = reason; }
+            internal VetoEntry(string owner, Func<string?> getBlockReason) { Owner = owner; GetBlockReason = getBlockReason; }
             internal string Owner { get; }
-            internal Func<string?> Reason { get; }
+            internal Func<string?> GetBlockReason { get; }
         }
 
         private sealed class GateEntry
@@ -331,10 +359,20 @@ namespace S1API.Internal.Lifecycle
 
         private sealed class PendingLoad
         {
-            internal PendingLoad(string what, Action resume, float since) { What = what; Resume = resume; Since = since; }
+            internal PendingLoad(string what, Action resume, float since, Func<string?>? staleReason, Action? onAbandoned)
+            {
+                What = what;
+                Resume = resume;
+                Since = since;
+                StaleReason = staleReason;
+                OnAbandoned = onAbandoned;
+            }
+
             internal string What { get; }
             internal Action Resume { get; }
             internal float Since { get; }
+            internal Func<string?>? StaleReason { get; }
+            internal Action? OnAbandoned { get; }
         }
 
         private sealed class Registration : IDisposable

@@ -14,11 +14,13 @@ namespace S1API.Internal.Patches
     [HarmonyPatch]
     internal static class CustomProductSavePatches
     {
+        private static readonly Logging.Log SaveLogger = new Logging.Log("CustomProductSave");
+
         [HarmonyPatch(typeof(S1Persistence.SaveManager), "Save", new Type[] { typeof(string) })]
         [HarmonyPostfix]
         private static void SavePostfix(string saveFolderPath, bool __runOriginal)
         {
-            if (!__runOriginal) { MelonLoader.MelonLogger.Msg("[CustomProductSave] Save was blocked; custom products are not written."); return; }
+            if (!__runOriginal) { SaveLogger.Debug("Save was blocked; custom products are not written."); return; }
             try { CustomProductSavePersistence.Save(saveFolderPath); }
             catch (Exception exception) { MelonLoader.MelonLogger.Warning("[CustomProductSave] save failed: " + exception.Message); }
         }
