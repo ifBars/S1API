@@ -10,29 +10,41 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
-using S1API.Dialogues;
+using S1API.Internal.Dialogues;
+using S1API.Lifecycle;
 using S1API.Logging;
 
 namespace S1API.Internal.Patches
 {
     /// <summary>
-    /// INTERNAL: Applies <see cref="DialogueChoices"/> registrations to vanilla NPC menus.
+    /// INTERNAL: Applies <see cref="S1API.Dialogues.DialogueChoices"/> registrations to vanilla NPC menus.
     /// </summary>
     /// <remarks>
-    /// Every NPC menu S1API extends runs through a <c>ControlledDialogueHandler</c>, the only handler that overrides
+    /// Only NPCs on a <c>ControlledDialogueHandler</c> are covered, the only handler that overrides
     /// <c>ModifyChoiceList</c>. The small base bodies of <c>DialogueHandler</c> are not patched: IL2CPP builds can
     /// inline them into the overrides, so a detour on the base never runs, and trivial ones such as
     /// <c>ShouldChoiceBeShown</c> can be folded into one native function shared with unrelated methods. Hidden
     /// choices are therefore removed from the built list, and <c>CheckChoice</c> and <c>ChoiceCallback</c> are
-    /// patched on each override, which the game reaches through virtual dispatch. Both receive only the label, so
-    /// each row S1API inserts is bound to its registration when the list is built; vanilla rows stay unbound and
-    /// are never changed, even when an added choice uses the same label. <c>ChoiceSelected</c> records which row
-    /// was picked, so two added rows that share a label reach their own callback.
+    /// patched on each override, which the game reaches through virtual dispatch.
+    /// Both receive only the label. A label that is already in the menu is not inserted again, so a label in the
+    /// current menu belongs to exactly one row and each inserted row is bound to its registration by label.
+    /// The target node of a choice is a temporary link the game follows after <c>ChoiceCallback</c> when
+    /// <c>OnChosen</c> did not open another node. The game clears its temporary links right before it calls
+    /// <c>ModifyChoiceList</c>, so the links are created in the postfix of that method.
     /// </remarks>
     [HarmonyPatch]
     internal static class DialogueChoicePatches
     {
         private static readonly Log Logger = new Log("DialogueChoicePatches");
+        private static bool _lifecycleHooked;
+
+#if MONOMELON
+        // CreateTempLink is protected in the game assembly; the IL2CPP interop assembly exposes it as public.
+        private static readonly MethodInfo? CreateTempLinkMethod = AccessTools.Method(
+            typeof(S1Dialogue.DialogueHandler),
+            "CreateTempLink",
+            new[] { typeof(string), typeof(string), typeof(string) });
+#endif
 
         /// <summary>
         /// Adds and hides choices after the controller and the handler built the list of a node.
@@ -53,10 +65,11 @@ namespace S1API.Internal.Patches
 
             try
             {
+                EnsureLifecycleHooked();
                 object handlerKey = KeyOf(__instance);
-                DialogueChoices.ClearBindings(handlerKey);
+                DialogueChoiceRegistry.ClearBindings(handlerKey);
                 string? conversationName = S1Dialogue.DialogueHandler.ActiveDialogue?.name;
-                AddShown(handlerKey, npcId, conversationName, dialogueLabel, existingChoices);
+                AddShown(__instance, handlerKey, npcId, conversationName, dialogueLabel, existingChoices);
                 RemoveHidden(npcId, existingChoices);
             }
             catch (Exception ex)
@@ -92,7 +105,7 @@ namespace S1API.Internal.Patches
             if (found.Count == 0)
                 Logger.Error($"No {name} override found on {root.Name}; added dialogue choices will not react to it.");
             else
-                Logger.Msg($"Patching {name} on {string.Join(", ", found.ConvertAll(m => m.DeclaringType?.Name ?? "?"))}.");
+                Logger.Debug($"Patching {name} on {string.Join(", ", found.ConvertAll(m => m.DeclaringType?.Name ?? "?"))}.");
 
             return found;
         }
@@ -106,48 +119,115 @@ namespace S1API.Internal.Patches
 #endif
         }
 
+        // Handlers are destroyed with their scene; dropping the references lets them be collected.
+        private static void EnsureLifecycleHooked()
+        {
+            if (_lifecycleHooked)
+                return;
+
+            _lifecycleHooked = true;
+            GameLifecycle.OnPreSceneChange += ClearSceneState;
+        }
+
+        private static void ClearSceneState()
+        {
+            DialogueChoiceRegistry.ClearAllBindings();
+            DialogueChoiceCallbackPatches.ResetState();
+        }
+
         private static void RemoveHidden(string npcId, ChoiceList choices)
         {
             for (int i = choices.Count - 1; i >= 0; i--)
             {
                 string? label = choices[i]?.ChoiceLabel;
-                if (!string.IsNullOrEmpty(label) && DialogueChoices.IsHidden(npcId, label!))
+                if (!string.IsNullOrEmpty(label) && DialogueChoiceRegistry.IsHidden(npcId, label!))
                     choices.RemoveAt(i);
             }
         }
 
-        private static void AddShown(object handlerKey, string npcId, string? conversationName, string nodeLabel, ChoiceList choices)
+        private static void AddShown(
+            S1Dialogue.DialogueHandler handler,
+            object handlerKey,
+            string npcId,
+            string? conversationName,
+            string nodeLabel,
+            ChoiceList choices)
         {
-            List<DialogueChoiceSpec> shown = DialogueChoices.ShownChoices(npcId, conversationName, nodeLabel);
-            var insertedGuids = new HashSet<string>();
-            foreach (DialogueChoiceSpec spec in shown)
+            foreach (DialogueChoiceRegistration registration in DialogueChoiceRegistry.ShownChoices(npcId, conversationName, nodeLabel))
             {
                 var labels = new List<string?>(choices.Count);
-                bool vanillaHasLabel = false;
+                bool labelInMenu = false;
                 for (int i = 0; i < choices.Count; i++)
                 {
                     string? label = choices[i]?.ChoiceLabel;
                     labels.Add(label);
-                    // Rows inserted for other registrations may share the label; only rows from the game block it.
-                    if (label == spec.Label && !insertedGuids.Contains(choices[i]?.Guid ?? string.Empty))
-                        vanillaHasLabel = true;
+                    if (label == registration.Label)
+                        labelInMenu = true;
                 }
 
-                if (vanillaHasLabel)
+                // CheckChoice and ChoiceCallback receive only the label, so two rows with one label could not be told apart.
+                if (labelInMenu)
                 {
-                    Logger.Warning($"Choice '{spec.Label}' is already a row of {npcId}/{nodeLabel}; the added choice is skipped and the row stays unchanged.");
+                    if (!registration.LabelCollisionReported)
+                    {
+                        registration.LabelCollisionReported = true;
+                        DialogueChoiceRegistry.Warn($"{registration.Owner}: choice '{registration.Label}' is already a row of {npcId}/{nodeLabel}; the added choice is skipped and the existing row stays unchanged.");
+                    }
+
                     continue;
                 }
 
                 var choice = new S1Dialogue.DialogueChoiceData
                 {
                     Guid = Guid.NewGuid().ToString(),
-                    ChoiceLabel = spec.Label,
-                    ChoiceText = spec.Text
+                    ChoiceLabel = registration.Label,
+                    ChoiceText = registration.Spec.Text
                 };
-                choices.Insert(DialogueChoices.InsertIndex(labels, spec), choice);
-                insertedGuids.Add(choice.Guid);
-                DialogueChoices.Bind(handlerKey, choice.Guid, spec.Label, spec);
+                choices.Insert(DialogueChoiceRegistry.InsertIndex(labels, registration.Spec), choice);
+                DialogueChoiceRegistry.Bind(handlerKey, registration);
+                CreateTargetLink(handler, registration, choice.Guid);
+            }
+        }
+
+        // The game follows the link of the picked row after ChoiceCallback, unless OnChosen already opened another node.
+        // Without a link it ends the dialogue.
+        private static void CreateTargetLink(S1Dialogue.DialogueHandler handler, DialogueChoiceRegistration registration, string rowGuid)
+        {
+            string? targetLabel = registration.Spec.TargetNodeLabel;
+            if (string.IsNullOrEmpty(targetLabel))
+                return;
+
+            S1Dialogue.Conversation? conversation = S1Dialogue.DialogueHandler.ActiveDialogue;
+            S1Dialogue.DialogueNodeData? target = conversation?.GetDialogueNodeByLabel(targetLabel);
+            if (target == null)
+            {
+                if (!registration.MissingTargetReported)
+                {
+                    registration.MissingTargetReported = true;
+                    DialogueChoiceRegistry.Warn($"{registration.Owner}: choice '{registration.Label}': node '{targetLabel}' is not in conversation '{conversation?.name ?? "none"}'; the dialogue ends when it is picked.");
+                }
+
+                return;
+            }
+
+            string baseNodeGuid = S1Dialogue.DialogueHandler.ActiveDialogueNode?.Guid ?? string.Empty;
+            try
+            {
+#if (IL2CPPMELON)
+                handler.CreateTempLink(baseNodeGuid, rowGuid, target.Guid);
+#else
+                if (CreateTempLinkMethod == null)
+                {
+                    Logger.Error("DialogueHandler.CreateTempLink was not found; added choices cannot open a target node.");
+                    return;
+                }
+
+                CreateTempLinkMethod.Invoke(handler, new object[] { baseNodeGuid, rowGuid, target.Guid });
+#endif
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"{registration.Owner}: choice '{registration.Label}': link to node '{targetLabel}' could not be created: {ex}");
             }
         }
 
@@ -183,79 +263,25 @@ namespace S1API.Internal.Patches
             if (string.IsNullOrEmpty(choiceLabel))
                 return;
 
-            // The game passes only the label. Rows that share one label from several mods are enabled while
-            // any of them is; a vanilla row has no binding and stays untouched.
-            List<DialogueChoiceSpec> bound = DialogueChoices.FindBoundByLabel(DialogueChoicePatches.KeyOf(__instance), choiceLabel);
-            if (bound.Count == 0)
+            // A vanilla row has no binding and stays untouched.
+            DialogueChoiceRegistration? bound = DialogueChoiceRegistry.FindBound(DialogueChoicePatches.KeyOf(__instance), choiceLabel);
+            if (bound == null)
                 return;
 
-            string firstReason = string.Empty;
-            for (int i = 0; i < bound.Count; i++)
-            {
-                if (DialogueChoices.CheckEnabled(bound[i], out string reason))
-                    return;
-
-                if (i == 0)
-                    firstReason = reason;
-            }
+            if (DialogueChoiceRegistry.CheckEnabled(bound, out string reason))
+                return;
 
             __result = false;
-            invalidReason = firstReason;
+            invalidReason = reason;
         }
     }
 
     /// <summary>
-    /// INTERNAL: Records which row of the menu was picked, since ChoiceCallback receives only its label.
-    /// </summary>
-    [HarmonyPatch(typeof(S1Dialogue.DialogueHandler), "ChoiceSelected", new[] { typeof(int) })]
-    internal static class DialogueChoiceSelectionPatches
-    {
-        private static readonly Log Logger = new Log("DialogueChoicePatches");
-        private static object? _handler;
-        private static string? _guid;
-        private static int _frame = -1;
-
-        [HarmonyPrefix]
-        private static void Prefix(S1Dialogue.DialogueHandler __instance, int choiceIndex)
-        {
-            try
-            {
-                var choices = __instance.CurrentChoices;
-                if (choices == null || choiceIndex < 0 || choiceIndex >= choices.Count)
-                {
-                    Logger.Warning($"Choice index {choiceIndex} is outside the current menu; the label decides which added choice runs.");
-                    _frame = -1;
-                    return;
-                }
-
-                _handler = DialogueChoicePatches.KeyOf(__instance);
-                _guid = choices[choiceIndex]?.Guid;
-                _frame = UnityEngine.Time.frameCount;
-            }
-            catch (Exception ex)
-            {
-                _frame = -1;
-                Logger.Error($"Picked row could not be recorded: {ex}");
-            }
-        }
-
-        /// <summary>
-        /// The row picked in this frame for this handler, or false when no pick was recorded.
-        /// </summary>
-        internal static bool TryGetPicked(object handlerKey, out string? guid)
-        {
-            guid = _guid;
-            return _frame == UnityEngine.Time.frameCount && Equals(handlerKey, _handler) && guid != null;
-        }
-    }
-
-    /// <summary>
-    /// INTERNAL: Runs <c>OnChosen</c> of an added choice and moves to its target node.
+    /// INTERNAL: Runs <c>OnChosen</c> of an added choice. The node it leads to is a temporary link of the menu.
     /// </summary>
     [HarmonyPatch]
     internal static class DialogueChoiceCallbackPatches
     {
-        private static readonly Log Logger = new Log("DialogueChoicePatches");
         private static object? _lastHandler;
         private static string? _lastLabel;
         private static int _lastFrame = -1;
@@ -271,21 +297,11 @@ namespace S1API.Internal.Patches
                 return;
 
             object handlerKey = DialogueChoicePatches.KeyOf(__instance);
-            int frame = UnityEngine.Time.frameCount;
-            DialogueChoiceSpec? spec;
-            if (DialogueChoiceSelectionPatches.TryGetPicked(handlerKey, out string? pickedGuid))
-            {
-                spec = DialogueChoices.FindBoundByRow(handlerKey, pickedGuid!);
-            }
-            else
-            {
-                List<DialogueChoiceSpec> bound = DialogueChoices.FindBoundByLabel(handlerKey, choiceLabel);
-                spec = bound.Count > 0 ? bound[0] : null;
-            }
-
-            if (spec == null)
+            DialogueChoiceRegistration? bound = DialogueChoiceRegistry.FindBound(handlerKey, choiceLabel);
+            if (bound == null)
                 return;
 
+            int frame = UnityEngine.Time.frameCount;
             if (frame == _lastFrame && choiceLabel == _lastLabel && Equals(handlerKey, _lastHandler))
                 return;
 
@@ -293,45 +309,17 @@ namespace S1API.Internal.Patches
             _lastLabel = choiceLabel;
             _lastFrame = frame;
 
-            S1Dialogue.DialogueNodeData? before = S1Dialogue.DialogueHandler.ActiveDialogueNode;
-            DialogueChoices.RunChosen(spec);
-
-            if (string.IsNullOrEmpty(spec.TargetNodeLabel))
-                return;
-
-            if (!SameNode(before, S1Dialogue.DialogueHandler.ActiveDialogueNode))
-            {
-                Logger.Msg($"Choice '{spec.Label}' opened another node in OnChosen; target node '{spec.TargetNodeLabel}' skipped.");
-                return;
-            }
-
-            S1Dialogue.Conversation? conversation = S1Dialogue.DialogueHandler.ActiveDialogue;
-            S1Dialogue.DialogueNodeData? target = conversation?.GetDialogueNodeByLabel(spec.TargetNodeLabel);
-            if (target == null)
-            {
-                Logger.Warning($"Choice '{spec.Label}': node '{spec.TargetNodeLabel}' is not in conversation '{conversation?.name ?? "none"}'; the dialogue ends.");
-                return;
-            }
-
-            try
-            {
-                __instance.ShowNode(target);
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Choice '{spec.Label}': node '{spec.TargetNodeLabel}' could not be shown: {ex}");
-            }
+            DialogueChoiceRegistry.RunChosen(bound);
         }
 
-        private static bool SameNode(S1Dialogue.DialogueNodeData? a, S1Dialogue.DialogueNodeData? b)
+        /// <summary>
+        /// INTERNAL: Drops the handler reference of the last pick.
+        /// </summary>
+        internal static void ResetState()
         {
-            if (a == null || b == null)
-                return a == null && b == null;
-#if (IL2CPPMELON)
-            return a.Pointer == b.Pointer;
-#else
-            return ReferenceEquals(a, b);
-#endif
+            _lastHandler = null;
+            _lastLabel = null;
+            _lastFrame = -1;
         }
     }
 }

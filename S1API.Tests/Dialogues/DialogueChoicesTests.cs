@@ -1,4 +1,5 @@
 using S1API.Dialogues;
+using S1API.Internal.Dialogues;
 
 namespace S1API.Tests.Dialogues;
 
@@ -8,14 +9,14 @@ public sealed class DialogueChoicesTests : IDisposable
 
     public DialogueChoicesTests()
     {
-        DialogueChoices.ResetForTesting();
-        DialogueChoices.LogSinkForTesting = _log.Add;
+        DialogueChoiceRegistry.ResetForTesting();
+        DialogueChoiceRegistry.LogSinkForTesting = _log.Add;
     }
 
     public void Dispose()
     {
-        DialogueChoices.ResetForTesting();
-        DialogueChoices.LogSinkForTesting = null;
+        DialogueChoiceRegistry.ResetForTesting();
+        DialogueChoiceRegistry.LogSinkForTesting = null;
     }
 
     [Fact]
@@ -24,7 +25,7 @@ public sealed class DialogueChoicesTests : IDisposable
         DialogueChoices.Add("ray_hoffman", "ENTRY", new DialogueChoiceSpec { Label = "mod_a", Text = "A" });
         DialogueChoices.Add("ray_hoffman", "ENTRY", new DialogueChoiceSpec { Label = "mod_b", Text = "B" });
 
-        List<DialogueChoiceSpec> shown = DialogueChoices.ShownChoices("ray_hoffman", "Realtor_SellProperty", "ENTRY");
+        List<DialogueChoiceRegistration> shown = DialogueChoiceRegistry.ShownChoices("ray_hoffman", "Realtor_SellProperty", "ENTRY");
 
         Assert.Equal(new[] { "mod_a", "mod_b" }, shown.Select(s => s.Label));
     }
@@ -38,10 +39,10 @@ public sealed class DialogueChoicesTests : IDisposable
             ConversationName = "Realtor_SellProperty"
         });
 
-        Assert.Single(DialogueChoices.ShownChoices("ray_hoffman", "Realtor_SellProperty", "ENTRY"));
-        Assert.Empty(DialogueChoices.ShownChoices("ray_hoffman", "Generic", "ENTRY"));
-        Assert.Empty(DialogueChoices.ShownChoices("ray_hoffman", "Realtor_SellProperty", "CONFIRM"));
-        Assert.Empty(DialogueChoices.ShownChoices("jeremy_wilkinson", "Realtor_SellProperty", "ENTRY"));
+        Assert.Single(DialogueChoiceRegistry.ShownChoices("ray_hoffman", "Realtor_SellProperty", "ENTRY"));
+        Assert.Empty(DialogueChoiceRegistry.ShownChoices("ray_hoffman", "Generic", "ENTRY"));
+        Assert.Empty(DialogueChoiceRegistry.ShownChoices("ray_hoffman", "Realtor_SellProperty", "CONFIRM"));
+        Assert.Empty(DialogueChoiceRegistry.ShownChoices("jeremy_wilkinson", "Realtor_SellProperty", "ENTRY"));
     }
 
     [Fact]
@@ -52,9 +53,9 @@ public sealed class DialogueChoicesTests : IDisposable
         DialogueChoices.Add("ray_hoffman", "ENTRY", new DialogueChoiceSpec { Label = "broken", IsShown = () => throw new InvalidOperationException() });
         DialogueChoices.Add("ray_hoffman", "ENTRY", new DialogueChoiceSpec { Label = "always" });
 
-        Assert.Equal(new[] { "always" }, DialogueChoices.ShownChoices("ray_hoffman", null, "ENTRY").Select(s => s.Label));
+        Assert.Equal(new[] { "always" }, DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Select(s => s.Label));
         open = true;
-        Assert.Equal(new[] { "toggle", "always" }, DialogueChoices.ShownChoices("ray_hoffman", null, "ENTRY").Select(s => s.Label));
+        Assert.Equal(new[] { "toggle", "always" }, DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Select(s => s.Label));
         Assert.Contains(_log, line => line.StartsWith("error: S1API.Tests: IsShown of choice 'broken' threw"));
     }
 
@@ -66,7 +67,7 @@ public sealed class DialogueChoicesTests : IDisposable
         handle.Dispose();
         handle.Dispose();
 
-        Assert.Empty(DialogueChoices.ShownChoices("ray_hoffman", null, "ENTRY"));
+        Assert.Empty(DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY"));
     }
 
     [Fact]
@@ -75,14 +76,14 @@ public sealed class DialogueChoicesTests : IDisposable
         bool hidden = true;
         IDisposable handle = DialogueChoices.Hide("ray_hoffman", "storageunit", () => hidden);
 
-        Assert.True(DialogueChoices.IsHidden("ray_hoffman", "storageunit"));
-        Assert.False(DialogueChoices.IsHidden("ray_hoffman", "bungalow"));
-        Assert.False(DialogueChoices.IsHidden("jeremy_wilkinson", "storageunit"));
+        Assert.True(DialogueChoiceRegistry.IsHidden("ray_hoffman", "storageunit"));
+        Assert.False(DialogueChoiceRegistry.IsHidden("ray_hoffman", "bungalow"));
+        Assert.False(DialogueChoiceRegistry.IsHidden("jeremy_wilkinson", "storageunit"));
         hidden = false;
-        Assert.False(DialogueChoices.IsHidden("ray_hoffman", "storageunit"));
+        Assert.False(DialogueChoiceRegistry.IsHidden("ray_hoffman", "storageunit"));
         hidden = true;
         handle.Dispose();
-        Assert.False(DialogueChoices.IsHidden("ray_hoffman", "storageunit"));
+        Assert.False(DialogueChoiceRegistry.IsHidden("ray_hoffman", "storageunit"));
     }
 
     [Theory]
@@ -98,7 +99,7 @@ public sealed class DialogueChoicesTests : IDisposable
         var labels = new List<string?> { "buy_property", "buy_business", "" };
         var spec = new DialogueChoiceSpec { Label = "new", InsertAfterLabel = after, InsertBeforeLastChoice = beforeLast };
 
-        Assert.Equal(expected, DialogueChoices.InsertIndex(labels, spec));
+        Assert.Equal(expected, DialogueChoiceRegistry.InsertIndex(labels, spec));
     }
 
     [Fact]
@@ -106,7 +107,7 @@ public sealed class DialogueChoicesTests : IDisposable
     {
         var spec = new DialogueChoiceSpec { Label = "new", InsertBeforeLastChoice = true };
 
-        Assert.Equal(0, DialogueChoices.InsertIndex(new List<string?>(), spec));
+        Assert.Equal(0, DialogueChoiceRegistry.InsertIndex(new List<string?>(), spec));
     }
 
     [Fact]
@@ -115,10 +116,17 @@ public sealed class DialogueChoicesTests : IDisposable
         var disabled = new DialogueChoiceSpec { Label = "d", IsEnabled = () => false, DisabledReason = "Need $200" };
         var broken = new DialogueChoiceSpec { Label = "b", IsEnabled = () => throw new InvalidOperationException() };
 
-        Assert.False(DialogueChoices.CheckEnabled(disabled, out string reason));
+        Assert.False(DialogueChoiceRegistry.CheckEnabled(Register(disabled), out string reason));
         Assert.Equal("Need $200", reason);
-        Assert.True(DialogueChoices.CheckEnabled(broken, out _));
-        Assert.True(DialogueChoices.CheckEnabled(new DialogueChoiceSpec { Label = "e" }, out _));
+        Assert.True(DialogueChoiceRegistry.CheckEnabled(Register(broken), out _));
+        Assert.True(DialogueChoiceRegistry.CheckEnabled(Register(new DialogueChoiceSpec { Label = "e" }), out _));
+        Assert.Contains(_log, line => line.StartsWith("error: S1API.Tests: IsEnabled of choice 'b' threw"));
+    }
+
+    private static DialogueChoiceRegistration Register(DialogueChoiceSpec spec)
+    {
+        DialogueChoices.Add("ray_hoffman", "ENTRY", spec);
+        return DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Single(r => ReferenceEquals(r.Spec, spec));
     }
 
     [Fact]
@@ -129,9 +137,10 @@ public sealed class DialogueChoicesTests : IDisposable
         var broken = new DialogueChoiceSpec { Label = "boom", OnChosen = () => throw new InvalidOperationException() };
         DialogueChoices.Add("ray_hoffman", "ENTRY", spec);
         DialogueChoices.Add("ray_hoffman", "ENTRY", broken);
+        List<DialogueChoiceRegistration> shown = DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY");
 
-        DialogueChoices.RunChosen(spec);
-        DialogueChoices.RunChosen(broken);
+        DialogueChoiceRegistry.RunChosen(shown[0]);
+        DialogueChoiceRegistry.RunChosen(shown[1]);
 
         Assert.Equal(1, runs);
         Assert.Contains(_log, line => line.StartsWith("error: S1API.Tests: OnChosen of choice 'boom' threw"));
@@ -150,78 +159,90 @@ public sealed class DialogueChoicesTests : IDisposable
                 throw new InvalidOperationException();
             }
         });
-        DialogueChoiceSpec spec = DialogueChoices.ShownChoices("ray_hoffman", null, "ENTRY").Single();
+        DialogueChoiceRegistration registration = DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Single();
 
-        DialogueChoices.RunChosen(spec);
+        DialogueChoiceRegistry.RunChosen(registration);
 
         Assert.Contains(_log, line => line.StartsWith("error: S1API.Tests: OnChosen of choice 'once' threw"));
         Assert.DoesNotContain(_log, line => line.Contains("unknown mod"));
     }
 
     [Fact]
-    public void ARowStaysBoundToItsRegistrationSoAVanillaRowWithTheSameLabelIsNeverTouched()
+    public void FindBoundReturnsOnlyTheRowsOfTheMenuThatWasBound()
     {
-        var disabled = new DialogueChoiceSpec { Label = "buy_property", IsEnabled = () => false };
+        var spec = new DialogueChoiceSpec { Label = "mod_row" };
+        DialogueChoices.Add("ray_hoffman", "ENTRY", spec);
+        DialogueChoiceRegistration registration = DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Single();
+        object handler = new object();
+
+        DialogueChoiceRegistry.Bind(handler, registration);
+
+        Assert.Same(registration, DialogueChoiceRegistry.FindBound(handler, "mod_row"));
+        Assert.Null(DialogueChoiceRegistry.FindBound(handler, "buy_property"));
+        Assert.Null(DialogueChoiceRegistry.FindBound(new object(), "mod_row"));
+    }
+
+    [Fact]
+    public void ARegistrationKeepsTheLabelItHadWhenItWasAdded()
+    {
+        var spec = new DialogueChoiceSpec { Label = "first" };
+        DialogueChoices.Add("ray_hoffman", "ENTRY", spec);
+
+        spec.Label = "second";
+        spec.Text = "Changed";
+
+        DialogueChoiceRegistration registration = DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Single();
+        Assert.Equal("first", registration.Label);
+        Assert.Equal("Changed", registration.Spec.Text);
+    }
+
+    [Fact]
+    public void ADisabledRegistrationReportsItsOwnReasonEvenWhenAnotherOneIsEnabled()
+    {
+        var disabled = new DialogueChoiceSpec { Label = "a", IsEnabled = () => false, DisabledReason = "No cash" };
+        var enabled = new DialogueChoiceSpec { Label = "b" };
         DialogueChoices.Add("ray_hoffman", "ENTRY", disabled);
-        object handler = new object();
+        DialogueChoices.Add("ray_hoffman", "ENTRY", enabled);
+        List<DialogueChoiceRegistration> shown = DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY");
 
-        // The vanilla row owns the label, so the patch inserts and binds nothing for it.
-        Assert.Empty(DialogueChoices.FindBoundByLabel(handler, "buy_property"));
-        Assert.Null(DialogueChoices.FindBoundByRow(handler, "vanilla-row"));
-
-        DialogueChoices.Bind(handler, "mod-row", "other_label", disabled);
-        Assert.Same(disabled, DialogueChoices.FindBoundByRow(handler, "mod-row"));
-        Assert.Empty(DialogueChoices.FindBoundByLabel(handler, "buy_property"));
-        Assert.Null(DialogueChoices.FindBoundByRow(handler, "vanilla-row"));
+        Assert.False(DialogueChoiceRegistry.CheckEnabled(shown[0], out string reason));
+        Assert.Equal("No cash", reason);
+        Assert.True(DialogueChoiceRegistry.CheckEnabled(shown[1], out _));
     }
 
     [Fact]
-    public void TwoRegistrationsWithOneLabelStayBoundToTheirOwnRows()
-    {
-        int runsA = 0, runsB = 0;
-        var a = new DialogueChoiceSpec { Label = "shared", OnChosen = () => runsA++ };
-        var b = new DialogueChoiceSpec { Label = "shared", OnChosen = () => runsB++ };
-        DialogueChoices.Add("ray_hoffman", "ENTRY", a);
-        DialogueChoices.Add("ray_hoffman", "ENTRY", b);
-        object handler = new object();
-        DialogueChoices.Bind(handler, "row-a", "shared", a);
-        DialogueChoices.Bind(handler, "row-b", "shared", b);
-
-        DialogueChoices.RunChosen(DialogueChoices.FindBoundByRow(handler, "row-b")!);
-
-        Assert.Equal(0, runsA);
-        Assert.Equal(1, runsB);
-        Assert.Equal(new[] { a, b }, DialogueChoices.FindBoundByLabel(handler, "shared"));
-    }
-
-    [Fact]
-    public void BindingsEndWithTheMenuRebuildOrTheRegistration()
+    public void BindingsEndWithTheMenuRebuildTheSceneChangeOrTheRegistration()
     {
         var spec = new DialogueChoiceSpec { Label = "temp" };
         IDisposable handle = DialogueChoices.Add("ray_hoffman", "ENTRY", spec);
+        DialogueChoiceRegistration registration = DialogueChoiceRegistry.ShownChoices("ray_hoffman", null, "ENTRY").Single();
         object handler = new object();
-        DialogueChoices.Bind(handler, "row", "temp", spec);
+        DialogueChoiceRegistry.Bind(handler, registration);
 
-        DialogueChoices.ClearBindings(new object());
-        Assert.Same(spec, DialogueChoices.FindBoundByRow(handler, "row"));
-        DialogueChoices.ClearBindings(handler);
-        Assert.Null(DialogueChoices.FindBoundByRow(handler, "row"));
+        DialogueChoiceRegistry.ClearBindings(new object());
+        Assert.Same(registration, DialogueChoiceRegistry.FindBound(handler, "temp"));
+        DialogueChoiceRegistry.ClearBindings(handler);
+        Assert.Null(DialogueChoiceRegistry.FindBound(handler, "temp"));
 
-        DialogueChoices.Bind(handler, "row", "temp", spec);
+        DialogueChoiceRegistry.Bind(handler, registration);
+        DialogueChoiceRegistry.ClearAllBindings();
+        Assert.Null(DialogueChoiceRegistry.FindBound(handler, "temp"));
+
+        DialogueChoiceRegistry.Bind(handler, registration);
         handle.Dispose();
-        Assert.Null(DialogueChoices.FindBoundByRow(handler, "row"));
+        Assert.Null(DialogueChoiceRegistry.FindBound(handler, "temp"));
     }
 
     [Fact]
-    public void ALabelThatTurnsBlankAfterAddIsSkippedAndWarnedOnce()
+    public void AddAndDisposeLogOnlyAtDebugLevel()
     {
-        var spec = new DialogueChoiceSpec { Label = "fine" };
-        DialogueChoices.Add("ray_hoffman", "ENTRY", spec);
-        spec.Label = "  ";
+        IDisposable choice = DialogueChoices.Add("ray_hoffman", "ENTRY", new DialogueChoiceSpec { Label = "quiet" });
+        IDisposable hide = DialogueChoices.Hide("ray_hoffman", "storageunit", () => true);
+        choice.Dispose();
+        hide.Dispose();
 
-        Assert.Empty(DialogueChoices.ShownChoices("ray_hoffman", null, "ENTRY"));
-        Assert.Empty(DialogueChoices.ShownChoices("ray_hoffman", null, "ENTRY"));
-        Assert.Single(_log, line => line.StartsWith("warn: ") && line.Contains("blank label"));
+        Assert.Equal(4, _log.Count);
+        Assert.All(_log, line => Assert.StartsWith("debug: ", line));
     }
 
     [Fact]

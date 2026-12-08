@@ -6,18 +6,19 @@ namespace S1API.Dialogues
     /// Describes a dialogue choice that S1API adds to a vanilla NPC menu each time the menu is built.
     /// </summary>
     /// <remarks>
-    /// Register a spec with <see cref="DialogueChoices.Add"/>. <see cref="Label"/>, <see cref="Text"/>, the insert
-    /// position and <see cref="IsShown"/> are read each time the menu is built. The row stays bound to its
-    /// registration until the menu is built again or the registration is disposed, so a changed
-    /// <see cref="Label"/> applies from the next menu. <see cref="IsEnabled"/>, <see cref="DisabledReason"/> and
-    /// <see cref="OnChosen"/> are read when the player hovers or picks the row.
+    /// Register a spec with <see cref="DialogueChoices.Add"/>. <see cref="Label"/> is read once, when the spec is
+    /// added. <see cref="Text"/>, the insert position, <see cref="IsShown"/> and <see cref="TargetNodeLabel"/> are
+    /// read each time the menu is built. <see cref="IsEnabled"/> and <see cref="DisabledReason"/> are read when the
+    /// menu is shown and when the player picks the row, not on hover. <see cref="OnChosen"/> runs when the player
+    /// picks the row.
     /// </remarks>
     public sealed class DialogueChoiceSpec
     {
         /// <summary>
-        /// Label of the choice. Must not be blank. A label of a row the vanilla menu shows is not inserted:
-        /// the vanilla row stays as it is. A row vanilla hides at that moment, such as an owned property,
-        /// does not block the label.
+        /// Label of the choice. Must not be blank. It is read when the spec is added; a later change has no effect.
+        /// A choice whose label is already a row of the menu, from the game or from another registration, is not
+        /// inserted and the existing row stays as it is. A row the game hides at that moment, such as an owned
+        /// property, does not block the label.
         /// </summary>
         public string Label { get; set; } = string.Empty;
 
@@ -35,6 +36,8 @@ namespace S1API.Dialogues
         /// <summary>
         /// Label of a dialogue node in the same conversation to show after the choice.
         /// Null ends the dialogue after <see cref="OnChosen"/>, unless <see cref="OnChosen"/> started another one.
+        /// To keep the menu open, set it to the label of the node the choice is on.
+        /// A label that is not in the conversation also ends the dialogue; S1API logs a warning once.
         /// </summary>
         public string? TargetNodeLabel { get; set; }
 
@@ -56,7 +59,8 @@ namespace S1API.Dialogues
         public Func<bool>? IsShown { get; set; }
 
         /// <summary>
-        /// Evaluated when the player hovers or picks the choice. Null always enables it.
+        /// Evaluated when the menu is shown and when the player picks the choice. Null always enables it.
+        /// A disabled row cannot be picked.
         /// </summary>
         public Func<bool>? IsEnabled { get; set; }
 
