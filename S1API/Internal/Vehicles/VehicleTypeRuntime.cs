@@ -31,7 +31,7 @@ namespace S1API.Internal.Vehicles
     /// </remarks>
     internal static class VehicleTypeRuntime
     {
-        private sealed class Entry
+        internal sealed class Entry
         {
             internal string Code = string.Empty;
             internal string BaseCode = string.Empty;
@@ -41,11 +41,12 @@ namespace S1API.Internal.Vehicles
             internal Action<GameObject>? OnBuild;
             internal GameObject? Template;
             internal bool Failed;
+            internal bool NotReadyWarned;
         }
 
         private static readonly Log Logger = new Log("VehicleTypes");
         private static readonly List<Entry> Entries = new List<Entry>();
-        private static readonly object Gate = new object();
+        private static readonly HashSet<string> UnknownCodesWarned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         internal static bool Register(VehicleTypeDefinition? definition)
         {
@@ -83,32 +84,21 @@ namespace S1API.Internal.Vehicles
                 OnBuild = definition.OnBuild,
             };
 
-            lock (Gate)
+            if (Find(code) != null)
             {
-                if (Find(code) != null)
-                {
-                    Fail($"Vehicle type '{code}' is already registered; the second registration is ignored.");
-                    return false;
-                }
-                Entries.Add(entry);
+                Fail($"Vehicle type '{code}' is already registered; the second registration is ignored.");
+                return false;
             }
+            Entries.Add(entry);
 
-            Info($"Vehicle type '{code}' registered (base '{baseCode}').");
-
-            if (ApplyNowForTesting != null)
-            {
-                if (CoopAfterLoadForTesting?.Invoke() == true)
-                    WarnLateInCoop(code);
-                ApplyNowForTesting(code);
-                return true;
-            }
+            Debug($"Vehicle type '{code}' registered (base '{baseCode}').");
 
             // A mod that registers after the world loaded still gets its type, without waiting for the next load.
-            S1Vehicles.VehicleManager? manager = CurrentManager();
-            if (manager != null)
+            S1Vehicles.VehicleManager? manager = (CurrentManagerForTesting ?? CurrentManager)();
+            // The reference check comes first: the Unity null check needs the engine, which tests do not have.
+            if (manager is not null && manager != null)
             {
-                if (InCoopSession())
-                    WarnLateInCoop(code);
+                WarnLateInCoop(code, InCoopSession());
                 Apply(manager);
             }
             return true;
@@ -118,8 +108,8 @@ namespace S1API.Internal.Vehicles
         {
             if (string.IsNullOrWhiteSpace(code))
                 return false;
-            lock (Gate)
-                return Find(code!.Trim()) != null;
+            Entry? entry = Find(code!.Trim());
+            return entry != null && !entry.Failed;
         }
 
         /// <summary>
@@ -133,17 +123,17 @@ namespace S1API.Internal.Vehicles
                 return;
             }
 
-            Entry[] entries;
-            lock (Gate)
-                entries = Entries.ToArray();
+            Entry[] entries = Entries.ToArray();
             if (entries.Length == 0)
                 return;
 
+            bool complete = true;
             foreach (Entry entry in entries)
             {
                 try
                 {
-                    ApplyOne(manager, entry);
+                    if (!ApplyOne(manager, entry))
+                        complete = false;
                 }
                 catch (Exception ex)
                 {
@@ -151,16 +141,19 @@ namespace S1API.Internal.Vehicles
                 }
             }
 
-            VehicleRegistry.RaiseTypesRegistered();
+            // With a type missing from the manager the event would announce a state that is not there.
+            if (complete)
+                VehicleRegistry.RaiseTypesRegistered();
         }
 
-        private static void ApplyOne(S1Vehicles.VehicleManager manager, Entry entry)
+        /// <returns>False when the type could not be added yet but a later world load can still add it.</returns>
+        private static bool ApplyOne(S1Vehicles.VehicleManager manager, Entry entry)
         {
             if (entry.Failed)
-                return;
+                return true;
 
             if (entry.Template == null && !Build(manager, entry))
-                return;
+                return true;
 
             S1Vehicles.LandVehicle vehicle = entry.Template!.GetComponent<S1Vehicles.LandVehicle>();
             FishNetNetworkObject networkObject = entry.Template.GetComponent<FishNetNetworkObject>();
@@ -168,8 +161,12 @@ namespace S1API.Internal.Vehicles
             var spawnables = FishNetInstanceFinder.NetworkManager?.SpawnablePrefabs;
             if (spawnables == null)
             {
-                Warn($"Vehicle type '{entry.Code}': FishNet's spawnable prefabs are not available yet; it is added at the next VehicleManager.Awake.");
-                return;
+                if (!entry.NotReadyWarned)
+                {
+                    entry.NotReadyWarned = true;
+                    Warn($"Vehicle type '{entry.Code}': FishNet's spawnable prefabs are not available yet, so the type is missing from this world until the next VehicleManager.Awake. A saved vehicle of this type is skipped on load.");
+                }
+                return false;
             }
             if (!IsSpawnable(networkObject))
                 global::S1API.Entities.NPC.RegisterSpawnablePrefabInOrder(spawnables, networkObject);
@@ -180,19 +177,21 @@ namespace S1API.Internal.Vehicles
                 if (prefabs[i] == vehicle)
                 {
                     Debug($"Vehicle type '{entry.Code}' is already in this VehicleManager.");
-                    return;
+                    return true;
                 }
             }
 
             S1Vehicles.LandVehicle? taken = manager.GetVehiclePrefab(entry.Code);
             if (taken != null)
             {
+                entry.Failed = true;
                 Fail($"Vehicle type '{entry.Code}': the code is already used by '{taken.VehicleName}' ({taken.gameObject.name}); the type is not added.");
-                return;
+                return true;
             }
 
             prefabs.Add(vehicle);
-            Info($"Vehicle type '{entry.Code}' added as vehicle prefab #{prefabs.Count - 1}, FishNet prefab id {networkObject.PrefabId}.");
+            Debug($"Vehicle type '{entry.Code}' added as vehicle prefab #{prefabs.Count - 1}, FishNet prefab id {networkObject.PrefabId}.");
+            return true;
         }
 
         private static bool Build(S1Vehicles.VehicleManager manager, Entry entry)
@@ -256,7 +255,7 @@ namespace S1API.Internal.Vehicles
             }
 
             entry.Template = clone;
-            Info($"Vehicle type '{entry.Code}' built from '{entry.BaseCode}'.");
+            Debug($"Vehicle type '{entry.Code}' built from '{entry.BaseCode}'.");
             return true;
         }
 
@@ -298,8 +297,21 @@ namespace S1API.Internal.Vehicles
 
         // A late type joins FishNet's spawnable prefabs at a later index than on a peer that registered it at
         // startup, so the prefab ID that spawns it can point at another prefab on the other side.
-        private static void WarnLateInCoop(string code) =>
-            Warn($"Vehicle type '{code}' was registered after the world loaded in a co-op session; FishNet prefab IDs may differ between host and client. Register it in OnInitializeMelon.");
+        internal static void WarnLateInCoop(string code, bool inCoop)
+        {
+            if (inCoop)
+                Warn($"Vehicle type '{code}' was registered after the world loaded in a co-op session; FishNet prefab IDs may differ between host and client. Register it in OnInitializeMelon.");
+        }
+
+        /// <summary>
+        /// Warns once per code that a saved vehicle of this code is skipped.
+        /// </summary>
+        internal static void WarnUnknownSavedCode(string? code)
+        {
+            string key = code ?? string.Empty;
+            if (UnknownCodesWarned.Add(key))
+                Warn($"A saved vehicle has the code '{key}', which no vehicle type provides (the mod that registered it may be removed). It is skipped and the other vehicles still load; saving drops it.");
+        }
 
         // Co-op means a client connected to a remote host, or a host with at least one remote client.
         private static bool InCoopSession()
@@ -320,7 +332,7 @@ namespace S1API.Internal.Vehicles
             }
         }
 
-        private static Entry? Find(string code)
+        internal static Entry? Find(string code)
         {
             foreach (Entry entry in Entries)
             {
@@ -341,19 +353,14 @@ namespace S1API.Internal.Vehicles
         /// </summary>
         internal static void ResetForTesting()
         {
-            lock (Gate)
-                Entries.Clear();
+            Entries.Clear();
+            UnknownCodesWarned.Clear();
         }
 
         /// <summary>
-        /// INTERNAL: Called with the code instead of touching the game after a registration. Only for tests.
+        /// INTERNAL: Replaces the lookup of the loaded world's vehicle manager. Only for tests, which have no game.
         /// </summary>
-        internal static Action<string>? ApplyNowForTesting { get; set; }
-
-        /// <summary>
-        /// INTERNAL: Stands in for "a world is loaded and this is a co-op session" while ApplyNowForTesting is set. Only for tests.
-        /// </summary>
-        internal static Func<bool>? CoopAfterLoadForTesting { get; set; }
+        internal static Func<S1Vehicles.VehicleManager?>? CurrentManagerForTesting { get; set; }
 
         /// <summary>
         /// INTERNAL: Receives log lines instead of MelonLoader while set. Only for tests, which run without MelonLoader.
@@ -366,14 +373,6 @@ namespace S1API.Internal.Vehicles
                 LogSinkForTesting("debug: " + message);
             else
                 Logger.Debug(message);
-        }
-
-        internal static void Info(string message)
-        {
-            if (LogSinkForTesting != null)
-                LogSinkForTesting("info: " + message);
-            else
-                Logger.Msg(message);
         }
 
         internal static void Warn(string message)

@@ -16,32 +16,34 @@ namespace S1API.Vehicles
         /// <summary>
         /// The new vehicle code, unique across vanilla and every mod. Compared without case, as the game does.
         /// </summary>
-        public string Code = string.Empty;
+        public string Code { get; set; } = string.Empty;
 
         /// <summary>
         /// The vanilla vehicle code to clone, for example "shitbox" or "hounddog".
         /// </summary>
-        public string BaseCode = string.Empty;
+        public string BaseCode { get; set; } = string.Empty;
 
         /// <summary>
         /// The display name. Empty keeps the name of the base vehicle.
         /// </summary>
-        public string Name = string.Empty;
+        public string Name { get; set; } = string.Empty;
 
         /// <summary>
-        /// The price. Negative keeps the price of the base vehicle.
+        /// The price. Negative keeps the price of the base vehicle. It only feeds <c>LandVehicle.GetVehicleValue()</c>
+        /// (the value the game shows for an owned vehicle). It does not add a dealership listing, so the type
+        /// cannot be bought from a dealer until a mod adds one.
         /// </summary>
-        public float Price = -1f;
+        public float Price { get; set; } = -1f;
 
         /// <summary>
         /// The top speed. Negative keeps the top speed of the base vehicle.
         /// </summary>
-        public float TopSpeed = -1f;
+        public float TopSpeed { get; set; } = -1f;
 
         /// <summary>
         /// Dresses the clone once, before it is registered: the root GameObject of the inactive template. Runs once
         /// per game process. An exception is logged and the type stays registered with the base look.
         /// </summary>
-        public Action<GameObject>? OnBuild;
+        public Action<GameObject>? OnBuild { get; set; }
     }
 }

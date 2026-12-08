@@ -2,8 +2,10 @@ using HarmonyLib;
 using S1API.Internal.Vehicles;
 
 #if IL2CPPMELON
+using S1Datas = Il2CppScheduleOne.Persistence.Datas;
 using S1Vehicles = Il2CppScheduleOne.Vehicles;
 #else
+using S1Datas = ScheduleOne.Persistence.Datas;
 using S1Vehicles = ScheduleOne.Vehicles;
 #endif
 
@@ -20,6 +22,27 @@ namespace S1API.Internal.Patches
         private static void Postfix(S1Vehicles.VehicleManager __instance)
         {
             VehicleTypeRuntime.Apply(__instance);
+        }
+    }
+
+    /// <summary>
+    /// INTERNAL: Skips a saved vehicle whose code no vehicle prefab has, for example after the mod that registered
+    /// the type was removed. Vanilla throws there, which ends the loop in <c>VehiclesLoader.Load</c> and drops every
+    /// vehicle after it.
+    /// </summary>
+    [HarmonyPatch(typeof(S1Vehicles.VehicleManager), nameof(S1Vehicles.VehicleManager.SpawnAndLoadVehicle))]
+    internal static class VehicleSpawnAndLoadPatches
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(S1Vehicles.VehicleManager __instance, S1Datas.VehicleData data, ref S1Vehicles.LandVehicle? __result)
+        {
+            string? code = data?.VehicleCode;
+            if (!string.IsNullOrEmpty(code) && __instance.GetVehiclePrefab(code!) != null)
+                return true;
+
+            VehicleTypeRuntime.WarnUnknownSavedCode(code);
+            __result = null;
+            return false;
         }
     }
 }

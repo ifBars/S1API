@@ -13,21 +13,19 @@ namespace S1API.Tests.Vehicles;
 public sealed class VehicleTypeTests : IDisposable
 {
     private readonly List<string> _log = new List<string>();
-    private readonly List<string> _applied = new List<string>();
 
     public VehicleTypeTests()
     {
         VehicleTypeRuntime.ResetForTesting();
         VehicleTypeRuntime.LogSinkForTesting = _log.Add;
-        VehicleTypeRuntime.ApplyNowForTesting = _applied.Add;
+        VehicleTypeRuntime.CurrentManagerForTesting = () => null;
     }
 
     public void Dispose()
     {
         VehicleTypeRuntime.ResetForTesting();
         VehicleTypeRuntime.LogSinkForTesting = null;
-        VehicleTypeRuntime.ApplyNowForTesting = null;
-        VehicleTypeRuntime.CoopAfterLoadForTesting = null;
+        VehicleTypeRuntime.CurrentManagerForTesting = null;
     }
 
     [Fact]
@@ -42,8 +40,7 @@ public sealed class VehicleTypeTests : IDisposable
 
         Assert.True(added);
         Assert.True(VehicleRegistry.IsTypeRegistered("test_car"));
-        Assert.Equal(new[] { "test_car" }, _applied);
-        Assert.Contains("info: Vehicle type 'test_car' registered (base 'hounddog').", _log);
+        Assert.Contains("debug: Vehicle type 'test_car' registered (base 'hounddog').", _log);
     }
 
     [Fact]
@@ -52,7 +49,7 @@ public sealed class VehicleTypeTests : IDisposable
         Assert.True(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "  test_car ", BaseCode = " hounddog " }));
 
         Assert.True(VehicleRegistry.IsTypeRegistered("test_car"));
-        Assert.Contains("info: Vehicle type 'test_car' registered (base 'hounddog').", _log);
+        Assert.Contains("debug: Vehicle type 'test_car' registered (base 'hounddog').", _log);
     }
 
     [Fact]
@@ -61,7 +58,6 @@ public sealed class VehicleTypeTests : IDisposable
         Assert.False(VehicleRegistry.RegisterType(null!));
 
         Assert.Contains("error: RegisterType got no definition.", _log);
-        Assert.Empty(_applied);
     }
 
     [Fact]
@@ -70,7 +66,7 @@ public sealed class VehicleTypeTests : IDisposable
         Assert.False(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = " ", BaseCode = "hounddog" }));
 
         Assert.Single(_log, line => line.StartsWith("error: ") && line.Contains("the code is empty"));
-        Assert.Empty(_applied);
+        Assert.False(VehicleRegistry.IsTypeRegistered(""));
     }
 
     [Fact]
@@ -97,7 +93,7 @@ public sealed class VehicleTypeTests : IDisposable
         Assert.False(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "TEST_CAR", BaseCode = "shitbox" }));
 
         Assert.Single(_log, line => line.StartsWith("error: ") && line.Contains("already registered"));
-        Assert.Equal(new[] { "test_car" }, _applied);
+        Assert.Equal("hounddog", VehicleTypeRuntime.Find("test_car")!.BaseCode);
     }
 
     [Fact]
@@ -135,23 +131,57 @@ public sealed class VehicleTypeTests : IDisposable
     [Fact]
     public void LateRegistrationInCoopWarnsAboutPrefabIds()
     {
-        VehicleTypeRuntime.CoopAfterLoadForTesting = () => true;
-
-        Assert.True(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "test_car", BaseCode = "hounddog" }));
+        VehicleTypeRuntime.WarnLateInCoop("test_car", true);
 
         Assert.Single(_log, line => line.StartsWith("warn: Vehicle type 'test_car' was registered after the world loaded in a co-op session")
             && line.Contains("Register it in OnInitializeMelon."));
-        Assert.Equal(new[] { "test_car" }, _applied);
     }
 
     [Fact]
-    public void RegistrationOutsideCoopDoesNotWarn()
+    public void LateRegistrationOutsideCoopDoesNotWarn()
     {
-        VehicleTypeRuntime.CoopAfterLoadForTesting = () => false;
+        VehicleTypeRuntime.WarnLateInCoop("test_car", false);
 
+        Assert.DoesNotContain(_log, line => line.StartsWith("warn: "));
+    }
+
+    [Fact]
+    public void RegistrationWithoutLoadedWorldDoesNotWarn()
+    {
         Assert.True(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "test_car", BaseCode = "hounddog" }));
 
         Assert.DoesNotContain(_log, line => line.StartsWith("warn: "));
+    }
+
+    [Fact]
+    public void TypeWhoseBuildFailedIsNotRegistered()
+    {
+        VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "test_car", BaseCode = "nope" });
+        VehicleTypeRuntime.Find("test_car")!.Failed = true;
+
+        Assert.False(VehicleRegistry.IsTypeRegistered("test_car"));
+        Assert.False(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "test_car", BaseCode = "hounddog" }));
+    }
+
+    [Fact]
+    public void UnknownSavedCodeWarnsOncePerCodeWithoutCase()
+    {
+        VehicleTypeRuntime.WarnUnknownSavedCode("gone_car");
+        VehicleTypeRuntime.WarnUnknownSavedCode("GONE_CAR");
+        VehicleTypeRuntime.WarnUnknownSavedCode("other_car");
+
+        Assert.Equal(1, _log.Count(line => line.StartsWith("warn: ") && line.Contains("'gone_car'")));
+        Assert.Equal(1, _log.Count(line => line.StartsWith("warn: ") && line.Contains("'other_car'")));
+    }
+
+    [Fact]
+    public void DefinitionMembersAreProperties()
+    {
+        foreach (string name in new[] { "Code", "BaseCode", "Name", "Price", "TopSpeed", "OnBuild" })
+        {
+            Assert.NotNull(typeof(VehicleTypeDefinition).GetProperty(name));
+            Assert.Null(typeof(VehicleTypeDefinition).GetField(name));
+        }
     }
 
     [Fact]
@@ -172,5 +202,6 @@ public sealed class VehicleTypeTests : IDisposable
 
         Assert.NotNull(typeof(S1Vehicles.VehicleManager).GetMethod("Awake", flags, null, Type.EmptyTypes, null));
         Assert.NotNull(typeof(S1Vehicles.VehicleManager).GetMethod("GetVehiclePrefab", flags));
+        Assert.NotNull(typeof(S1Vehicles.VehicleManager).GetMethod("SpawnAndLoadVehicle", flags));
     }
 }

@@ -17,13 +17,20 @@ namespace S1API.Vehicles
         /// world is already loaded. In co-op, register in <c>OnInitializeMelon</c>: a type registered after the world
         /// loaded can get a different FishNet prefab ID on host and client, and S1API logs a warning for it.
         /// </summary>
+        /// <remarks>
+        /// A save stores only the vehicle code. When the mod that registered a code is removed, the game cannot
+        /// spawn that vehicle: S1API skips it with one warning per code, the vehicles after it still load, and the
+        /// next save no longer contains it. Keep registering the type to keep its vehicles.
+        /// </remarks>
         /// <param name="definition">The type to add.</param>
         /// <returns>False when the definition is invalid or its code is taken; the reason is logged as an error.</returns>
         public static bool RegisterType(VehicleTypeDefinition definition) => VehicleTypeRuntime.Register(definition);
 
         /// <summary>
-        /// True when a mod registered a type with this code. Compared without case.
+        /// True when a mod registered a type with this code and building it has not failed. Compared without case.
         /// </summary>
+        /// <param name="code">The vehicle code to look up. Surrounding whitespace is ignored.</param>
+        /// <returns>False for a blank or unknown code, and for a type whose build failed.</returns>
         public static bool IsTypeRegistered(string code) => VehicleTypeRuntime.IsRegistered(code);
 
         internal static void RaiseTypesRegistered()
