@@ -20,5 +20,11 @@ namespace S1API.Internal.Patches
         [HarmonyPrefix]
         private static void CategoryAwake_Prefix(S1UICustomization.CharacterCustomizationCategory __instance) =>
             CustomizationShopBuilder.OnCategoryAwake(__instance);
+
+        // The option's vanilla Awake rewrites its labels from the avatar object, so cloned options set theirs again.
+        [HarmonyPatch(typeof(S1UICustomization.CharacterCustomizationOption), "Awake")]
+        [HarmonyPostfix]
+        private static void OptionAwake_Postfix(S1UICustomization.CharacterCustomizationOption __instance) =>
+            CustomizationShopBuilder.OnOptionAwake(__instance);
     }
 }

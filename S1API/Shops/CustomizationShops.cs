@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using S1API.Avatar;
 using S1API.Internal.Shops;
 using S1API.Logging;
 
@@ -11,16 +10,16 @@ namespace S1API.Shops
     /// </summary>
     /// <remarks>
     /// An option registered before a shop is built is cloned in while the shop builds. An option registered later
-    /// is added to the shop that already exists. Disposing the handle removes it again.
+    /// is added to the shop that already exists. Disposing the handle removes it again. All members are meant to be
+    /// called from the main thread, like the rest of the game UI.
     /// </remarks>
     public static class CustomizationShops
     {
         private static readonly Log Logger = new Log("CustomizationShops");
-        private static readonly object Gate = new object();
         private static readonly List<Entry> Entries = new List<Entry>();
 
         /// <summary>
-        /// INTERNAL: Receives log lines (level, message) instead of the MelonLoader log in unit tests.
+        /// INTERNAL: Receives log lines (level "debug", "warn" or "error"; message) instead of the MelonLoader log in unit tests.
         /// </summary>
         internal static Action<string, string>? LogSinkForTesting;
 
@@ -36,11 +35,13 @@ namespace S1API.Shops
         /// <param name="spec">The option. It is copied; later changes to <paramref name="spec"/> have no effect.</param>
         /// <returns>
         /// A handle that removes the option when disposed, also from a shop that is already built.
-        /// If the option cannot be listed (unsupported shop, same avatar object already registered for the category)
-        /// a warning is logged and a handle that does nothing is returned.
+        /// If the option cannot be listed (same avatar object already registered for the category) a warning is
+        /// logged and a handle that does nothing is returned. A barber option in a category other than hair style or
+        /// beard is refused with a warning when the shop builds, because the barbershop applies nothing for it.
         /// </returns>
         /// <exception cref="ArgumentNullException"><paramref name="spec"/> is null.</exception>
         /// <exception cref="ArgumentException">Category, Label or AvatarObjectId is empty, or Price is negative.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="shop"/> is not a defined shop.</exception>
         public static IDisposable AddOption(CustomizationShop shop, CustomizationOptionSpec spec)
         {
             if (spec == null)
@@ -53,33 +54,23 @@ namespace S1API.Shops
                 throw new ArgumentException("AvatarObjectId is required.", nameof(spec));
             if (spec.Price < 0f)
                 throw new ArgumentException("Price must not be negative.", nameof(spec));
-
-            if (shop != CustomizationShop.Tattoo && shop != CustomizationShop.Barber)
-            {
-                Write("warn", $"AddOption for shop {shop} is not supported (only Tattoo and Barber); '{spec.Label}' is not listed.");
-                return NoopHandle.Instance;
-            }
-
-            if (!(spec.Icon is null))
-                Write("warn", $"Option '{spec.Label}': Icon is ignored, the vanilla option button has no icon slot.");
+            if (!Enum.IsDefined(typeof(CustomizationShop), shop))
+                throw new ArgumentOutOfRangeException(nameof(shop), shop, "Unknown customization shop.");
 
             var entry = new Entry(shop, spec);
-            lock (Gate)
+            foreach (var existing in Entries)
             {
-                foreach (var existing in Entries)
+                if (existing.Shop == shop
+                    && existing.CategoryKey == entry.CategoryKey
+                    && string.Equals(existing.AvatarObjectId, entry.AvatarObjectId, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (existing.Shop == shop
-                        && existing.CategoryKey == entry.CategoryKey
-                        && string.Equals(existing.AvatarObjectId, entry.AvatarObjectId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Write("warn", $"Option '{spec.Label}' ({spec.AvatarObjectId}) is already registered for {shop}/{spec.Category}; the second registration is ignored.");
-                        return NoopHandle.Instance;
-                    }
+                    Write("warn", $"Option '{spec.Label}' ({spec.AvatarObjectId}) is already registered for {shop}/{spec.Category}; the second registration is ignored.");
+                    return NoopHandle.Instance;
                 }
-                Entries.Add(entry);
             }
+            Entries.Add(entry);
 
-            Write("info", $"Registered option '{entry.Label}' ({entry.AvatarObjectId}) for {shop}/{entry.Category}.");
+            Write("debug", $"Registered option '{entry.Label}' ({entry.AvatarObjectId}) for {shop}/{entry.Category}.");
             if (!SkipLiveShopsForTesting)
                 CustomizationShopBuilder.OnEntryAdded(entry);
             return new Handle(entry);
@@ -91,39 +82,28 @@ namespace S1API.Shops
         internal static List<Entry> EntriesFor(CustomizationShop shop)
         {
             var result = new List<Entry>();
-            lock (Gate)
-            {
-                foreach (var entry in Entries)
-                    if (entry.Shop == shop)
-                        result.Add(entry);
-            }
+            foreach (var entry in Entries)
+                if (entry.Shop == shop)
+                    result.Add(entry);
             return result;
         }
 
         /// <summary>
         /// INTERNAL: Number of active entries (unit tests).
         /// </summary>
-        internal static int ActiveCountForTesting
-        {
-            get { lock (Gate) return Entries.Count; }
-        }
+        internal static int ActiveCountForTesting => Entries.Count;
 
         /// <summary>
         /// INTERNAL: Drops all entries (unit tests).
         /// </summary>
-        internal static void ResetForTesting()
-        {
-            lock (Gate) Entries.Clear();
-        }
+        internal static void ResetForTesting() => Entries.Clear();
 
         private static void Remove(Entry entry)
         {
-            bool removed;
-            lock (Gate) removed = Entries.Remove(entry);
-            if (!removed)
+            if (!Entries.Remove(entry))
                 return;
 
-            Write("info", $"Removed option '{entry.Label}' ({entry.AvatarObjectId}) from {entry.Shop}/{entry.Category}.");
+            Write("debug", $"Removed option '{entry.Label}' ({entry.AvatarObjectId}) from {entry.Shop}/{entry.Category}.");
             if (!SkipLiveShopsForTesting)
                 CustomizationShopBuilder.OnEntryRemoved(entry);
         }
@@ -140,7 +120,7 @@ namespace S1API.Shops
             {
                 case "error": Logger.Error(message); break;
                 case "warn": Logger.Warning(message); break;
-                default: Logger.Msg(message); break;
+                default: Logger.Debug(message); break;
             }
         }
 
@@ -157,7 +137,6 @@ namespace S1API.Shops
                 Label = spec.Label;
                 Price = spec.Price;
                 AvatarObjectId = spec.AvatarObjectId.Trim();
-                Apply = spec.Apply;
             }
 
             internal CustomizationShop Shop { get; }
@@ -166,7 +145,6 @@ namespace S1API.Shops
             internal string Label { get; }
             internal float Price { get; }
             internal string AvatarObjectId { get; }
-            internal Action<BasicAvatarSettings>? Apply { get; }
         }
 
         /// <summary>

@@ -2,22 +2,18 @@
 using S1UICustomization = Il2CppScheduleOne.UI.CharacterCustomization;
 using S1Avatar = Il2CppScheduleOne.Avatar;
 using S1CoreAvatar = Il2CppScheduleOne.Core.Avatar;
-using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
+using S1Money = Il2CppScheduleOne.Money;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 #elif MONOMELON
 using S1UICustomization = ScheduleOne.UI.CharacterCustomization;
 using S1Avatar = ScheduleOne.Avatar;
 using S1CoreAvatar = ScheduleOne.Core.Avatar;
-using S1PlayerScripts = ScheduleOne.PlayerScripts;
+using S1Money = ScheduleOne.Money;
 #endif
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using HarmonyLib;
-using MelonLoader;
-using S1API.Avatar;
 using S1API.Logging;
 using S1API.Shops;
 using UnityEngine;
@@ -40,11 +36,17 @@ namespace S1API.Internal.Shops
 
         private static readonly Log Logger = new Log("CustomizationShops");
 
-        // Category methods called from option listeners, looked up once per name; a missing method stays null.
+#if MONOMELON
+        // The category methods are private on Mono; looked up once per name, a missing method stays null.
         private static readonly Dictionary<string, System.Reflection.MethodInfo?> CategoryMethods =
             new Dictionary<string, System.Reflection.MethodInfo?>();
+#endif
         private static readonly List<TrackedCategory> Categories = new List<TrackedCategory>();
         private static readonly List<BuiltOption> Built = new List<BuiltOption>();
+
+        // Entry of every clone by option instance id, so the option's Awake postfix can restore the labels the
+        // vanilla Awake overwrites.
+        private static readonly Dictionary<int, CustomizationShops.Entry> LabelEntries = new Dictionary<int, CustomizationShops.Entry>();
 
         private sealed class TrackedCategory
         {
@@ -57,6 +59,7 @@ namespace S1API.Internal.Shops
         {
             internal CustomizationShops.Entry Entry = null!;
             internal int CategoryId;
+            internal int OptionId;
             internal S1UICustomization.CharacterCustomizationCategory Category = null!;
             internal S1UICustomization.CharacterCustomizationOption Option = null!;
         }
@@ -77,7 +80,7 @@ namespace S1API.Internal.Shops
                 CustomizationShop? shop = ResolveShop(category);
                 if (shop == null)
                 {
-                    Logger.Msg($"Category '{category.CategoryName}' is not in a tattoo or barber shop; no options listed.");
+                    Logger.Debug($"Category '{category.CategoryName}' is not in a tattoo or barber shop; no options listed.");
                     return;
                 }
 
@@ -98,12 +101,31 @@ namespace S1API.Internal.Shops
                 if (added > 0)
                 {
                     MoveNonOptionsLast(category);
-                    Logger.Msg($"Listed {added} option(s) in {shop.Value} category '{category.CategoryName}'.");
+                    Logger.Debug($"Listed {added} option(s) in {shop.Value} category '{category.CategoryName}'.");
                 }
             }
             catch (Exception ex)
             {
                 Logger.Error($"Failed to list options in a customization category: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// Runs after a shop option's Awake: the vanilla Awake rewrites the labels from the avatar object, so the
+        /// entry's own labels are written again for clones.
+        /// </summary>
+        internal static void OnOptionAwake(S1UICustomization.CharacterCustomizationOption option)
+        {
+            try
+            {
+                if (option == null || !LabelEntries.TryGetValue(option.GetInstanceID(), out var entry))
+                    return;
+
+                ApplyLabels(option, entry);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Failed to set the labels of a customization option: {ex}");
             }
         }
 
@@ -130,7 +152,7 @@ namespace S1API.Internal.Shops
                 }
 
                 if (added == 0)
-                    Logger.Msg($"Option '{entry.Label}' will be listed when the {entry.Shop} shop builds category '{entry.Category}'.");
+                    Logger.Debug($"Option '{entry.Label}' will be listed when the {entry.Shop} shop builds category '{entry.Category}'.");
             }
             catch (Exception ex)
             {
@@ -152,9 +174,10 @@ namespace S1API.Internal.Shops
                         continue;
 
                     Built.RemoveAt(i);
+                    LabelEntries.Remove(built.OptionId);
                     if (built.Option == null)
                     {
-                        Logger.Msg($"Option '{entry.Label}' was already gone with its shop.");
+                        Logger.Debug($"Option '{entry.Label}' was already gone with its shop.");
                         continue;
                     }
 
@@ -163,7 +186,7 @@ namespace S1API.Internal.Shops
 
                     built.Option.gameObject.SetActive(false);
                     UnityEngine.Object.Destroy(built.Option.gameObject);
-                    Logger.Msg($"Removed option '{entry.Label}' from {entry.Shop} category '{entry.Category}'.");
+                    Logger.Debug($"Removed option '{entry.Label}' from {entry.Shop} category '{entry.Category}'.");
                 }
             }
             catch (Exception ex)
@@ -179,6 +202,14 @@ namespace S1API.Internal.Shops
             if (category.GetComponentInParent<S1UICustomization.BarbershopUI>() != null)
                 return CustomizationShop.Barber;
             return null;
+        }
+
+        // The barbershop only applies the hair style and beard categories to the appearance; an option anywhere else
+        // would charge the player and change nothing.
+        private static bool IsAppliedBarberCategory(S1UICustomization.CharacterCustomizationCategory category)
+        {
+            var ui = category.GetComponentInParent<S1UICustomization.BarbershopUI>(true);
+            return ui != null && (category == ui.HairStyleCategory || category == ui.BeardCategory);
         }
 
         private static bool CategoryMatches(S1UICustomization.CharacterCustomizationCategory category, CustomizationShops.Entry entry) =>
@@ -204,11 +235,20 @@ namespace S1API.Internal.Shops
         private static void Prune()
         {
             Categories.RemoveAll(c => c.Category == null);
+            foreach (var built in Built)
+                if (built.Option == null)
+                    LabelEntries.Remove(built.OptionId);
             Built.RemoveAll(b => b.Option == null);
         }
 
         private static bool BuildOption(S1UICustomization.CharacterCustomizationCategory category, CustomizationShops.Entry entry, bool late)
         {
+            if (entry.Shop == CustomizationShop.Barber && !IsAppliedBarberCategory(category))
+            {
+                Logger.Warning($"Option '{entry.Label}': the barbershop only applies the hair style and beard categories, not '{category.CategoryName}'; not added.");
+                return false;
+            }
+
             var existing = category.GetComponentsInChildren<S1UICustomization.CharacterCustomizationOption>(true);
             S1UICustomization.CharacterCustomizationOption? template = null;
             for (int i = 0; i < existing.Length; i++)
@@ -256,32 +296,27 @@ namespace S1API.Internal.Shops
             cloneOption.AvatarObject = avatarObject;
             cloneOption.Price = entry.Price;
             cloneOption.RequireLevel = false;
+
+            // The option's Awake rewrites its labels from the avatar object. A clone that is already awake gets its
+            // labels now; one that wakes later (the shop is closed) gets them from the Awake postfix.
+            int optionId = cloneOption.GetInstanceID();
+            LabelEntries[optionId] = entry;
             ApplyLabels(cloneOption, entry);
             if (!clone.activeSelf)
                 clone.SetActive(true);
 
-            // The option's own Awake rewrites its labels from the avatar object; when that Awake has not run yet
-            // (the shop is closed) the labels are set again once it has. The Apply listener is added after the
-            // category wired its own listeners, so it runs after the shop has updated its previewed appearance.
-            if (!clone.activeInHierarchy)
-                MelonCoroutines.Start(ReapplyLabelsAfterAwake(cloneOption, late ? null : category, entry));
-            else if (!late)
-                AddApplyListener(cloneOption, category, entry);
-
             if (late)
-            {
                 WireToCategory(category, cloneOption);
-                AddApplyListener(cloneOption, category, entry);
-            }
 
             Built.Add(new BuiltOption
             {
                 Entry = entry,
                 CategoryId = category.GetInstanceID(),
+                OptionId = optionId,
                 Category = category,
                 Option = cloneOption
             });
-            Logger.Msg($"Added option '{entry.Label}' ({entry.AvatarObjectId}, {FormatPrice(entry.Price)}) to {entry.Shop} category '{category.CategoryName}'{(late ? " (shop already built)" : string.Empty)}.");
+            Logger.Debug($"Added option '{entry.Label}' ({entry.AvatarObjectId}, {FormatPrice(entry.Price)}) to {entry.Shop} category '{category.CategoryName}'{(late ? " (shop already built)" : string.Empty)}.");
             return true;
         }
 
@@ -293,71 +328,9 @@ namespace S1API.Internal.Shops
                 option.PriceLabel.text = FormatPrice(entry.Price);
         }
 
-        private static IEnumerator ReapplyLabelsAfterAwake(S1UICustomization.CharacterCustomizationOption option, S1UICustomization.CharacterCustomizationCategory? category, CustomizationShops.Entry entry)
-        {
-            while (option != null && !option.gameObject.activeInHierarchy)
-                yield return new WaitForSeconds(0.25f);
-
-            yield return null;
-            if (option == null)
-                yield break;
-
-            ApplyLabels(option, entry);
-            if (category != null)
-                AddApplyListener(option, category, entry);
-        }
-
-        private static void AddApplyListener(S1UICustomization.CharacterCustomizationOption option, S1UICustomization.CharacterCustomizationCategory category, CustomizationShops.Entry entry)
-        {
-            if (entry.Apply == null)
-                return;
-            option.onSelect.AddListener((UnityAction)(() => InvokeApply(entry, category)));
-        }
-
-        // The appearance the shop is previewing, which already holds the option that was just selected. Null when
-        // the shop UI or its field is not reachable.
-        private static S1Avatar.Player.PlayerAppearance? PreviewedAppearance(S1UICustomization.CharacterCustomizationCategory category)
-        {
-            var ui = category.GetComponentInParent<S1UICustomization.CharacterCustomizationUI>(true);
-            if (ui == null)
-                return null;
-#if (IL2CPPMELON)
-            return ui.currentAppearance;
-#else
-            return AccessTools.Field(typeof(S1UICustomization.CharacterCustomizationUI), "currentAppearance")
-                .GetValue(ui) as S1Avatar.Player.PlayerAppearance;
-#endif
-        }
-
-        // Matches the "$250" the vanilla option shows (MoneyManager.FormatAmount); formatted locally with the
-        // invariant culture because the modded runtime can run globalization-invariant.
+        // Same text the vanilla option writes for its price.
         private static string FormatPrice(float price) =>
-            price > 0f ? "$" + Mathf.RoundToInt(price).ToString("N0", CultureInfo.InvariantCulture) : "Free";
-
-        private static void InvokeApply(CustomizationShops.Entry entry, S1UICustomization.CharacterCustomizationCategory category)
-        {
-            try
-            {
-                var appearance = PreviewedAppearance(category);
-                if (appearance == null)
-                {
-                    Logger.Warning($"Option '{entry.Label}': the shop has no previewed appearance; using the player's current one.");
-                    appearance = S1PlayerScripts.Player.Local != null ? S1PlayerScripts.Player.Local.CurrentAppearance : null;
-                }
-                if (appearance == null)
-                {
-                    Logger.Warning($"Option '{entry.Label}' was selected but the local player has no appearance; Apply skipped.");
-                    return;
-                }
-
-                entry.Apply!(BasicAvatarSettings.FromPlayerAppearance(appearance));
-                Logger.Msg($"Apply ran for option '{entry.Label}'.");
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Apply of option '{entry.Label}' threw: {ex}");
-            }
-        }
+            price > 0f ? S1Money.MoneyManager.FormatAmount(price) : "Free";
 
         // The vanilla Awake lists a spacer after the options and sorts options assuming they are contiguous; options
         // appended after the spacer would split the list.
@@ -399,6 +372,15 @@ namespace S1API.Internal.Shops
         {
             try
             {
+#if (IL2CPPMELON)
+                switch (method)
+                {
+                    case "OptionSelected": category.OptionSelected(option); break;
+                    case "OptionDeselected": category.OptionDeselected(option); break;
+                    case "OptionPurchased": category.OptionPurchased(option); break;
+                    default: Logger.Error($"CharacterCustomizationCategory.{method} is not a wired category method; option '{option.Name}' is not wired."); break;
+                }
+#else
                 if (!CategoryMethods.TryGetValue(method, out var info))
                 {
                     info = AccessTools.Method(typeof(S1UICustomization.CharacterCustomizationCategory), method,
@@ -412,6 +394,7 @@ namespace S1API.Internal.Shops
                 }
 
                 info.Invoke(category, new object[] { option });
+#endif
             }
             catch (Exception ex)
             {

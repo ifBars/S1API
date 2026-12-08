@@ -42,6 +42,7 @@ public sealed class CustomizationShopsTests : IDisposable
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         var category = typeof(S1UICustomization.CharacterCustomizationCategory);
         Assert.NotNull(category.GetMethod("Awake", flags, null, Type.EmptyTypes, null));
+        Assert.NotNull(typeof(S1UICustomization.CharacterCustomizationOption).GetMethod("Awake", flags, null, Type.EmptyTypes, null));
         foreach (var name in new[] { "OptionSelected", "OptionDeselected", "OptionPurchased" })
             Assert.NotNull(category.GetMethod(name, flags, null, new[] { typeof(S1UICustomization.CharacterCustomizationOption) }, null));
     }
@@ -110,14 +111,20 @@ public sealed class CustomizationShopsTests : IDisposable
     }
 
     [Fact]
-    public void UnsupportedShopWarnsAndListsNothing()
+    public void UnknownShopThrowsAndRegistersNothing()
     {
-        var handle = CustomizationShops.AddOption(CustomizationShop.Clothing, Spec());
-
-        Assert.NotNull(handle);
+        Assert.Throws<ArgumentOutOfRangeException>(() => CustomizationShops.AddOption((CustomizationShop)99, Spec()));
         Assert.Equal(0, CustomizationShops.ActiveCountForTesting);
-        Assert.Contains(_log, l => l.Level == "warn" && l.Message.Contains("Clothing"));
+    }
+
+    [Fact]
+    public void RegistrationAndRemovalLogAtDebugOnly()
+    {
+        var handle = CustomizationShops.AddOption(CustomizationShop.Tattoo, Spec());
         handle.Dispose();
+
+        Assert.NotEmpty(_log);
+        Assert.All(_log, l => Assert.Equal("debug", l.Level));
     }
 
     [Fact]
