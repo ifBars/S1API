@@ -8,13 +8,11 @@ using S1Delivery = Il2CppScheduleOne.Delivery;
 using S1DeliveryUi = Il2CppScheduleOne.UI.Phone.Delivery;
 using S1GameTime = Il2CppScheduleOne.GameTime;
 using S1Property = Il2CppScheduleOne.Property;
-using S1UI = Il2CppScheduleOne.UI;
 #elif MONOMELON
 using S1Delivery = ScheduleOne.Delivery;
 using S1DeliveryUi = ScheduleOne.UI.Phone.Delivery;
 using S1GameTime = ScheduleOne.GameTime;
 using S1Property = ScheduleOne.Property;
-using S1UI = ScheduleOne.UI;
 #endif
 
 namespace S1API.Tests.Deliveries;
@@ -76,7 +74,8 @@ public sealed class DeliveryDestinationTests : IDisposable
         Assert.NotNull(typeof(S1DeliveryUi.DeliveryShop).GetMethod("GetDeliveryCost", InstanceMembers));
         Assert.NotNull(typeof(S1DeliveryUi.DeliveryApp).GetMethod("GetShop", InstanceMembers));
         Assert.NotNull(typeof(S1GameTime.TimeManager).GetMethod("GetTotalMinSum", InstanceMembers));
-        Assert.NotNull(typeof(S1UI.NotificationsManager).GetMethod("SendNotification", InstanceMembers));
+        Assert.NotNull(typeof(S1DeliveryUi.DeliveryShop).GetProperty("MatchingShop"));
+        Assert.True(typeof(S1DeliveryUi.DeliveryShop).GetMethod("RefreshLoadingDockUI", InstanceMembers)!.IsPublic);
         Assert.NotNull(typeof(S1Delivery.LoadingDock).GetProperty("IsDestroyed")!.GetSetMethod());
     }
 
@@ -325,6 +324,16 @@ public sealed class DeliveryDestinationTests : IDisposable
     {
         Assert.Equal(24 * 60, DeliveryDestinationRuntime.FallbackMinutes);
         Assert.Equal(past, DeliveryDestinationRuntime.IsPastFallback(since, now));
+    }
+
+    [Fact]
+    public void MissingDockFallsBackToTheFirstExistingOwnDock()
+    {
+        // Three own docks, the first one gone: dock index 1.
+        Assert.Equal(1, DeliveryDestinationRuntime.FirstOwnDock(3, index => index != 0));
+        // S1API slots after the own docks never count, even when they exist.
+        Assert.Equal(-1, DeliveryDestinationRuntime.FirstOwnDock(0, _ => true));
+        Assert.Equal(-1, DeliveryDestinationRuntime.FirstOwnDock(2, _ => false));
     }
 
     [Fact]

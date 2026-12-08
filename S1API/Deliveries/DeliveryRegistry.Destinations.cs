@@ -50,13 +50,14 @@ namespace S1API.Deliveries
         /// exist. While it is null, and after the handle is disposed, the dock's number holds a placeholder: an
         /// inactive dock with <see cref="LoadingDock.IsDestroyed"/> set and an empty GUID that is never in use. The
         /// placeholder stays in <see cref="PropertyWrapper.LoadingDocks"/> and <see cref="PropertyWrapper.LoadingDockCount"/>
-        /// so later numbers do not move. The delivery app does not offer it, an order to it is refused, and a
-        /// delivery to it waits.
+        /// so later numbers do not move. The delivery app does not offer it, an order to it clears the dock choice so
+        /// the app asks for a loading dock as vanilla does, and a delivery to it waits.
         /// </para>
         /// <para>
-        /// A delivery that waits for a missing dock for one game day is cancelled and its order refunded at the
-        /// shop's current prices plus the delivery fee, so its supplier can take orders again. This also covers
-        /// deliveries saved to a dock whose mod was removed later.
+        /// A delivery that waits for a missing dock for one game day goes to the property's first own dock and
+        /// arrives there like any vanilla delivery, so its supplier can take orders again. Only on a property without
+        /// an own dock is it cancelled instead, with the order refunded at the shop's current prices plus the delivery
+        /// fee. This also covers deliveries saved to a dock whose mod was removed later.
         /// </para>
         /// </remarks>
         /// <param name="property">The property that owns the dock.</param>

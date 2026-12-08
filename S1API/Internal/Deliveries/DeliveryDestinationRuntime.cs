@@ -6,7 +6,6 @@ using S1GameTime = Il2CppScheduleOne.GameTime;
 using S1Money = Il2CppScheduleOne.Money;
 using S1Property = Il2CppScheduleOne.Property;
 using S1PropertyList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Property.Property>;
-using S1UI = Il2CppScheduleOne.UI;
 using Il2CppFishNet;
 #elif MONOMELON
 using S1Delivery = ScheduleOne.Delivery;
@@ -16,7 +15,6 @@ using S1GameTime = ScheduleOne.GameTime;
 using S1Money = ScheduleOne.Money;
 using S1Property = ScheduleOne.Property;
 using S1PropertyList = System.Collections.Generic.List<ScheduleOne.Property.Property>;
-using S1UI = ScheduleOne.UI;
 using FishNet;
 using HarmonyLib;
 #endif
@@ -289,8 +287,9 @@ namespace S1API.Internal.Deliveries
         /// DeliveryManager.IsLoadingBayFree prefix (host, delivery tick): true when the bay must count as busy instead
         /// of being read. A missing dock (also an index past the array after a dock mod was removed) and an arrival
         /// hold on a due delivery to this dock count as busy, so the delivery waits through the vanilla "waiting"
-        /// state. After <see cref="FallbackMinutes"/> of waiting, holds stop applying to that delivery and a delivery
-        /// whose dock is still missing is cancelled and refunded.
+        /// state. After <see cref="FallbackMinutes"/> of waiting, holds stop applying to that delivery, and a delivery
+        /// whose dock is still missing goes to the property's first own dock (<see cref="Redirect"/>); only a property
+        /// without an own dock cancels and refunds it.
         /// </summary>
         internal static bool BlockBay(S1Delivery.DeliveryManager? manager, S1Property.Property? destination, int index)
         {
@@ -303,13 +302,19 @@ namespace S1API.Internal.Deliveries
             {
                 string where = code == null ? "an unloaded property" : $"'{code}'";
                 WarnOnce("bay:" + (code ?? "?") + ":" + index,
-                    $"Loading dock #{index + 1} of {where} does not exist; deliveries to it wait until it does and are cancelled and refunded after {FallbackMinutes / 60} game hours.");
+                    $"Loading dock #{index + 1} of {where} does not exist; deliveries to it wait until it does, for at most {FallbackMinutes / 60} game hours.");
                 foreach (S1Delivery.DeliveryInstance delivery in due)
                 {
-                    if (manager != null && WaitedTooLong(delivery))
+                    if (manager == null || !WaitedTooLong(delivery))
+                        continue;
+                    int own = destination == null ? -1 : FirstOwnDock(destination);
+                    if (own >= 0)
+                        Redirect(manager, delivery, own);
+                    else
                         CancelAndRefund(manager, delivery);
                 }
 
+                // A redirected delivery checks its new dock in the next game minute, the way vanilla checks any bay.
                 return true;
             }
 
@@ -451,17 +456,65 @@ namespace S1API.Internal.Deliveries
         }
 
         /// <summary>
-        /// Ends a delivery whose dock stayed missing past the fallback: completes it through the networked state
-        /// change, so every peer drops it and its supplier can take orders again, and refunds the order at the shop's
-        /// current prices plus the delivery fee. A delivery saved as arrived has its items in the van already; the van
-        /// is emptied, since the refund covers them.
+        /// Sends a delivery whose dock stayed missing past the fallback to the property's own dock
+        /// <paramref name="dock"/>. From the next game minute it waits for that bay and arrives there exactly like a
+        /// vanilla delivery, and the save stores the new dock. Clients keep their copy of the old index until the
+        /// arrival; <see cref="DeferArrival"/> applies the same first-own-dock rule there, and a client
+        /// that joins later receives the new index with the delivery.
+        /// </summary>
+        private static void Redirect(S1Delivery.DeliveryManager manager, S1Delivery.DeliveryInstance delivery, int dock)
+        {
+            int from = delivery.LoadingDockIndex;
+            delivery.LoadingDockIndex = dock;
+            manager.HasChanged = true;
+            WaitingSince.Remove(delivery.DeliveryID ?? string.Empty);
+            Warn($"Delivery {delivery.DeliveryID} to '{delivery.DestinationCode}' waited {FallbackMinutes / 60} game hours for missing loading dock #{from + 1}; it goes to the property's dock #{dock + 1}.");
+        }
+
+        /// <summary>
+        /// The index of the first existing dock among the property's own docks (the ones before any S1API slot), or -1.
+        /// Host and clients run the same mods, so both get the same answer.
+        /// </summary>
+        private static int FirstOwnDock(S1Property.Property property)
+        {
+            Layouts.TryGetValue(property.GetInstanceID(), out DockLayout? layout);
+            int own = layout?.NativeCount ?? DockLength(property);
+            return FirstOwnDock(own, index => DockExists(property, index));
+        }
+
+        /// <summary>True when a live S1API registration holds the slot at dock index <paramref name="index"/>.</summary>
+        private static bool SlotIsRegistered(S1Property.Property property, int index)
+        {
+            if (!Layouts.TryGetValue(property.GetInstanceID(), out DockLayout? layout))
+                return false;
+            int slot = index - layout.NativeCount;
+            string code = property.PropertyCode ?? string.Empty;
+            return slot >= 0 && Docks.Exists(e => e.Slot == slot && SameCode(e.Code, code));
+        }
+
+        internal static int FirstOwnDock(int ownCount, Func<int, bool> exists)
+        {
+            for (int i = 0; i < ownCount; i++)
+            {
+                if (exists(i))
+                    return i;
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// Last resort for a delivery whose dock stayed missing past the fallback on a property without an own dock:
+        /// completes it through the networked state change, so every peer drops it and its supplier can take orders
+        /// again, and refunds the order at the shop's current prices plus the delivery fee. The refund is an online
+        /// transaction with the name vanilla gives the order's payment. A delivery saved as arrived has its items in
+        /// the van already; the van is emptied, since the refund covers them.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void CancelAndRefund(S1Delivery.DeliveryManager manager, S1Delivery.DeliveryInstance delivery)
         {
             string id = delivery.DeliveryID ?? string.Empty;
-            string shopName = ShopKey(delivery);
-            float refund = OrderCost(delivery);
+            float refund = OrderCost(delivery, out string shopName);
             try
             {
                 if (VanFilled.Remove(id))
@@ -479,7 +532,7 @@ namespace S1API.Internal.Deliveries
             {
                 try
                 {
-                    S1Money.MoneyManager.Instance.CreateOnlineTransaction($"Delivery refund from {shopName}", refund, 1f, "Loading dock unavailable");
+                    S1Money.MoneyManager.Instance.CreateOnlineTransaction("Delivery from " + shopName, refund, 1f, string.Empty);
                 }
                 catch (Exception ex)
                 {
@@ -488,18 +541,23 @@ namespace S1API.Internal.Deliveries
                 }
             }
 
-            Warn($"Delivery {id} from '{shopName}' to '{delivery.DestinationCode}' dock #{delivery.LoadingDockIndex + 1} waited {FallbackMinutes / 60} game hours for a missing loading dock; it was cancelled and {refund} was refunded.");
-            Notify("Delivery cancelled", $"Loading dock {delivery.LoadingDockIndex + 1} unavailable, order refunded");
+            Warn($"Delivery {id} from '{shopName}' to '{delivery.DestinationCode}' dock #{delivery.LoadingDockIndex + 1} waited {FallbackMinutes / 60} game hours for a missing loading dock and the property has no own dock; it was cancelled and {refund} was refunded.");
         }
 
-        /// <summary>The order's price at the shop's current listing prices plus the delivery fee; 0 when the shop is unknown.</summary>
+        /// <summary>
+        /// The order's price at the shop's current listing prices plus the delivery fee; 0 when the shop is unknown.
+        /// <paramref name="shopName"/> is the shop's display name, as vanilla uses it in the order's transaction.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static float OrderCost(S1Delivery.DeliveryInstance delivery)
+        private static float OrderCost(S1Delivery.DeliveryInstance delivery, out string shopName)
         {
+            shopName = ShopKey(delivery);
             try
             {
                 S1DeliveryUi.DeliveryApp? app = S1DevUtilities.PlayerSingleton<S1DeliveryUi.DeliveryApp>.Instance;
                 S1DeliveryUi.DeliveryShop? shop = app == null ? null : app.GetShop(ShopKey(delivery));
+                if (shop != null && shop.MatchingShop != null)
+                    shopName = shop.MatchingShop.ShopName ?? shopName;
                 if (shop != null)
                     return shop.GetDeliveryCost(delivery.GetReceipt());
                 Warn($"Delivery {delivery.DeliveryID}: the delivery app has no shop '{ShopKey(delivery)}'; the cancelled order is not refunded.");
@@ -552,7 +610,9 @@ namespace S1API.Internal.Deliveries
         /// arrived whose dock is missing on load, and on a client that receives an arrival before its own copy of the
         /// dock exists. The host turns the delivery into a waiting one, which the tick lets arrive once the dock
         /// exists; its van already holds the saved items, so the refill is skipped (<see cref="SkipVanFill"/>). A
-        /// client keeps the arrival and replays it when the dock is attached.
+        /// client keeps the arrival and replays it when the dock is attached, as long as a registration on the client
+        /// can still provide that dock. Without one the host can only have sent the arrival after it moved the
+        /// delivery to the property's first own dock (<see cref="Redirect"/>), so the client moves its copy there too.
         /// </summary>
         internal static bool DeferArrival(S1Delivery.DeliveryInstance? delivery, S1Delivery.EDeliveryStatus status)
         {
@@ -580,6 +640,18 @@ namespace S1API.Internal.Deliveries
             {
                 ClientArrivals.Remove(id);
                 return false;
+            }
+
+            if (!IsHost() && property != null && !SlotIsRegistered(property, delivery.LoadingDockIndex))
+            {
+                int own = FirstOwnDock(property);
+                if (own >= 0)
+                {
+                    Debug($"Delivery {id} to '{code}' arrives at the property's dock #{own + 1}, where the host sent it; dock #{delivery.LoadingDockIndex + 1} does not exist.");
+                    delivery.LoadingDockIndex = own;
+                    ClientArrivals.Remove(id);
+                    return false;
+                }
             }
 
             delivery.Status = S1Delivery.EDeliveryStatus.Waiting;
@@ -795,10 +867,11 @@ namespace S1API.Internal.Deliveries
         }
 
         /// <summary>
-        /// DeliveryShop.SubmitOrder prefix: true when the selected dock is a reserved or missing dock and the order
-        /// must not go out. Asks the dock providers first, so a dock whose provider returns null now counts as missing.
-        /// Covers reorders of old receipts, which set the dock without the dropdown. The player gets a phone
-        /// notification, because vanilla shows nothing when its order button does nothing.
+        /// DeliveryShop.SubmitOrder prefix: when the selected dock is a reserved or missing dock, clears the dock
+        /// choice so vanilla's own order check refuses the order with its "select a loading dock" reason, the same as
+        /// when no dock is selected. Asks the dock providers first, so a dock whose provider returns null now counts as
+        /// missing. Covers reorders of old receipts, which set the dock without the dropdown. True only when the
+        /// choice could not be cleared and the order must be stopped here.
         /// </summary>
         internal static bool BlockOrder(S1DeliveryUi.DeliveryShop? shop)
         {
@@ -810,45 +883,38 @@ namespace S1API.Internal.Deliveries
                 return false;
             AttachDocksFor(property.PropertyCode ?? string.Empty);
             if (!DockExists(property, number - 1))
-                return RefuseOrder(property, number, "that dock is reserved or missing");
+                return ClearDockChoice(shop, property, number, "that dock is reserved or missing");
 
             // A dock picked from the dropdown must still be the dock the player saw under that number.
             if (ShownDocks.TryGetValue(shop.GetInstanceID(), out ShownDockList? shown) && SameCode(shown.Code, property.PropertyCode))
             {
                 int position = Array.IndexOf(shown.Docks, number - 1);
                 if (position >= 0 && !IsSameDock(property, number - 1, shown.Objects[position]))
-                    return RefuseOrder(property, number, "another dock took that number since the list was shown");
+                    return ClearDockChoice(shop, property, number, "another dock took that number since the list was shown");
             }
 
             return false;
         }
 
-        private static bool RefuseOrder(S1Property.Property property, int number, string why)
+        private static bool ClearDockChoice(S1DeliveryUi.DeliveryShop shop, S1Property.Property property, int number, string why)
         {
-            Warn($"Delivery order to '{property.PropertyCode}' dock #{number} blocked: {why}. The order is not placed and not paid.");
-            Notify("Order not placed", $"Loading dock {number} is unavailable");
-            return true;
-        }
+            if (!SetShopDockNumber(shop, 0))
+            {
+                Warn($"Delivery order to '{property.PropertyCode}' dock #{number} stopped: {why}, and the dock choice could not be cleared. The order is not placed and not paid.");
+                return true;
+            }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void Notify(string title, string subtitle)
-        {
             try
             {
-                S1UI.NotificationsManager? notifications = S1DevUtilities.Singleton<S1UI.NotificationsManager>.Instance;
-                S1DeliveryUi.DeliveryApp? app = S1DevUtilities.PlayerSingleton<S1DeliveryUi.DeliveryApp>.Instance;
-                if (notifications == null || app == null)
-                {
-                    Warn($"Notification '{title}' not shown: the notification manager or the delivery app does not exist.");
-                    return;
-                }
-
-                notifications.SendNotification(title, subtitle, app.AppIcon, 5f, true);
+                shop.RefreshLoadingDockUI();
             }
             catch (Exception ex)
             {
-                Fail($"Notification '{title}' could not be shown. {ex}");
+                Fail($"The delivery app dock list could not be refreshed after dock #{number} of '{property.PropertyCode}' was cleared. {ex}");
             }
+
+            Debug($"Delivery order to '{property.PropertyCode}' dock #{number}: {why}; the dock choice is cleared, so the app asks for a loading dock and places no order.");
+            return false;
         }
 
         private static bool IsSameDock(S1Property.Property property, int index, S1Delivery.LoadingDock? seen)
@@ -913,18 +979,20 @@ namespace S1API.Internal.Deliveries
 #endif
         }
 
-        private static void SetShopDockNumber(S1DeliveryUi.DeliveryShop shop, int number)
+        private static bool SetShopDockNumber(S1DeliveryUi.DeliveryShop shop, int number)
         {
 #if IL2CPPMELON
             shop.loadingDockIndex = number;
+            return true;
 #else
             if (ShopDockIndexField == null)
             {
                 WarnOnce("shop:nodockfield", "DeliveryShop.loadingDockIndex was not found; the dock selection cannot skip reserved docks.");
-                return;
+                return false;
             }
 
             ShopDockIndexField.SetValue(shop, number);
+            return true;
 #endif
         }
 
