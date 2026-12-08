@@ -643,7 +643,7 @@ namespace S1API.Internal.Products
         }
 
 #if IL2CPPMELON
-        private static void BroadcastToConnection<T>(object serverManager, object connection, T message)
+        internal static void BroadcastToConnection<T>(object serverManager, object connection, T message)
         {
             MethodInfo method = ResolveBroadcastToConnectionMethod(serverManager.GetType());
             method.MakeGenericMethod(typeof(T)).Invoke(serverManager, new object[]

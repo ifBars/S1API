@@ -14,7 +14,19 @@ namespace S1API.Networking
     /// <para>
     /// Messages are strings. Serialize your own data into the payload, for example as JSON or as fields joined by a
     /// separator. Use a channel id that names your mod, such as <c>"author.modname"</c>, so channels of different
-    /// mods never meet.
+    /// mods never meet. Messages travel as a FishNet broadcast on the reliable channel.
+    /// </para>
+    /// <para>
+    /// There is no queue and no retry. A message is dropped when the receiving side has not loaded into the session
+    /// yet, has not called <see cref="Get"/> for this channel, has no handler subscribed, or runs an S1API version
+    /// without <see cref="ModChannel"/>. Mods that talk right after a join need their own ready handshake: the client
+    /// sends a hello with <see cref="SendToServer"/> once it is loaded, and the server answers that player with
+    /// <see cref="SendTo"/>.
+    /// </para>
+    /// <para>
+    /// The sender of <see cref="OnServerReceive"/> comes from the network connection the message arrived on, never
+    /// from the payload. <see cref="OnClientReceive"/> only fires for messages the server sent; clients cannot send
+    /// to each other.
     /// </para>
     /// <para>
     /// On the host, <see cref="SendToServer"/> is handled locally and <see cref="SendToClients"/> also reaches the
@@ -28,17 +40,18 @@ namespace S1API.Networking
     public sealed class ModChannel
     {
         /// <summary>
-        /// The longest payload, in characters, that a send accepts. Longer payloads are rejected with an error log.
+        /// The longest payload a send accepts and a receive delivers, counted in UTF-16 characters
+        /// (<see cref="string.Length"/>), not bytes. On the wire a character takes one to three bytes of UTF-8.
+        /// Longer payloads are dropped with a log line.
         /// </summary>
-        public const int MaxPayloadChars = 60000;
+        public static readonly int MaxPayloadChars = 60000;
+
+        private const string ConditionSeparator = "\n";
 
         private static readonly Log Logger = new Log("ModChannel");
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, ModChannel> Channels = new Dictionary<string, ModChannel>(StringComparer.Ordinal);
-        private static readonly HashSet<string> ReportedUnknown = new HashSet<string>(StringComparer.Ordinal);
-
-        private bool _reportedNoServerHandler;
-        private bool _reportedNoClientHandler;
+        private static readonly HashSet<string> Reported = new HashSet<string>(StringComparer.Ordinal);
 
         private ModChannel(string id)
         {
@@ -52,7 +65,8 @@ namespace S1API.Networking
 
         /// <summary>
         /// Raised on the server when a client (or the host itself) sent a message with <see cref="SendToServer"/>.
-        /// The first argument is the sending player, or null when the sender could not be resolved.
+        /// The first argument is the sending player, taken from the connection the message arrived on, or null when
+        /// that connection has no player yet.
         /// </summary>
         public event Action<Player?, string>? OnServerReceive;
 
@@ -65,14 +79,15 @@ namespace S1API.Networking
         /// <summary>
         /// Returns the channel with this id, created on first use. Every call with the same id returns the same channel.
         /// </summary>
-        /// <param name="id">A non-empty id without the character '|', for example <c>"author.modname"</c>.</param>
-        /// <exception cref="ArgumentException">The id is empty or contains '|'.</exception>
+        /// <remarks>
+        /// Call it when the mod starts, before a session is joined, so messages that arrive early find the channel.
+        /// </remarks>
+        /// <param name="id">A non-empty id, for example <c>"author.modname"</c>.</param>
+        /// <exception cref="ArgumentException">The id is null or empty.</exception>
         public static ModChannel Get(string id)
         {
             if (string.IsNullOrEmpty(id))
                 throw new ArgumentException("A channel id must not be empty.", nameof(id));
-            if (id.IndexOf(ModChannelFrame.Separator) >= 0)
-                throw new ArgumentException($"A channel id must not contain '{ModChannelFrame.Separator}': {id}", nameof(id));
 
             lock (Gate)
             {
@@ -89,52 +104,88 @@ namespace S1API.Networking
         /// <summary>
         /// Sends a message to the server. On the host it is handled right away, with the host as sender.
         /// </summary>
+        /// <remarks>
+        /// Dropped with a warning when this client is not connected to a session. The server drops it when it has
+        /// not registered this channel; see the class remarks for the ready handshake.
+        /// </remarks>
         /// <param name="payload">The message; null is sent as an empty string.</param>
         public void SendToServer(string payload)
         {
-            if (TryFrame(ModChannelFrame.ToServer, payload, "SendToServer", out string frame, out string text))
-                ModChannelTransport.SendToServer(this, frame, text);
+            if (TryPayload(payload, "SendToServer", out string text))
+                ModChannelTransport.SendToServer(this, text);
         }
 
         /// <summary>
         /// Server only: sends a message to every client, the host's own client included.
         /// </summary>
+        /// <remarks>
+        /// Clients that are still joining or have not registered this channel drop it; see the class remarks.
+        /// </remarks>
         /// <param name="payload">The message; null is sent as an empty string.</param>
         public void SendToClients(string payload)
         {
-            if (TryFrame(ModChannelFrame.ToClients, payload, "SendToClients", out string frame, out string text))
-                ModChannelTransport.SendToClients(this, frame, text);
+            if (TryPayload(payload, "SendToClients", out string text))
+                ModChannelTransport.SendToClients(this, text);
         }
 
         /// <summary>
         /// Server only: sends a message to one player's client.
         /// </summary>
+        /// <remarks>
+        /// A client that is still joining or has not registered this channel drops it; see the class remarks.
+        /// </remarks>
         /// <param name="player">The receiving player.</param>
         /// <param name="payload">The message; null is sent as an empty string.</param>
         public void SendTo(Player player, string payload)
         {
             if (player == null)
             {
-                Fail($"Channel '{Id}': SendTo needs a player; the message is dropped.");
+                FailOnce(Id, "SendTo.no-player", $"Channel '{Id}': SendTo needs a player; the message is dropped.");
                 return;
             }
 
-            if (TryFrame(ModChannelFrame.ToClients, payload, "SendTo", out string frame, out string text))
-                ModChannelTransport.SendTo(this, player, frame, text);
+            if (TryPayload(payload, "SendTo", out string text))
+                ModChannelTransport.SendTo(this, player, text);
         }
 
-        internal bool TryFrame(char direction, string? payload, string operation, out string frame, out string text)
+        internal bool TryPayload(string? payload, string operation, out string text)
         {
             text = payload ?? string.Empty;
-            frame = string.Empty;
-            if (text.Length > MaxPayloadChars)
-            {
-                Fail($"Channel '{Id}': {operation} payload has {text.Length} characters, more than {MaxPayloadChars}; the message is dropped.");
-                return false;
-            }
+            if (text.Length <= MaxPayloadChars)
+                return true;
 
-            frame = ModChannelFrame.Encode(direction, Id, text);
-            return true;
+            FailOnce(Id, operation + ".too-long",
+                $"Channel '{Id}': {operation} payload has {text.Length} characters, more than {MaxPayloadChars}; the message is dropped.");
+            return false;
+        }
+
+        /// <summary>
+        /// Routes a message that arrived at the server. <paramref name="sender"/> is resolved from the network
+        /// connection by the transport; <paramref name="senderLabel"/> names that connection in log lines.
+        /// </summary>
+        internal static void ReceiveFromClient(string? channelId, string? payload, Player? sender, string senderLabel)
+        {
+            if (!TryAccept(channelId, payload, "from " + senderLabel, out ModChannel? channel, out string text))
+                return;
+
+            if (sender == null)
+                WarnOnce(channel!.Id, "receive.no-sender",
+                    $"Channel '{channel.Id}': a message from {senderLabel} has no player yet; it is delivered with a null sender.");
+
+            Debug($"Channel '{channel!.Id}': {text.Length} characters from '{sender?.Name ?? senderLabel}'.");
+            channel.DeliverToServer(sender, text);
+        }
+
+        /// <summary>
+        /// Routes a message that arrived at a client from the server.
+        /// </summary>
+        internal static void ReceiveFromServer(string? channelId, string? payload)
+        {
+            if (!TryAccept(channelId, payload, "from the server", out ModChannel? channel, out string text))
+                return;
+
+            Debug($"Channel '{channel!.Id}': {text.Length} characters from the server.");
+            channel.DeliverToClient(text);
         }
 
         internal static bool TryFind(string id, out ModChannel? channel)
@@ -143,11 +194,11 @@ namespace S1API.Networking
             {
                 if (Channels.TryGetValue(id, out channel))
                     return true;
-
-                if (ReportedUnknown.Add(id))
-                    Warn($"Channel '{id}' received a message, but no mod here uses it. Is a mod missing on this side? Further messages on it are dropped without a log line.");
-                return false;
             }
+
+            WarnOnce(id, "receive.unknown-channel",
+                $"Channel '{id}' received a message, but no mod here uses it. Is a mod missing on this side?");
+            return false;
         }
 
         internal void DeliverToServer(Player? sender, string payload)
@@ -155,11 +206,8 @@ namespace S1API.Networking
             Action<Player?, string>? handlers = OnServerReceive;
             if (handlers == null)
             {
-                if (!_reportedNoServerHandler)
-                {
-                    _reportedNoServerHandler = true;
-                    Info($"Channel '{Id}' got a message for the server, but nothing handles OnServerReceive here.");
-                }
+                DebugOnce(Id, "deliver.no-server-handler",
+                    $"Channel '{Id}' got a message for the server, but nothing handles OnServerReceive here.");
                 return;
             }
 
@@ -181,11 +229,8 @@ namespace S1API.Networking
             Action<string>? handlers = OnClientReceive;
             if (handlers == null)
             {
-                if (!_reportedNoClientHandler)
-                {
-                    _reportedNoClientHandler = true;
-                    Info($"Channel '{Id}' got a message for the client, but nothing handles OnClientReceive here.");
-                }
+                DebugOnce(Id, "deliver.no-client-handler",
+                    $"Channel '{Id}' got a message for the client, but nothing handles OnClientReceive here.");
                 return;
             }
 
@@ -203,14 +248,14 @@ namespace S1API.Networking
         }
 
         /// <summary>
-        /// INTERNAL: Removes every channel. Only for tests.
+        /// INTERNAL: Removes every channel and every once-only report. Only for tests.
         /// </summary>
         internal static void ResetForTesting()
         {
             lock (Gate)
             {
                 Channels.Clear();
-                ReportedUnknown.Clear();
+                Reported.Clear();
             }
         }
 
@@ -219,12 +264,40 @@ namespace S1API.Networking
         /// </summary>
         internal static Action<string>? LogSinkForTesting { get; set; }
 
-        internal static void Info(string message)
+        /// <summary>
+        /// Logs a warning the first time a channel hits <paramref name="condition"/>; later hits go to debug.
+        /// </summary>
+        internal static void WarnOnce(string channelId, string condition, string message)
+        {
+            if (FirstReport(channelId, condition))
+                Warn(message + " Repeats on this channel are logged at debug level only.");
+            else
+                Debug(message);
+        }
+
+        /// <summary>
+        /// Logs an error the first time a channel hits <paramref name="condition"/>; later hits go to debug.
+        /// </summary>
+        internal static void FailOnce(string channelId, string condition, string message)
+        {
+            if (FirstReport(channelId, condition))
+                Fail(message + " Repeats on this channel are logged at debug level only.");
+            else
+                Debug(message);
+        }
+
+        internal static void DebugOnce(string channelId, string condition, string message)
+        {
+            if (FirstReport(channelId, condition))
+                Debug(message);
+        }
+
+        internal static void Debug(string message)
         {
             if (LogSinkForTesting != null)
-                LogSinkForTesting("info: " + message);
+                LogSinkForTesting("debug: " + message);
             else
-                Logger.Msg(message);
+                Logger.Debug(message);
         }
 
         internal static void Warn(string message)
@@ -241,6 +314,32 @@ namespace S1API.Networking
                 LogSinkForTesting("error: " + message);
             else
                 Logger.Error(message);
+        }
+
+        private static bool TryAccept(string? channelId, string? payload, string origin, out ModChannel? channel, out string text)
+        {
+            channel = null;
+            text = payload ?? string.Empty;
+            if (string.IsNullOrEmpty(channelId))
+            {
+                WarnOnce(string.Empty, "receive.empty-id", $"A ModChannel message {origin} has no channel id; it is dropped.");
+                return false;
+            }
+
+            if (text.Length > MaxPayloadChars)
+            {
+                WarnOnce(channelId!, "receive.too-long",
+                    $"Channel '{channelId}': a message {origin} has {text.Length} characters, more than {MaxPayloadChars}; it is dropped.");
+                return false;
+            }
+
+            return TryFind(channelId!, out channel) && channel != null;
+        }
+
+        private static bool FirstReport(string channelId, string condition)
+        {
+            lock (Gate)
+                return Reported.Add(channelId + ConditionSeparator + condition);
         }
 
         private static string OwnerOf(Delegate handler)

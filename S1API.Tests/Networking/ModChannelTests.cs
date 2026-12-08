@@ -1,4 +1,4 @@
-using S1API.Internal.Networking;
+using System.Reflection;
 using S1API.Networking;
 
 namespace S1API.Tests.Networking;
@@ -28,44 +28,39 @@ public sealed class ModChannelTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null)]
     [InlineData("")]
-    [InlineData("a|b")]
-    public void GetRejectsEmptyIdsAndTheSeparator(string id)
+    public void GetRejectsEmptyIds(string? id)
     {
-        Assert.Throws<ArgumentException>(() => ModChannel.Get(id));
+        Assert.Throws<ArgumentException>(() => ModChannel.Get(id!));
     }
 
     [Fact]
-    public void FrameRoundTripKeepsSeparatorsInThePayload()
+    public void ChannelIdsMayContainAnyCharacter()
     {
-        string encoded = ModChannelFrame.Encode(ModChannelFrame.ToServer, "mod.a", "x|y||z");
-
-        Assert.True(ModChannelFrame.TryDecode(encoded, out ModChannelFrame frame));
-        Assert.True(frame.IsToServer);
-        Assert.Equal("mod.a", frame.ChannelId);
-        Assert.Equal("x|y||z", frame.Payload);
+        Assert.Equal("a|b c", ModChannel.Get("a|b c").Id);
     }
 
     [Fact]
-    public void EmptyPayloadRoundTrips()
+    public void MaxPayloadCharsIsAStaticReadonlyFieldNotAConstant()
     {
-        Assert.True(ModChannelFrame.TryDecode(ModChannelFrame.Encode(ModChannelFrame.ToClients, "mod.a", ""), out ModChannelFrame frame));
-        Assert.False(frame.IsToServer);
-        Assert.Equal(string.Empty, frame.Payload);
+        FieldInfo? field = typeof(ModChannel).GetField(nameof(ModChannel.MaxPayloadChars), BindingFlags.Public | BindingFlags.Static);
+
+        Assert.NotNull(field);
+        Assert.True(field!.IsInitOnly);
+        Assert.False(field.IsLiteral);
+        Assert.Equal(60000, ModChannel.MaxPayloadChars);
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
-    [InlineData("CHSS|req.pedal|1")]
-    [InlineData("s1api|")]
-    [InlineData("s1api|x|mod|p")]
-    [InlineData("s1api|s||p")]
-    [InlineData("s1api|smod|p")]
-    public void QuestGuidsAndBrokenFramesAreNotFrames(string? value)
+    [InlineData("S1API.Internal.Networking.ModChannelFrame")]
+    [InlineData("S1API.Internal.Patches.ModChannelPatches")]
+    [InlineData("S1API.Internal.Patches.ModChannelServerReaderPatch")]
+    [InlineData("S1API.Internal.Patches.ModChannelSendLogicPatch")]
+    [InlineData("S1API.Internal.Patches.ModChannelReceiveLogicPatch")]
+    public void TheQuestStateTransportIsGone(string typeName)
     {
-        Assert.False(ModChannelFrame.TryDecode(value, out _));
+        Assert.Null(typeof(ModChannel).Assembly.GetType(typeName));
     }
 
     [Fact]
@@ -87,59 +82,140 @@ public sealed class ModChannelTests : IDisposable
     }
 
     [Fact]
-    public void ChannelsDoNotSeeEachOthersMessages()
+    public void ReceivedMessagesReachOnlyTheirChannel()
     {
         var a = new List<string>();
         var b = new List<string>();
         ModChannel.Get("mod.a").OnClientReceive += a.Add;
         ModChannel.Get("mod.b").OnClientReceive += b.Add;
 
-        Assert.True(ModChannel.TryFind("mod.a", out ModChannel? found));
-        found!.DeliverToClient("for a");
+        ModChannel.ReceiveFromServer("mod.a", "for a");
 
         Assert.Equal(new[] { "for a" }, a);
         Assert.Empty(b);
     }
 
     [Fact]
-    public void UnknownChannelIsReportedOnce()
+    public void ReceivedNullPayloadIsDeliveredAsEmpty()
     {
-        Assert.False(ModChannel.TryFind("mod.missing", out _));
-        Assert.False(ModChannel.TryFind("mod.missing", out _));
+        var got = new List<string>();
+        ModChannel.Get("mod.a").OnClientReceive += got.Add;
 
-        Assert.Single(_log, line => line.StartsWith("warn: Channel 'mod.missing' received a message, but no mod here uses it."));
+        ModChannel.ReceiveFromServer("mod.a", null);
+
+        Assert.Equal(new[] { string.Empty }, got);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void ReceivedMessageWithoutChannelIdIsDroppedWithOneWarning(string? channelId)
+    {
+        ModChannel.ReceiveFromServer(channelId, "x");
+        ModChannel.ReceiveFromClient(channelId, "x", null, "client 3");
+
+        Assert.Single(_log, line => line.StartsWith("warn: A ModChannel message from the server has no channel id"));
+        Assert.Single(_log, line => line.StartsWith("warn: "));
     }
 
     [Fact]
-    public void MissingHandlerIsReportedOncePerDirection()
+    public void UnknownChannelIsWarnedOnce()
+    {
+        ModChannel.ReceiveFromServer("mod.missing", "1");
+        ModChannel.ReceiveFromServer("mod.missing", "2");
+
+        Assert.Single(_log, line => line.StartsWith("warn: Channel 'mod.missing' received a message, but no mod here uses it."));
+        Assert.Single(_log, line => line.StartsWith("debug: Channel 'mod.missing' received a message"));
+    }
+
+    [Fact]
+    public void MissingHandlerIsLoggedOnceAtDebugPerDirection()
     {
         ModChannel channel = ModChannel.Get("mod.quiet");
         channel.DeliverToClient("1");
         channel.DeliverToClient("2");
         channel.DeliverToServer(null, "3");
+        channel.DeliverToServer(null, "4");
 
-        Assert.Single(_log, line => line.Contains("nothing handles OnClientReceive"));
-        Assert.Single(_log, line => line.Contains("nothing handles OnServerReceive"));
+        Assert.Single(_log, line => line == "debug: Channel 'mod.quiet' got a message for the client, but nothing handles OnClientReceive here.");
+        Assert.Single(_log, line => line == "debug: Channel 'mod.quiet' got a message for the server, but nothing handles OnServerReceive here.");
+        Assert.DoesNotContain(_log, line => !line.StartsWith("debug: "));
     }
 
     [Fact]
-    public void PayloadOverTheLimitIsRejectedWithAnError()
+    public void ClientMessageWithUnresolvedSenderIsDeliveredWithNullAndWarnedOnce()
+    {
+        var senders = new List<bool>();
+        ModChannel.Get("mod.a").OnServerReceive += (sender, _) => senders.Add(sender == null);
+
+        ModChannel.ReceiveFromClient("mod.a", "1", null, "client 7");
+        ModChannel.ReceiveFromClient("mod.a", "2", null, "client 7");
+
+        Assert.Equal(new[] { true, true }, senders);
+        Assert.Single(_log, line => line.StartsWith("warn: Channel 'mod.a': a message from client 7 has no player yet"));
+    }
+
+    [Fact]
+    public void SendPayloadOverTheLimitIsRejectedWithOneError()
     {
         ModChannel channel = ModChannel.Get("mod.big");
 
-        Assert.True(channel.TryFrame(ModChannelFrame.ToServer, new string('x', ModChannel.MaxPayloadChars), "SendToServer", out string frame, out _));
-        Assert.True(ModChannelFrame.TryDecode(frame, out ModChannelFrame decoded));
-        Assert.Equal(ModChannel.MaxPayloadChars, decoded.Payload.Length);
+        Assert.True(channel.TryPayload(new string('x', ModChannel.MaxPayloadChars), "SendToServer", out string text));
+        Assert.Equal(ModChannel.MaxPayloadChars, text.Length);
 
-        Assert.False(channel.TryFrame(ModChannelFrame.ToServer, new string('x', ModChannel.MaxPayloadChars + 1), "SendToServer", out _, out _));
-        Assert.Contains(_log, line => line.StartsWith("error: Channel 'mod.big': SendToServer payload has"));
+        Assert.False(channel.TryPayload(new string('x', ModChannel.MaxPayloadChars + 1), "SendToServer", out _));
+        Assert.False(channel.TryPayload(new string('x', ModChannel.MaxPayloadChars + 1), "SendToServer", out _));
+
+        Assert.Single(_log, line => line.StartsWith("error: Channel 'mod.big': SendToServer payload has 60001 characters"));
+        Assert.Single(_log, line => line.StartsWith("debug: Channel 'mod.big': SendToServer payload has 60001 characters"));
+    }
+
+    [Fact]
+    public void ReceivedPayloadOverTheLimitIsDroppedOnBothSides()
+    {
+        var got = new List<string>();
+        ModChannel channel = ModChannel.Get("mod.big");
+        channel.OnClientReceive += got.Add;
+        channel.OnServerReceive += (_, payload) => got.Add(payload);
+        string tooLong = new string('x', ModChannel.MaxPayloadChars + 1);
+
+        ModChannel.ReceiveFromServer("mod.big", tooLong);
+        ModChannel.ReceiveFromClient("mod.big", tooLong, null, "client 2");
+        ModChannel.ReceiveFromServer("mod.big", new string('x', ModChannel.MaxPayloadChars));
+
+        Assert.Single(got);
+        Assert.Equal(ModChannel.MaxPayloadChars, got[0].Length);
+        Assert.Single(_log, line => line.StartsWith("warn: Channel 'mod.big': a message from the server has 60001 characters"));
+        Assert.Single(_log, line => line.StartsWith("debug: Channel 'mod.big': a message from client 2 has 60001 characters"));
     }
 
     [Fact]
     public void NullPayloadIsSentAsEmpty()
     {
-        Assert.True(ModChannel.Get("mod.a").TryFrame(ModChannelFrame.ToClients, null, "SendToClients", out string frame, out string text));
+        Assert.True(ModChannel.Get("mod.a").TryPayload(null, "SendToClients", out string text));
         Assert.Equal(string.Empty, text);
-        Assert.Equal("s1api|c|mod.a|", frame);
+    }
+
+    [Fact]
+    public void ReportsAreOncePerChannelAndCondition()
+    {
+        ModChannel.WarnOnce("mod.a", "SendToServer.not-connected", "a1");
+        ModChannel.WarnOnce("mod.a", "SendToServer.not-connected", "a2");
+        ModChannel.WarnOnce("mod.b", "SendToServer.not-connected", "b1");
+        ModChannel.WarnOnce("mod.a", "SendToClients.not-server", "a3");
+        ModChannel.FailOnce("mod.a", "SendTo.failed", "a4");
+        ModChannel.FailOnce("mod.a", "SendTo.failed", "a5");
+
+        Assert.Equal(
+            new[]
+            {
+                "warn: a1 Repeats on this channel are logged at debug level only.",
+                "debug: a2",
+                "warn: b1 Repeats on this channel are logged at debug level only.",
+                "warn: a3 Repeats on this channel are logged at debug level only.",
+                "error: a4 Repeats on this channel are logged at debug level only.",
+                "debug: a5",
+            },
+            _log);
     }
 }
