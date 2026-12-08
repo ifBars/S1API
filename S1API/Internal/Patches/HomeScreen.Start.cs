@@ -52,13 +52,13 @@ namespace S1API.Internal.Patches
             {
                 if (type.GetConstructor(Type.EmptyTypes) == null)
                 {
-                    Logger.Msg($"Phone app type {type.FullName} has no public parameterless constructor; it is shown only through PhoneApp.Register.");
+                    Logger.Debug($"Phone app type {type.FullName} has no public parameterless constructor; it is shown only through PhoneApp.Register.");
                     continue;
                 }
 
                 if (PhoneAppRuntime.HasInstanceOf(type))
                 {
-                    Logger.Msg($"Phone app type {type.FullName} has an instance registered through PhoneApp.Register; it is not created again.");
+                    Logger.Debug($"Phone app type {type.FullName} has an instance registered through PhoneApp.Register; it is not created again.");
                     continue;
                 }
 

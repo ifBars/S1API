@@ -21,9 +21,7 @@ namespace S1API.Internal.PhoneApps
         private static readonly List<PhoneApp.PhoneApp> Apps = new List<PhoneApp.PhoneApp>();
 
         /// <summary>The home screen of the Main scene, set when it starts.</summary>
-        internal static HomeScreen? Home;
-
-        internal static Action<string, string>? LogSinkForTesting;
+        private static HomeScreen? _home;
 
         internal static int Count => Apps.Count;
 
@@ -46,43 +44,42 @@ namespace S1API.Internal.PhoneApps
                 }
             }
             Apps.Add(app);
-            Info($"Phone app {app.RuntimeName} registered at runtime.");
+            Debug($"Phone app {app.RuntimeName} registered at runtime.");
             return true;
         }
 
         internal static bool Remove(PhoneApp.PhoneApp app)
         {
-            if (Apps.Remove(app))
-                return true;
-            Warn($"Phone app {app.RuntimeName} was not registered at runtime; nothing to remove.");
-            return false;
+            return Apps.Remove(app);
         }
 
         /// <summary>The current home screen, when it still exists.</summary>
         internal static bool TryGetHome(out HomeScreen? home)
         {
             home = null;
-            if (ReferenceEquals(Home, null))
+            if (ReferenceEquals(_home, null))
                 return false;
             if (!HomeAlive())
             {
-                Home = null;
+                _home = null;
                 return false;
             }
-            home = Home;
+            home = _home;
             return true;
         }
 
+        // The Unity null check stays in a method of its own so TryGetHome, which tests call with no home screen,
+        // does not carry the engine object comparison in its compiled body.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool HomeAlive() => Home != null;
+        private static bool HomeAlive() => _home != null;
 
         /// <summary>Builds every runtime app on a home screen that just started.</summary>
         internal static void SpawnAll(HomeScreen home)
         {
-            Home = home;
+            _home = home;
             if (Apps.Count == 0)
                 return;
-            Info($"Building {Apps.Count} runtime phone app(s) on the new home screen.");
+            Debug($"Building {Apps.Count} runtime phone app(s) on the new home screen.");
             foreach (var app in Apps.ToArray())
                 Spawn(app, home, "on the home screen start");
         }
@@ -124,15 +121,16 @@ namespace S1API.Internal.PhoneApps
                 // first so OnDestroyed runs once for every OnCreated.
                 if (app.RuntimeBuilt && !app.IsDestroying)
                 {
-                    Info($"Phone app {app.RuntimeName}: removing its earlier build before building it again.");
-                    app.DestroyInternal();
+                    Debug($"Phone app {app.RuntimeName}: removing its earlier build before building it again.");
+                    app.RemoveFromHome();
                 }
                 app.PrepareRespawn();
                 ((IRegisterable)app).CreateInternal();
+                // Set as soon as OnCreated ran, so a build that fails later is still torn down with an OnDestroyed.
+                app.RuntimeBuilt = true;
                 app.SpawnUI(home);
                 app.SpawnIcon(home);
-                app.RuntimeBuilt = true;
-                Info($"Phone app {app.RuntimeName} shown {when}.");
+                Debug($"Phone app {app.RuntimeName} shown {when}.");
             }
             catch (Exception ex)
             {
@@ -140,18 +138,20 @@ namespace S1API.Internal.PhoneApps
             }
         }
 
+        /// <summary>
+        /// Receives warnings and errors ("warn" or "error", message) instead of MelonLogger, which throws outside
+        /// a running game. Tests use the level to check that a path logged no error; the registry state is what they assert.
+        /// </summary>
+        internal static Action<string, string>? LogSinkForTesting;
+
         internal static void ResetForTesting()
         {
             Apps.Clear();
-            Home = null;
+            _home = null;
             LogSinkForTesting = null;
         }
 
-        internal static void Info(string message)
-        {
-            if (LogSinkForTesting != null) LogSinkForTesting("info", message);
-            else Logger.Msg(message);
-        }
+        internal static void Debug(string message) => Logger.Debug(message);
 
         internal static void Warn(string message)
         {

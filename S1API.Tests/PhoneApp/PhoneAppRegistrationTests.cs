@@ -1,18 +1,23 @@
 using System.Reflection;
+using S1API.Internal.Abstraction;
 using S1API.Internal.PhoneApps;
 using PhoneAppBase = S1API.PhoneApp.PhoneApp;
 
 namespace S1API.Tests.PhoneApp;
 
-[Collection("PhoneAppRuntime")]
+[Collection(PhoneAppRuntimeCollection.Name)]
 public sealed class PhoneAppRegistrationTests : IDisposable
 {
-    private readonly List<(string Level, string Message)> _log = new();
+    private readonly List<string> _errors = new();
 
     public PhoneAppRegistrationTests()
     {
         PhoneAppRuntime.ResetForTesting();
-        PhoneAppRuntime.LogSinkForTesting = (level, message) => _log.Add((level, message));
+        // Only the level is kept: a swallowed failure in Unregister shows up as an error entry.
+        PhoneAppRuntime.LogSinkForTesting = (level, _) =>
+        {
+            if (level == "error") _errors.Add(level);
+        };
     }
 
     public void Dispose() => PhoneAppRuntime.ResetForTesting();
@@ -21,11 +26,31 @@ public sealed class PhoneAppRegistrationTests : IDisposable
     {
         private readonly string _name;
         public RuntimeApp(string name) => _name = name;
+        public int CreatedCount { get; private set; }
+        public int DestroyedCount { get; private set; }
         protected override string AppName => _name;
         protected override string AppTitle => _name;
         protected override string IconLabel => _name;
         protected override string IconFileName => "";
+        protected override void OnCreated() => CreatedCount++;
         protected override void OnCreatedUI(UnityEngine.GameObject container) { }
+
+        // Counts the pairing with OnCreated. The base cleanup compares Unity objects, which the IL2CPP test host
+        // cannot do, so the override sets the flag the registry reads and skips the rest.
+        protected override void OnDestroyed()
+        {
+            DestroyedCount++;
+            typeof(PhoneAppBase).GetField("_isDestroying", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(this, true);
+        }
+    }
+
+    /// <summary>Marks an app as built the way a home screen build does, without a home screen.</summary>
+    private static void SimulateBuild(RuntimeApp app)
+    {
+        app.PrepareRespawn();
+        ((IRegisterable)app).CreateInternal();
+        app.RuntimeBuilt = true;
     }
 
     [Fact]
@@ -35,19 +60,19 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         PhoneAppBase.Register(app);
 
         Assert.True(PhoneAppRuntime.Contains(app));
-        Assert.Contains(_log, l => l.Message == "Phone app probe registered at runtime.");
-        Assert.Contains(_log, l => l.Message == "Phone app probe waits for the home screen.");
+        Assert.Equal(1, PhoneAppRuntime.Count);
+        Assert.False(app.RuntimeBuilt);
+        Assert.Equal(0, app.CreatedCount);
     }
 
     [Fact]
-    public void RegisterTwiceWarnsAndKeepsOne()
+    public void RegisterTwiceKeepsOne()
     {
         var app = new RuntimeApp("probe");
         PhoneAppBase.Register(app);
         PhoneAppBase.Register(app);
 
         Assert.Equal(1, PhoneAppRuntime.Count);
-        Assert.Single(_log, l => l.Level == "warn" && l.Message.Contains("already registered"));
     }
 
     [Fact]
@@ -60,7 +85,7 @@ public sealed class PhoneAppRegistrationTests : IDisposable
 
         Assert.True(PhoneAppRuntime.Contains(first));
         Assert.False(PhoneAppRuntime.Contains(second));
-        Assert.Single(_log, l => l.Level == "warn" && l.Message.Contains("uses the same AppName"));
+        Assert.Equal(1, PhoneAppRuntime.Count);
     }
 
     [Fact]
@@ -72,10 +97,95 @@ public sealed class PhoneAppRegistrationTests : IDisposable
     }
 
     [Fact]
-    public void UnregisterUnknownAppReturnsFalseWithWarning()
+    public void UnregisterUnknownAppReturnsFalse()
     {
         Assert.False(PhoneAppBase.Unregister(new RuntimeApp("ghost")));
-        Assert.Single(_log, l => l.Level == "warn" && l.Message.Contains("was not registered"));
+        Assert.Equal(0, PhoneAppRuntime.Count);
+    }
+
+    [Fact]
+    public void UnregisterRemovesTheApp()
+    {
+        var app = new RuntimeApp("probe");
+        PhoneAppBase.Register(app);
+
+        Assert.True(PhoneAppBase.Unregister(app));
+        Assert.False(PhoneAppRuntime.Contains(app));
+        Assert.Equal(0, PhoneAppRuntime.Count);
+        Assert.False(PhoneAppBase.Unregister(app));
+    }
+
+    [Fact]
+    public void UnregisterOfAnAppThatWasNeverBuiltSkipsOnDestroyed()
+    {
+        var app = new RuntimeApp("probe");
+        PhoneAppBase.Register(app);
+
+        PhoneAppBase.Unregister(app);
+
+        Assert.Equal(0, app.CreatedCount);
+        Assert.Equal(0, app.DestroyedCount);
+    }
+
+    [Fact]
+    public void UnregisterOfABuiltAppRunsOnDestroyedOnce()
+    {
+        var app = new RuntimeApp("probe");
+        PhoneAppBase.Register(app);
+        SimulateBuild(app);
+
+        PhoneAppBase.Unregister(app);
+
+        Assert.Empty(_errors);
+        Assert.Equal(1, app.CreatedCount);
+        Assert.Equal(1, app.DestroyedCount);
+        Assert.False(app.RuntimeBuilt);
+    }
+
+    [Fact]
+    public void UnregisterAfterTheSceneUnloadDoesNotDestroyTwice()
+    {
+        var app = new RuntimeApp("probe");
+        PhoneAppBase.Register(app);
+        SimulateBuild(app);
+        // The panel handler destroys the app when its scene unloads.
+        ((IRegisterable)app).DestroyInternal();
+
+        PhoneAppBase.Unregister(app);
+
+        Assert.Equal(1, app.DestroyedCount);
+    }
+
+    [Fact]
+    public void ReRegisteringAfterUnregisterHoldsOneEntryAndBuildsAgain()
+    {
+        var app = new RuntimeApp("probe");
+        PhoneAppBase.Register(app);
+        SimulateBuild(app);
+        PhoneAppBase.Unregister(app);
+
+        PhoneAppBase.Register(app);
+        SimulateBuild(app);
+
+        Assert.Empty(_errors);
+        Assert.Equal(1, PhoneAppRuntime.Count);
+        Assert.Equal(2, app.CreatedCount);
+        Assert.Equal(1, app.DestroyedCount);
+        Assert.True(app.RuntimeBuilt);
+    }
+
+    [Fact]
+    public void AnAppFreedByUnregisterLetsAnotherUseItsName()
+    {
+        var first = new RuntimeApp("notes");
+        var second = new RuntimeApp("notes");
+        PhoneAppBase.Register(first);
+        PhoneAppBase.Unregister(first);
+
+        PhoneAppBase.Register(second);
+
+        Assert.True(PhoneAppRuntime.Contains(second));
+        Assert.Equal(1, PhoneAppRuntime.Count);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ Apps integrate with the native Home Screen, spawn icons, and manage open/close s
 ## Lifecycle
 
 - Derive from `PhoneApp`
-- Do not manually register; S1API auto-discovers `PhoneApp` subclasses when the phone `HomeScreen` starts
+- Normally do not register by hand; S1API auto-discovers `PhoneApp` subclasses with a public parameterless constructor when the phone `HomeScreen` starts. Apps built at runtime use `PhoneApp.Register` (see below)
 - Implement `OnCreatedUI(GameObject container)` to build your UI
 - Optionally override `OnPhoneClosed()` and `Exit(S1API.PhoneApp.ExitAction exit)` for UX
 
@@ -90,6 +90,23 @@ Registration is automatic:
 
 - Ensure your app type is `public`.
 - S1API will discover, instantiate, register, and spawn its UI/icon at runtime. No explicit registration code is needed from the modder.
+
+## Runtime registration
+
+Use `PhoneApp.Register(app)` for an app instance you build yourself: several apps of one class, or an app without a public parameterless constructor.
+
+```csharp
+var app = new NotesApp("Notes");
+PhoneApp.Register(app);      // shown at once, or when the home screen starts
+// ...
+PhoneApp.Unregister(app);    // removes the icon and panel; returns true when it was registered
+```
+
+- Before the home screen exists, the app waits and is built when the home screen starts. Afterwards it is built at once.
+- A registered app stays registered across scene loads and is built again on every home screen start, until `Unregister`.
+- `Unregister` closes the app if it is open, removes its icon from the home screen (including the number-key shortcuts) and destroys its panel.
+- Registering the same instance twice, or a second app with an `AppName` already in use, logs a warning and does nothing.
+- An instance registered before the home screen starts is built instead of the instance S1API would create for its class. If S1API already created an app with that `AppName` in this scene, the registration is refused with a warning and takes over on the next home screen start.
 
 ## Orientation
 
