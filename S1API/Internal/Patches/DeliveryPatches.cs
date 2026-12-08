@@ -67,20 +67,20 @@ namespace S1API.Internal.Patches
         {
             DeliveryStatus previousStatus = DeliveryEventBridge.BeforeStatusChange(__instance);
             bool deferred = SupplierDeliveryRecovery.TryDeferStatus(__instance, status)
-                || TryHoldArrival(__instance, status);
+                || DeferArrivalWithoutDock(__instance, status);
             __state = new StatusPatchState(previousStatus, deferred);
             return !deferred;
         }
 
-        private static bool TryHoldArrival(S1Delivery.DeliveryInstance delivery, S1Delivery.EDeliveryStatus status)
+        private static bool DeferArrivalWithoutDock(S1Delivery.DeliveryInstance delivery, S1Delivery.EDeliveryStatus status)
         {
             try
             {
-                return DeliveryDestinationRuntime.TryHold(delivery, status);
+                return DeliveryDestinationRuntime.DeferArrival(delivery, status);
             }
             catch (System.Exception ex)
             {
-                Logger.Error($"Arrival hold check for delivery {delivery?.DeliveryID} failed; the delivery arrives normally. {ex}");
+                Logger.Error($"Loading dock check for the arrival of delivery {delivery?.DeliveryID} failed; the delivery arrives normally. {ex}");
                 return false;
             }
         }
