@@ -14,6 +14,15 @@ namespace S1API.Map
     /// In co-op every player needs the same region mods. Regions are matched by number, and the numbers follow the
     /// sorted ids on each machine. A client logs a warning and skips unlocked regions from the host that it does not
     /// have; two different sets of the same size are not detected.
+    /// <para>
+    /// Once a region is registered, region values outside the named <see cref="Region"/> members reach every mod:
+    /// <see cref="global::S1API.Entities.Player.CurrentRegion"/>, <see cref="global::S1API.Entities.NPC.Region"/>,
+    /// <see cref="global::S1API.DeadDrops.DeadDropInstance.Region"/> and the cartel influence change event can return them.
+    /// </para>
+    /// <para>
+    /// Customers in a custom region get no deals, since a custom region has no delivery locations; see
+    /// <see cref="RegionDefinition"/>.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -30,7 +39,8 @@ namespace S1API.Map
     {
         /// <summary>
         /// Registers a custom region. Call it before the world loads, for example in the mod's initialization.
-        /// Registering an id again replaces its definition; a running world keeps the old one until it is reloaded.
+        /// Registering an id again, with a new definition or the same one after editing it, replaces its definition
+        /// and returns the same handle; a running world keeps the old one until it is reloaded.
         /// </summary>
         /// <param name="def">The region to add.</param>
         /// <returns>The handle of the region.</returns>

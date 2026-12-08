@@ -1,6 +1,7 @@
 using System.Reflection;
 using Newtonsoft.Json;
 using S1API.Internal.Map;
+using S1API.Leveling;
 using S1API.Map;
 using UnityEngine;
 
@@ -9,16 +10,24 @@ using S1Map = Il2CppScheduleOne.Map;
 using S1Cartel = Il2CppScheduleOne.Cartel;
 using S1Levelling = Il2CppScheduleOne.Levelling;
 using S1ContactsApp = Il2CppScheduleOne.UI.Phone.ContactsApp;
+using S1UI = Il2CppScheduleOne.UI;
 #elif MONOMELON
 using S1Map = ScheduleOne.Map;
 using S1Cartel = ScheduleOne.Cartel;
 using S1Levelling = ScheduleOne.Levelling;
 using S1ContactsApp = ScheduleOne.UI.Phone.ContactsApp;
+using S1UI = ScheduleOne.UI;
 #endif
 
 namespace S1API.Tests.Map;
 
-[Collection("CustomRegions")]
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class CustomRegionCollection
+{
+    public const string Name = "CustomRegions";
+}
+
+[Collection(CustomRegionCollection.Name)]
 public sealed class CustomRegionTests : IDisposable
 {
     // Vector2 is built field by field: its constructor needs the native runtime in the Il2Cpp configuration.
@@ -40,14 +49,12 @@ public sealed class CustomRegionTests : IDisposable
     public CustomRegionTests()
     {
         CustomRegionRegistry.ResetForTesting();
-        CustomRegionRegistry.SkipLifecycleHookForTesting = true;
         CustomRegionRegistry.LogSinkForTesting = (level, message) => _log.Add((level, message));
     }
 
     public void Dispose()
     {
         CustomRegionRegistry.ResetForTesting();
-        CustomRegionRegistry.SkipLifecycleHookForTesting = false;
         CustomRegionRegistry.LogSinkForTesting = null;
     }
 
@@ -137,6 +144,89 @@ public sealed class CustomRegionTests : IDisposable
     }
 
     [Fact]
+    public void RegisteringTheEditedDefinitionAgainReplacesIt()
+    {
+        var def = Def("x.region", "Before");
+        var handle = Regions.Register(def);
+        def.Name = "After";
+
+        Assert.Same(handle, Regions.Register(def));
+        Assert.Equal("After", handle.Name);
+        Assert.Single(Regions.Custom);
+    }
+
+    [Fact]
+    public void UnlockRankDefaultsToTheFirstRank()
+    {
+        Assert.Equal(Rank.StreetRat, new RegionDefinition().UnlockRank);
+    }
+
+    [Fact]
+    public void RankUnlocksNeedARankAndHappenAtIt()
+    {
+        Assert.False(CustomRegionWorld.RankReached(null, (int)Rank.Kingpin));
+        Assert.False(CustomRegionWorld.RankReached(Rank.Hustler, (int)Rank.Peddler));
+        Assert.True(CustomRegionWorld.RankReached(Rank.Hustler, (int)Rank.Hustler));
+        Assert.True(CustomRegionWorld.RankReached(Rank.StreetRat, (int)Rank.StreetRat));
+    }
+
+    [Fact]
+    public void OnlyARankCrossedDuringPlayIsAnnounced()
+    {
+        Assert.True(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Peddler, (int)Rank.Hustler, loading: false));
+        Assert.True(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Hoodlum, (int)Rank.Bagman, loading: false));
+        Assert.False(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.StreetRat, (int)Rank.Hustler, loading: true));
+        Assert.False(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Hustler, (int)Rank.Hustler, loading: false));
+        Assert.False(CustomRegionWorld.RankCrossed(null, (int)Rank.StreetRat, (int)Rank.Kingpin, loading: false));
+    }
+
+    [Fact]
+    public void PlacementFollowsTheNumberOfEachWorld()
+    {
+        var b = Regions.Register(Def("b.region"));
+        var placed = new List<int>();
+        CustomRegionRegistry.Place(b, "test prefab", placed.Add);
+        Assert.Empty(placed);
+
+        CustomRegionRegistry.Freeze();
+        Assert.Equal(new[] { CustomRegionRegistry.FirstValue }, placed);
+
+        CustomRegionWorld.ResetWorld();
+        Regions.Register(Def("a.region"));
+        CustomRegionRegistry.Freeze();
+
+        Assert.Equal(new[] { CustomRegionRegistry.FirstValue, CustomRegionRegistry.FirstValue + 1 }, placed);
+        Assert.Equal(CustomRegionRegistry.FirstValue + 1, (int)b.Value);
+    }
+
+    [Fact]
+    public void PlacementAfterTheNumbersAreFixedAppliesAtOnce()
+    {
+        var handle = Regions.Register(Def("x.region"));
+        CustomRegionRegistry.Freeze();
+        int placed = -1;
+
+        CustomRegionRegistry.Place(handle, "test prefab", v => placed = v);
+
+        Assert.Equal((int)handle.Value, placed);
+        Assert.Throws<ArgumentNullException>(() => CustomRegionRegistry.Place(null!, "x", _ => { }));
+    }
+
+    [Fact]
+    public void AFailingPlacementDoesNotStopTheOthers()
+    {
+        var handle = Regions.Register(Def("x.region"));
+        int placed = -1;
+        CustomRegionRegistry.Place(handle, "broken prefab", _ => throw new InvalidOperationException("gone"));
+        CustomRegionRegistry.Place(handle, "test prefab", v => placed = v);
+
+        CustomRegionRegistry.Freeze();
+
+        Assert.Equal((int)handle.Value, placed);
+        Assert.Contains(_log, l => l.Level == "error" && l.Message.Contains("broken prefab"));
+    }
+
+    [Fact]
     public void InvalidDefinitionsAreRejected()
     {
         Assert.Throws<ArgumentNullException>(() => Regions.Register(null!));
@@ -154,6 +244,9 @@ public sealed class CustomRegionTests : IDisposable
         var standIn = Def("x");
         standIn.StandIn = (Region)99;
         Assert.Throws<ArgumentException>(() => Regions.Register(standIn));
+        var rank = Def("x");
+        rank.UnlockRank = (Rank)(-1);
+        Assert.Throws<ArgumentException>(() => Regions.Register(rank));
         Assert.Empty(Regions.Custom);
     }
 
@@ -185,7 +278,7 @@ public sealed class CustomRegionTests : IDisposable
     }
 
     [Fact]
-    public void RegistrationAfterTheFirstWorldGetsTheNextNumberAndWarns()
+    public void RegistrationAfterTheFirstWorldGetsTheNextNumber()
     {
         var a = Regions.Register(Def("a.region"));
         CustomRegionRegistry.Freeze();
@@ -210,7 +303,7 @@ public sealed class CustomRegionTests : IDisposable
     }
 
     [Fact]
-    public void HandleOperationsWithoutAWorldWarnInsteadOfThrowing()
+    public void HandleOperationsWithoutAWorldDoNothingInsteadOfThrowing()
     {
         var handle = Regions.Register(Def("x.region"));
 
@@ -219,6 +312,8 @@ public sealed class CustomRegionTests : IDisposable
         handle.Unlock();
         handle.ChangeInfluence(0.1f);
 
+        Assert.False(handle.IsUnlocked);
+        Assert.Equal(0.4f, handle.Influence);
         Assert.Equal(2, _log.Count(l => l.Level == "warn" && l.Message.Contains("x.region")));
     }
 
@@ -320,17 +415,16 @@ public sealed class CustomRegionTests : IDisposable
 
     [Theory]
     [InlineData(typeof(S1Map.Map), "Awake")]
-    [InlineData(typeof(S1Map.Map), "OnRankUp")]
     [InlineData(typeof(S1Cartel.CartelInfluence), "Awake")]
     [InlineData(typeof(S1Cartel.CartelInfluence), "RpcLogic___ChangeInfluence_1267088319")]
     [InlineData(typeof(S1Cartel.CartelInfluence), "GetAllRegionInfluence")]
-    [InlineData(typeof(S1Cartel.CartelActivities), "GetInfluenceFraction")]
     [InlineData(typeof(S1Cartel.CartelActivities), "GetRegionalActivities")]
     [InlineData(typeof(S1ContactsApp.ContactsApp), "Start")]
     [InlineData(typeof(S1ContactsApp.ContactsApp), "SetSelectedRegion")]
     [InlineData(typeof(S1Levelling.LevelManager), "GetSaveString")]
-    [InlineData(typeof(S1Levelling.LevelManager), "SetData")]
     [InlineData(typeof(S1Levelling.LevelManager), "RpcLogic___SetData_20965027")]
+    [InlineData(typeof(S1UI.RegionUnlockedCanvas), "StartEvent")]
+    [InlineData(typeof(S1UI.RegionUnlockedCanvas), "QueueUnlocked")]
     [InlineData(typeof(S1Levelling.LevelManager), "RpcLogic___SetUnlockedRegions_563230222")]
     public void PatchTargetsExistInTargetRuntime(Type type, string method)
     {
@@ -347,16 +441,28 @@ public sealed class CustomRegionTests : IDisposable
     }
 
     [Fact]
+    public void UnlockNoticeKeepsItsRegionInOneField()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        MemberInfo? region = (MemberInfo?)typeof(S1UI.RegionUnlockedCanvas).GetField("region", any)
+                             ?? typeof(S1UI.RegionUnlockedCanvas).GetProperty("region", any);
+        Assert.NotNull(region);
+        Type type = region is FieldInfo f ? f.FieldType : ((PropertyInfo)region!).PropertyType;
+        Assert.Equal(typeof(S1Map.EMapRegion), type);
+    }
+
+    [Fact]
     public void SavePostfixSkipsWhenTheGameSaveDidNotRun()
     {
         MethodInfo postfix = typeof(global::S1API.Internal.Patches.RegionPatches).GetMethod("SaveManagerSave_Postfix", Declared)!;
         Assert.Contains(postfix.GetParameters(), p => p.Name == "__runOriginal" && p.ParameterType == typeof(bool));
         Regions.Register(Def("x.region"));
+
         _log.Clear();
 
         postfix.Invoke(null, new object[] { "unused", false });
 
-        Assert.Contains(_log, l => l.Level == "info" && l.Message.Contains("did not run"));
+        Assert.Contains(_log, l => l.Level == "debug" && l.Message.Contains("did not run"));
     }
 
     [Fact]

@@ -675,6 +675,36 @@ namespace S1API.Entities
         }
 
         /// <summary>
+        /// Places the NPC in a custom region registered through <see cref="Regions.Register"/>.
+        /// </summary>
+        /// <remarks>
+        /// The region number is fixed only when a world loads and can differ between worlds, so S1API writes it into
+        /// the native prefab every time the numbers are fixed, before the world's NPCs spawn. Configure this in
+        /// <see cref="NPC.ConfigurePrefab"/> like <see cref="WithRegion(Region)"/>.
+        /// </remarks>
+        /// <param name="region">The handle returned by <see cref="Regions.Register"/>.</param>
+        /// <returns>The builder instance for fluent chaining.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="region"/> is null.</exception>
+        public NPCPrefabBuilder WithRegion(RegionHandle region)
+        {
+            if (region == null)
+                throw new ArgumentNullException(nameof(region));
+
+            var npc = prefabRoot.GetComponent<S1NPCs.NPC>();
+            if (npc == null)
+            {
+                RegionLogger.Warning($"Prefab '{prefabRoot.name}' has no native NPC component; it is not placed in region '{region.Id}'.");
+                return this;
+            }
+
+            Internal.Map.CustomRegionRegistry.Place(region, $"NPC prefab '{prefabRoot.name}'",
+                value => npc.Region = (S1MapBase.EMapRegion)value);
+            return this;
+        }
+
+        private static readonly Log RegionLogger = new Log("NPCPrefabBuilder");
+
+        /// <summary>
         /// Configures native supplier data for this NPC type.
         /// </summary>
         /// <remarks>

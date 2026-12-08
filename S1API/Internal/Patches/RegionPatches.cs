@@ -4,6 +4,7 @@ using S1Cartel = Il2CppScheduleOne.Cartel;
 using S1Levelling = Il2CppScheduleOne.Levelling;
 using S1ContactsApp = Il2CppScheduleOne.UI.Phone.ContactsApp;
 using S1Persistence = Il2CppScheduleOne.Persistence;
+using S1UI = Il2CppScheduleOne.UI;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using RegionList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Map.EMapRegion>;
 #elif MONOMELON
@@ -12,13 +13,13 @@ using S1Cartel = ScheduleOne.Cartel;
 using S1Levelling = ScheduleOne.Levelling;
 using S1ContactsApp = ScheduleOne.UI.Phone.ContactsApp;
 using S1Persistence = ScheduleOne.Persistence;
+using S1UI = ScheduleOne.UI;
 using RegionList = System.Collections.Generic.List<ScheduleOne.Map.EMapRegion>;
 #endif
 
 using System;
 using HarmonyLib;
 using S1API.Internal.Map;
-using S1API.Internal.Persistence;
 
 namespace S1API.Internal.Patches
 {
@@ -65,15 +66,6 @@ namespace S1API.Internal.Patches
         {
             if (!CustomRegionRegistry.HasEntries) return true;
             return !CustomRegionWorld.ApplyInfluenceChange(__instance, region, oldInfluence, newInfluence);
-        }
-
-        [HarmonyPatch(typeof(S1Cartel.CartelActivities), "GetInfluenceFraction")]
-        [HarmonyPrefix]
-        private static bool InfluenceFraction_Prefix(ref float __result)
-        {
-            if (!CustomRegionWorld.TryInfluenceFraction(out float value)) return true;
-            __result = value;
-            return false;
         }
 
         [HarmonyPatch(typeof(S1Cartel.CartelActivities), "GetRegionalActivities")]
@@ -136,14 +128,36 @@ namespace S1API.Internal.Patches
             return !CustomRegionWorld.TrySelectRegion(__instance, region);
         }
 
-        [HarmonyPatch(typeof(S1Map.Map), "OnRankUp")]
+        /// <summary>
+        /// The body of the rank RPC. It runs on the host for every rank change (save load, XP gain) and on a client
+        /// when the host sends the rank, and it runs before the game's <c>onRankUp</c>. The prefix keeps the rank
+        /// before the change, so the postfix can tell a rank crossed during play from a rank restored while loading.
+        /// </summary>
+        [HarmonyPatch(typeof(S1Levelling.LevelManager), "RpcLogic___SetData_20965027")]
+        [HarmonyPrefix]
+        private static void LevelSetDataLogic_Prefix(S1Levelling.LevelManager __instance, out int __state)
+        {
+            __state = -1;
+            if (!CustomRegionRegistry.HasEntries) return;
+            try
+            {
+                __state = (int)__instance.Rank;
+            }
+            catch (Exception ex)
+            {
+                CustomRegionRegistry.Error($"Reading the rank before a rank change failed; a custom region unlocked by this change gets no notice: {ex}");
+            }
+        }
+
+        [HarmonyPatch(typeof(S1Levelling.LevelManager), "RpcLogic___SetData_20965027")]
         [HarmonyPostfix]
-        private static void MapOnRankUp_Postfix(S1Levelling.FullRank newRank)
+        private static void LevelSetDataLogic_Postfix(S1Levelling.ERank rank, int __state)
         {
             if (!CustomRegionRegistry.HasEntries) return;
             try
             {
-                CustomRegionWorld.EvaluateRankUnlocks((int)newRank.Rank, announce: true);
+                // An unknown old rank counts as the new one, so the unlock happens without a notice.
+                CustomRegionWorld.OnRankSet(__state < 0 ? (int)rank : __state, (int)rank);
             }
             catch (Exception ex)
             {
@@ -152,31 +166,37 @@ namespace S1API.Internal.Patches
         }
 
         /// <summary>
-        /// The rank save loader sets the rank through this call; regions for a rank already held unlock then. The RPC
-        /// body below is patched as well, because a client receives the rank there and never runs this wrapper.
+        /// The unlock notice keeps one region field and runs once per queued notice; a waiting custom region takes
+        /// this run, and the postfix gives the field back to the region a vanilla notice set.
         /// </summary>
-        [HarmonyPatch(typeof(S1Levelling.LevelManager), "SetData")]
-        [HarmonyPostfix]
-        private static void LevelSetData_Postfix(S1Levelling.ERank rank) => UnlockForRank(rank);
-
-        /// <summary>
-        /// The body of the rank RPC: runs on the host through SetData and on a client when the host sends the rank.
-        /// Unlocking for the same rank a second time does nothing.
-        /// </summary>
-        [HarmonyPatch(typeof(S1Levelling.LevelManager), "RpcLogic___SetData_20965027")]
-        [HarmonyPostfix]
-        private static void LevelSetDataLogic_Postfix(S1Levelling.ERank rank) => UnlockForRank(rank);
-
-        private static void UnlockForRank(S1Levelling.ERank rank)
+        [HarmonyPatch(typeof(S1UI.RegionUnlockedCanvas), "StartEvent")]
+        [HarmonyPrefix]
+        private static void UnlockNoticeStart_Prefix(S1UI.RegionUnlockedCanvas __instance, out S1Map.EMapRegion? __state)
         {
+            __state = null;
             if (!CustomRegionRegistry.HasEntries) return;
             try
             {
-                CustomRegionWorld.EvaluateRankUnlocks((int)rank, announce: false);
+                __state = CustomRegionWorld.BeginNotice(__instance);
             }
             catch (Exception ex)
             {
-                CustomRegionRegistry.Error($"Unlocking custom regions for the loaded rank failed: {ex}");
+                CustomRegionRegistry.Error($"Pointing the unlock notice at a custom region failed; it shows the region the game set: {ex}");
+            }
+        }
+
+        [HarmonyPatch(typeof(S1UI.RegionUnlockedCanvas), "StartEvent")]
+        [HarmonyPostfix]
+        private static void UnlockNoticeStart_Postfix(S1UI.RegionUnlockedCanvas __instance, S1Map.EMapRegion? __state)
+        {
+            if (!__state.HasValue) return;
+            try
+            {
+                CustomRegionWorld.EndNotice(__instance, __state.Value);
+            }
+            catch (Exception ex)
+            {
+                CustomRegionRegistry.Error($"Restoring the unlock notice region failed; a vanilla notice later in this sleep may show a custom region: {ex}");
             }
         }
 
@@ -208,23 +228,22 @@ namespace S1API.Internal.Patches
             // returns before saving (client, no loaded game).
             if (!__runOriginal)
             {
-                CustomRegionRegistry.Info("The game save did not run; the custom region file is left as it is.");
+                CustomRegionRegistry.Debug("The game save did not run; the custom region file is left as it is.");
                 return;
             }
             if (!CustomRegionWorld.IsServer())
             {
-                CustomRegionRegistry.Info("Only the host saves; the custom region file is left as it is.");
+                CustomRegionRegistry.Debug("Only the host saves; the custom region file is left as it is.");
                 return;
             }
             if (string.IsNullOrEmpty(S1Persistence.LoadManager.Instance?.LoadedGameFolderPath))
             {
-                CustomRegionRegistry.Info("No game is loaded; the custom region file is not written.");
+                CustomRegionRegistry.Debug("No game is loaded; the custom region file is not written.");
                 return;
             }
             try
             {
-                var saveManager = S1Persistence.SaveManager.Instance;
-                SaveApprovals.Approve(saveManager, "Modded");
+                // GenericSaveablesPatches approves the Modded folder in its postfix of the same call.
                 CustomRegionWorld.Save(saveFolderPath);
             }
             catch (Exception ex)

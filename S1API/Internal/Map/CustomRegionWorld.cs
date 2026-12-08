@@ -39,6 +39,7 @@ using System.Collections.Generic;
 using System.Linq;
 using S1API.Internal.Localization;
 using S1API.Internal.Utils;
+using S1API.Leveling;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -53,7 +54,7 @@ namespace S1API.Internal.Map
     {
         private static Dictionary<string, CustomRegionSavedState>? _saved;
 
-        private static void Info(string message) => CustomRegionRegistry.Info(message);
+        private static void Debug(string message) => CustomRegionRegistry.Debug(message);
         private static void Warn(string message) => CustomRegionRegistry.Warn(message);
         private static void Error(string message) => CustomRegionRegistry.Error(message);
 
@@ -79,7 +80,7 @@ namespace S1API.Internal.Map
             if (_saved != null && string.Equals(_savedFolder, folder, StringComparison.Ordinal)) return _saved;
             _saved = CustomRegionState.Read(folder, Warn);
             _savedFolder = folder;
-            Info($"{_saved.Count} saved custom region states read from '{folder}'.");
+            Debug($"{_saved.Count} saved custom region states read from '{folder}'.");
             return _saved;
         }
 
@@ -133,7 +134,7 @@ namespace S1API.Internal.Map
             }
             if (entry.MapData.IsUnlocked)
             {
-                Info($"Region '{entry.Id}' is already unlocked.");
+                Debug($"Region '{entry.Id}' is already unlocked.");
                 return;
             }
             if (IsServer() && S1DevUtils.NetworkSingleton<S1Levelling.LevelManager>.InstanceExists)
@@ -142,7 +143,7 @@ namespace S1API.Internal.Map
                 var list = new RegionList();
                 list.Add(entry.MapData.Region);
                 S1DevUtils.NetworkSingleton<S1Levelling.LevelManager>.Instance.SetUnlockedRegions(null, list);
-                Info($"Region '{entry.Id}' unlocked and sent to the clients (unlocked here: {entry.MapData.IsUnlocked}).");
+                Debug($"Region '{entry.Id}' unlocked and sent to the clients (unlocked here: {entry.MapData.IsUnlocked}).");
                 return;
             }
             entry.MapData.SetUnlocked();
@@ -187,7 +188,7 @@ namespace S1API.Internal.Map
                 return;
             }
             S1DevUtils.NetworkSingleton<S1Cartel.Cartel>.Instance.Influence.ChangeInfluence((S1Map.EMapRegion)entry.Value, amount);
-            Info($"Region '{entry.Id}' influence change of {amount:0.###} requested.");
+            Debug($"Region '{entry.Id}' influence change of {amount:0.###} requested.");
         }
 
         /// <summary>Drops the zones and the references into the finished world and allows new numbers.</summary>
@@ -205,12 +206,17 @@ namespace S1API.Internal.Map
             _saved = null;
             _savedFolder = null;
             _missingActivitiesReported = false;
+            PendingNotices.Clear();
             CustomRegionRegistry.RemovePendingEntries();
             CustomRegionRegistry.Unfreeze();
-            if (zones > 0) Info($"{zones} custom region zones removed.");
+            if (zones > 0) Debug($"{zones} custom region zones removed.");
         }
 
-        /// <summary>Destroys a zone that still exists. Kept out of line so the native Unity calls are compiled only when a zone is set.</summary>
+        /// <summary>
+        /// Destroys a zone that still exists. Kept out of line: inlined, the JIT resolves Unity's native destroy call
+        /// when it compiles <see cref="ResetWorld"/>, which throws outside the engine ("ECall methods must be packaged
+        /// into a system module") and breaks the unit tests of the world reset.
+        /// </summary>
         /// <returns>False if the zone was already destroyed with its scene.</returns>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static bool DestroyZone(S1Audio.PolygonalZone zone)
@@ -241,14 +247,14 @@ namespace S1API.Internal.Map
         {
             if (!InMainWorld(map))
             {
-                Info($"Map woke in scene '{map?.gameObject.scene.name}', not the main world; no custom regions added.");
+                Debug($"Map woke in scene '{map?.gameObject.scene.name}', not the main world; no custom regions added.");
                 return;
             }
             EnsureFreshWorld();
             IReadOnlyList<CustomRegionEntry> entries = CustomRegionRegistry.Freeze();
             if (entries.Count == 0)
             {
-                Info("No custom regions to add to the map.");
+                Debug("No custom regions to add to the map.");
                 return;
             }
             Dictionary<string, CustomRegionSavedState> saved = Saved();
@@ -280,9 +286,20 @@ namespace S1API.Internal.Map
                 go.SetActive(true);
                 e.Zone = zone;
 
+                // The game's own rank check reads this requirement too: RankLoader unlocks every region at or below
+                // the player's rank when it loads an old-format save. A region without an unlock rank gets a tier no
+                // player reaches, so that check never unlocks it.
                 var rank = new S1Levelling.FullRank();
-                rank.Rank = (S1Levelling.ERank)Math.Max(0, def.UnlockRank);
-                rank.Tier = 1;
+                if (def.UnlockRank.HasValue)
+                {
+                    rank.Rank = (S1Levelling.ERank)(int)def.UnlockRank.Value;
+                    rank.Tier = 1;
+                }
+                else
+                {
+                    rank.Rank = (S1Levelling.ERank)(int)Rank.Kingpin;
+                    rank.Tier = int.MaxValue;
+                }
 
                 var data = new S1Map.MapRegionData
                 {
@@ -300,15 +317,15 @@ namespace S1API.Internal.Map
                 if (!ReflectionUtils.TrySetFieldOrProperty(data, "_localizedName", LocalizableStrings.SetPlainText(null, def.Name)))
                     Error($"Could not set the name of region '{e.Id}'; the game's MapRegionData members have changed. The region has no name in the map and contacts app.");
                 // Map.Awake has already run its unlock loop over the vanilla regions.
-                bool unlock = def.UnlockRank == 0 || (saved.TryGetValue(e.Id, out CustomRegionSavedState? s) && s.Unlocked);
+                bool unlock = def.UnlockRank == Rank.StreetRat || (saved.TryGetValue(e.Id, out CustomRegionSavedState? s) && s.Unlocked);
                 if (unlock) data.SetUnlocked();
                 regions.Add(data);
                 e.MapData = data;
-                Info($"Region '{e.Id}' is {e.Value} on the map, {def.Polygon.Length} points, unlocked {data.IsUnlocked}.");
+                Debug($"Region '{e.Id}' is {e.Value} on the map, {def.Polygon.Length} points, unlocked {data.IsUnlocked}.");
             }
             regions.AddRange(vanilla);
             map.Regions = MakeArray(regions);
-            Info($"Map has {map.Regions.Length} regions including {entries.Count} custom ones.");
+            Debug($"Map has {map.Regions.Length} regions including {entries.Count} custom ones.");
         }
 
         /// <summary>The values of a region taken from its definition once, so a replaced definition cannot change a built region.</summary>
@@ -319,34 +336,115 @@ namespace S1API.Internal.Map
                 Polygon = e.Definition.Polygon;
                 Name = e.Definition.Name;
                 UnlockRank = e.Definition.UnlockRank;
-                Image = e.Definition.ContactsMapImage;
+                Image = e.Definition.UnlockNoticeImage;
             }
 
             internal Vector2[] Polygon { get; }
             internal string Name { get; }
-            internal int UnlockRank { get; }
+            internal Rank? UnlockRank { get; }
             internal Sprite? Image { get; }
         }
 
         // ---- rank unlocks ----
 
-        /// <summary>Unlocks the regions whose rank the player has reached.</summary>
-        internal static void EvaluateRankUnlocks(int rank, bool announce)
+        /// <summary>True if a player at <paramref name="rank"/> has reached the unlock rank of a region.</summary>
+        internal static bool RankReached(Rank? unlockRank, int rank) => unlockRank.HasValue && rank >= (int)unlockRank.Value;
+
+        /// <summary>
+        /// True if a rank change from <paramref name="oldRank"/> to <paramref name="newRank"/> crosses the unlock rank
+        /// during play. A rank set while a save loads or a client joins restores a rank already held and is not
+        /// announced.
+        /// </summary>
+        internal static bool RankCrossed(Rank? unlockRank, int oldRank, int newRank, bool loading) =>
+            !loading && RankReached(unlockRank, newRank) && !RankReached(unlockRank, oldRank);
+
+        /// <summary>True while the game loads a save or joins a session, and when the load state cannot be read.</summary>
+        private static bool IsLoading()
         {
+            S1Persistence.LoadManager? load = S1Persistence.LoadManager.Instance;
+            if (load == null)
+            {
+                Warn("The load state could not be read; a rank unlock now is treated as part of loading and is not announced.");
+                return true;
+            }
+            return load.IsLoading || !load.IsGameLoaded;
+        }
+
+        /// <summary>
+        /// Unlocks the regions whose rank the player has reached after the game set the rank. The game sets the rank
+        /// when a save loads, when the host sends it to a joining client, and on every XP gain, which runs before
+        /// <c>onRankUp</c>. A region whose rank was crossed during play gets the unlock notice.
+        /// </summary>
+        internal static void OnRankSet(int oldRank, int newRank)
+        {
+            bool? loading = null;
             foreach (CustomRegionEntry e in CustomRegionRegistry.Current())
             {
-                if (e.MapData == null || e.MapData.IsUnlocked || e.Definition.UnlockRank <= 0 || rank < e.Definition.UnlockRank)
+                if (e.MapData == null || e.MapData.IsUnlocked || !RankReached(e.Definition.UnlockRank, newRank))
                     continue;
                 e.MapData.SetUnlocked();
-                Info($"Region '{e.Id}' unlocked by rank {rank}.");
-                if (!announce) continue;
-                S1UI.RegionUnlockedCanvas? canvas = UnlockedCanvas;
-                if (canvas == null)
-                    Warn($"Region '{e.Id}' unlocked without the unlock notice: the notice canvas is not available.");
-                else
-                    canvas.QueueUnlocked(e.MapData.Region);
+                loading ??= IsLoading();
+                bool announce = RankCrossed(e.Definition.UnlockRank, oldRank, newRank, loading.Value);
+                Debug($"Region '{e.Id}' unlocked by rank {newRank} (was {oldRank}, notice {announce}).");
+                if (announce) QueueNotice(e);
             }
         }
+
+        // ---- unlock notice ----
+
+        /// <summary>
+        /// Custom regions waiting for the unlock notice, one per notice the canvas has queued for them. The canvas
+        /// keeps a single region field and the sleep queue runs it once per queued notice, so each run of the canvas
+        /// takes its region from here and the field keeps the region a vanilla notice set.
+        /// </summary>
+        private static readonly Queue<S1Map.EMapRegion> PendingNotices = new Queue<S1Map.EMapRegion>();
+
+#if IL2CPPMELON
+        private static S1Map.EMapRegion GetNoticeRegion(S1UI.RegionUnlockedCanvas canvas) => canvas.region;
+        private static void SetNoticeRegion(S1UI.RegionUnlockedCanvas canvas, S1Map.EMapRegion region) => canvas.region = region;
+#else
+        private static HarmonyLib.AccessTools.FieldRef<S1UI.RegionUnlockedCanvas, S1Map.EMapRegion>? _noticeRegion;
+        private static HarmonyLib.AccessTools.FieldRef<S1UI.RegionUnlockedCanvas, S1Map.EMapRegion> NoticeRegion =>
+            _noticeRegion ??= HarmonyLib.AccessTools.FieldRefAccess<S1UI.RegionUnlockedCanvas, S1Map.EMapRegion>("region");
+        private static S1Map.EMapRegion GetNoticeRegion(S1UI.RegionUnlockedCanvas canvas) => NoticeRegion(canvas);
+        private static void SetNoticeRegion(S1UI.RegionUnlockedCanvas canvas, S1Map.EMapRegion region) => NoticeRegion(canvas) = region;
+#endif
+
+        /// <summary>
+        /// Queues the unlock notice of a custom region during the next sleep without replacing a vanilla notice that
+        /// is already queued: the canvas field gets its old value back right after queuing.
+        /// </summary>
+        private static void QueueNotice(CustomRegionEntry e)
+        {
+            S1UI.RegionUnlockedCanvas? canvas = UnlockedCanvas;
+            if (canvas == null)
+            {
+                Warn($"Region '{e.Id}' unlocked without the unlock notice: the notice canvas is not available.");
+                return;
+            }
+            S1Map.EMapRegion held = GetNoticeRegion(canvas);
+            canvas.QueueUnlocked((S1Map.EMapRegion)e.Value);
+            SetNoticeRegion(canvas, held);
+            PendingNotices.Enqueue((S1Map.EMapRegion)e.Value);
+            Debug($"Unlock notice for region '{e.Id}' queued for the next sleep ({PendingNotices.Count} custom notices waiting).");
+        }
+
+        /// <summary>
+        /// Points the canvas at the next waiting custom region before it shows a notice.
+        /// </summary>
+        /// <returns>The region the field held before, to put back once the notice has read it; null if no custom notice waits.</returns>
+        internal static S1Map.EMapRegion? BeginNotice(S1UI.RegionUnlockedCanvas canvas)
+        {
+            if (PendingNotices.Count == 0) return null;
+            S1Map.EMapRegion held = GetNoticeRegion(canvas);
+            S1Map.EMapRegion next = PendingNotices.Dequeue();
+            SetNoticeRegion(canvas, next);
+            Debug($"Showing the unlock notice of custom region {(int)next}.");
+            return held;
+        }
+
+        /// <summary>Puts back the region a vanilla notice set, so a vanilla notice later in the queue shows its own region.</summary>
+        internal static void EndNotice(S1UI.RegionUnlockedCanvas canvas, S1Map.EMapRegion held) => SetNoticeRegion(canvas, held);
 
         // ---- cartel influence ----
 
@@ -358,14 +456,14 @@ namespace S1API.Internal.Map
         {
             if (!InMainWorld(influence))
             {
-                Info("CartelInfluence woke outside the main world; no influence data added.");
+                Debug("CartelInfluence woke outside the main world; no influence data added.");
                 return;
             }
             EnsureFreshWorld();
             IReadOnlyList<CustomRegionEntry> entries = CustomRegionRegistry.Freeze();
             if (entries.Count == 0)
             {
-                Info("No custom regions; no influence data added.");
+                Debug("No custom regions; no influence data added.");
                 return;
             }
             Dictionary<string, CustomRegionSavedState> saved = Saved();
@@ -384,7 +482,7 @@ namespace S1API.Internal.Map
                 all.Add(data);
             }
             influence.DefaultRegionInfluence = MakeArray(all);
-            Info($"Influence data added for {entries.Count} custom regions.");
+            Debug($"Influence data added for {entries.Count} custom regions.");
         }
 
         /// <summary>
@@ -408,44 +506,18 @@ namespace S1API.Internal.Map
                 // clamped value only when it differs from the old one.
                 if (newInfluence == data.Influence)
                 {
-                    Info($"Region '{entry.Id}' cartel influence stays at {data.Influence:0.###}.");
+                    Debug($"Region '{entry.Id}' cartel influence stays at {data.Influence:0.###}.");
                     return true;
                 }
                 data.Influence = Mathf.Clamp01(newInfluence);
                 if (oldInfluence != data.Influence)
                     influence.OnInfluenceChanged?.Invoke(region, oldInfluence, data.Influence);
-                Info($"Region '{entry.Id}' cartel influence {oldInfluence:0.###} -> {data.Influence:0.###}.");
+                Debug($"Region '{entry.Id}' cartel influence {oldInfluence:0.###} -> {data.Influence:0.###}.");
             }
             catch (Exception ex)
             {
                 Error($"Influence change for region '{entry.Id}' failed: {ex}");
             }
-            return true;
-        }
-
-        /// <summary>The global cartel activity rate averages the unlocked vanilla regions; custom regions stay out of it.</summary>
-        /// <returns>False if vanilla computes the value.</returns>
-        internal static bool TryInfluenceFraction(out float result)
-        {
-            result = 0f;
-            if (!CustomRegionRegistry.HasEntries) return false;
-            S1Map.Map? map = S1DevUtils.Singleton<S1Map.Map>.Instance;
-            if (map == null || !S1DevUtils.NetworkSingleton<S1Cartel.Cartel>.InstanceExists
-                || S1DevUtils.NetworkSingleton<S1Cartel.Cartel>.Instance.Influence == null)
-            {
-                Warn("Influence fraction without map or cartel; vanilla computes it.");
-                return false;
-            }
-            S1Cartel.CartelInfluence cartel = S1DevUtils.NetworkSingleton<S1Cartel.Cartel>.Instance.Influence;
-            float sum = 0f;
-            int count = 0;
-            foreach (S1Map.MapRegionData r in map.Regions)
-            {
-                if (r == null || !r.IsUnlocked || CustomRegionRegistry.IsCustom(r.Region)) continue;
-                sum += cartel.GetInfluence(r.Region);
-                count++;
-            }
-            result = count == 0 ? 0f : sum / count;
             return true;
         }
 
@@ -493,11 +565,11 @@ namespace S1API.Internal.Map
             }
             if (states.Count == 0)
             {
-                Info("No custom region state to save; the region file is left as it is.");
+                Debug("No custom region state to save; the region file is left as it is.");
                 return;
             }
             int written = CustomRegionState.Write(saveFolder, states, Warn);
-            Info($"Saved {states.Count} custom region states ({written} in the file) to '{CustomRegionState.PathIn(saveFolder)}'.");
+            Debug($"Saved {states.Count} custom region states ({written} in the file) to '{CustomRegionState.PathIn(saveFolder)}'.");
         }
 
         /// <summary>Removes the custom regions from the influence list the cartel saves.</summary>
@@ -539,7 +611,7 @@ namespace S1API.Internal.Map
                 }
                 if (dropped == 0) return null;
                 string json = new S1Levelling.RankData((int)level.Rank, level.Tier, level.XP, level.TotalXP, kept).GetJson();
-                Info($"Rank save written without {dropped} custom regions.");
+                Debug($"Rank save written without {dropped} custom regions.");
                 return json;
             }
             catch (Exception ex)
@@ -557,7 +629,7 @@ namespace S1API.Internal.Map
             IReadOnlyList<CustomRegionEntry> entries = CustomRegionRegistry.Freeze();
             if (entries.Count == 0)
             {
-                Info("No custom regions; the contacts app keeps its tabs.");
+                Debug("No custom regions; the contacts app keeps its tabs.");
                 return;
             }
             var old = app.RegionUIs;
@@ -598,7 +670,7 @@ namespace S1API.Internal.Map
                     Container = EmptyLike(last.Container, $"{name} Circles"),
                     ConnectionsContainer = EmptyLike(last.ConnectionsContainer, $"{name} Connections"),
                 });
-                Info($"Region '{e.Id}' has a contacts tab at {rect.anchoredPosition} ({labels} labels).");
+                Debug($"Region '{e.Id}' has a contacts tab at {rect.anchoredPosition} ({labels} labels).");
             }
             app.RegionUIs = MakeArray(list);
         }
@@ -678,9 +750,17 @@ namespace S1API.Internal.Map
                 app.LowerContainer.gameObject.SetActive(false);
                 app.HorizontalScrollbarRectTransform.anchoredPosition = new Vector2(0f, 7f);
                 app.RegionLockedContainer.gameObject.SetActive(!data.IsUnlocked);
+                if (!data.IsUnlocked)
+                {
+                    // The lock reasons describe vanilla regions (rank for Westville, the influence of the region before
+                    // by number), and the last vanilla tab may have left one on, so none shows for a custom region.
+                    app.RegionLocked_CartelInfluence.gameObject.SetActive(false);
+                    app.RegionLocked_Rank.gameObject.SetActive(false);
+                    app.RegionLocked_Unavailable.gameObject.SetActive(false);
+                }
                 S1ContactsApp.ContactsApp.RegionUI? page = app.RegionUIs.FirstOrDefault(r => r.Region == region);
                 int circles = page != null ? CentreAndSelect(app, panel, page) : 0;
-                Info($"Contacts tab of region '{entry.Id}' selected ({circles} people).");
+                Debug($"Contacts tab of region '{entry.Id}' selected ({circles} people).");
                 return true;
             }
             catch (Exception ex)
@@ -700,7 +780,7 @@ namespace S1API.Internal.Map
             S1Relations.RelationCircle[] circles = ui.Container.GetComponentsInChildren<S1Relations.RelationCircle>(true);
             if (circles.Length == 0)
             {
-                Info($"Region {(int)ui.Region} has no people on its page yet.");
+                Debug($"Region {(int)ui.Region} has no people on its page yet.");
                 return 0;
             }
 
