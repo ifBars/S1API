@@ -99,6 +99,8 @@ if (dock is not null)
 
 `InputSlots` and `OutputSlots` are immutable collection snapshots containing live `ItemSlotInstance` wrappers. `DynamicOccupant` represents a nearby stopped vehicle detected by the dock. `StaticOccupant` represents the delivery vehicle assigned during supplier-delivery arrival. `IsInUse` is true when either occupant exists.
 
+On IL2CPP, `StaticOccupantChanged` and `AcceptingItemsChanged` are detected once per frame rather than inside the native setter, so they can fire up to one frame after the change, and a value that changes and changes back within one frame is not reported. Mono raises them immediately.
+
 Dock wrappers are cached for the loaded scene, so a dock reached through a property and an active delivery shares event subscriptions. Resolve wrappers again after a scene or save transition. Events report native state observed by the local peer and do not add a new replication channel.
 
 ## Lifecycle Events

@@ -58,6 +58,7 @@ namespace S1API
             PresentationWorkbenchRuntime.Tick();
             CutsceneManager.Tick(UnityEngine.Time.unscaledDeltaTime);
             NPCWorkbenchRuntime.Tick();
+            Internal.Patches.FoldedSetterPolling.Tick();
         }
 
         public override void OnGUI()
