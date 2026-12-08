@@ -32,9 +32,14 @@ namespace S1API.Map
         public bool IsAssigned => CustomRegionRegistry.IsAssigned(Entry);
 
         /// <summary>
-        /// The value of the region for the game's region parameters, above every vanilla region. Cast it to
-        /// <see cref="Region"/> for the S1API members that take one. Only valid for the running world.
+        /// The region's value for the S1API members that take a <see cref="Region"/>. It lies above every named
+        /// <see cref="Region"/> member and is only valid for the running world, since the numbers are fixed per world.
         /// </summary>
+        /// <remarks>
+        /// The value is not a named member of <see cref="Region"/>: a <c>switch</c> over the enum does not match it,
+        /// and an array indexed by the enum is too short for it. To place an NPC in the region, use
+        /// <see cref="global::S1API.Entities.NPCPrefabBuilder.WithRegion(RegionHandle)"/>, which follows the number.
+        /// </remarks>
         /// <exception cref="InvalidOperationException">The region has no number yet (<see cref="IsAssigned"/> is false).</exception>
         public Region Value
         {
