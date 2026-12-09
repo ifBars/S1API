@@ -165,6 +165,15 @@ class ModIndexTests(unittest.TestCase):
         self.assertTrue(self.patches.patches(type_change()))
         self.assertFalse(self.wrapper.patches(type_change()))
 
+    def test_namespace_alias_member_access_tolerates_spaces(self):
+        source = '''using S1Dialogue = ScheduleOne.Dialogue;
+class A { void M() { S1Dialogue . DialogueHandler . IsPlaying.ToString(); } }
+class B { void N() { S1Dialogue.DialogueHandler.Database.ToString(); } }
+'''
+        mod_file = index({'S1API/Entities/Spaced.cs': source}).files[0]
+        direct = {u.member for u in mod_file.uses(type_change()) if u.kind == 'direct'}
+        self.assertTrue({'IsPlaying', 'Database'} <= direct)
+
     def test_by_name_reflection_and_member_access(self):
         uses = self.wrapper.uses(type_change())
         self.assertIn(watch.ModUse('by-name', '_runtimeModules', self.wrapper.path), uses)
@@ -229,6 +238,33 @@ internal static class SavePatches
         generic = source.replace('typeof(string)', 'typeof(System.Collections.Generic.List<int>)')
         mods = index({'S1API/Internal/Patches/SavePatches.cs': generic})
         self.assertEqual('review', watch.assess(type_change(members=[overload]), mods).severity)
+
+    def test_separate_harmony_annotations_are_combined(self):
+        source = '''using HarmonyLib;
+using S1Dialogue = ScheduleOne.Dialogue;
+[HarmonyPatch(typeof(S1Dialogue.DialogueHandler))]
+internal static class SplitPatches
+{
+    [HarmonyPatch("Awake")]
+    [HarmonyPatch(new Type[] { typeof(int) })]
+    [HarmonyPostfix]
+    private static void Postfix() { }
+
+    [HarmonyPatch("PlayReaction", new Type[] { typeof(string) })]
+    private static void Prefix() { }
+
+    [HarmonyPatch("ShowWorldspaceDialogue")]
+    private static void Plain() { }
+}
+'''
+        typed = index({'S1API/Internal/Patches/SplitPatches.cs': source}).files[0].typed
+        harmony = {(token, member, kind) for token, member, kind in typed
+                   if kind in watch.HARMONY_KINDS}
+        handler = 'S1Dialogue.DialogueHandler'
+        self.assertEqual({(handler, None, 'harmony'),
+                          (handler, 'Awake', 'harmony-signature'),
+                          (handler, 'PlayReaction', 'harmony-signature'),
+                          (handler, 'ShowWorldspaceDialogue', 'harmony')}, harmony)
 
     def test_additions_only_are_info_and_removed_types_breaking(self):
         change = type_change(members=[watch.MemberChange('Clear', 'added', [], ['public void Clear()'])])
@@ -491,6 +527,16 @@ class IssueLifecycleTests(unittest.TestCase):
         watch.sync_series(CONFIG, update([self.f3]), None, github, False, self.quiet)
         self.assertNotIn('reached the default game branch', github.named('create_issue')[0][1]['body'])
 
+    def test_tooling_commit_touching_a_referenced_type_is_announced(self):
+        issue = issue_for(update([self.f3]))
+        tooling = build('0.4.8f3', 'c2' * 20, 'a3' * 20, counts=(0, 0, 1),
+                        impact=watch.Analysis([], [], [], watch.Counter()))
+        tooling.label = ''
+        github = FakeGitHub()
+        watch.sync_series(CONFIG, update([tooling], watch.parse_state(issue['body'])), issue, github,
+                          False, self.quiet)
+        self.assertEqual(1, len(github.named('comment')))
+
     def test_quiet_tooling_commit_updates_state_without_comment(self):
         issue = issue_for(update([self.f3]))
         tooling = build('0.4.8f3', 'c1' * 20, 'a3' * 20, counts=(0, 0, 0),
@@ -603,6 +649,43 @@ class WorkflowTests(unittest.TestCase):
         # The whole-version report ends at the recorded build, not at the pending f4.
         self.assertEqual('a3' * 20, analyze.call_args.args[-1])
         self.assertEqual('a3' * 20, synced.context.revision)
+
+    def test_refresh_cannot_be_combined_with_replay(self):
+        env = {'GH_REPO': 'owner/S1API', 'WATCH_DRY_RUN': 'true', 'WATCH_BRANCH': 'alternate-beta',
+               'WATCH_FROM': 'abc1234', 'WATCH_REFRESH': 'true', 'WATCH_MOD_REF': ''}
+        with patch.dict(os.environ, env), patch.object(watch, 'GitHub') as github, \
+                self.assertRaises(SystemExit):
+            watch.main()
+        github.assert_not_called()
+
+    def test_branch_filtered_run_keeps_the_newest_tracked_build(self):
+        beta7 = build('0.4.8f7', 'b7' * 20, 'b6' * 20)
+        issue = issue_for(update([beta7]))
+        live6 = watch.Build('alternate', 'l6' * 20, 'l5' * 20, '2026-12-06', '0.4.8f6', '0.4.8')
+        histories = {
+            'alternate': [live6],
+            'alternate-beta': [watch.Build('alternate-beta', 'b7' * 20, 'b6' * 20, '2026-12-07',
+                                           '0.4.8f7', '0.4.8')],
+        }
+        with tempfile.TemporaryDirectory() as reports, \
+                patch.dict(os.environ, {'GH_REPO': 'owner/S1API', 'WATCH_DRY_RUN': 'true',
+                                        'WATCH_BRANCH': 'alternate', 'WATCH_FROM': '',
+                                        'WATCH_REFRESH': 'false', 'WATCH_MOD_REF': '',
+                                        'WATCH_REPORT_DIR': reports}), \
+                patch('builtins.print'), \
+                patch.object(watch.GitHub, 'issues', return_value=[issue]), \
+                patch.object(watch.GitHub, 'pull_for', return_value=None), \
+                patch.object(watch, 'ModSources'), \
+                patch.object(watch, 'run', return_value=''), \
+                patch.object(watch, 'history', side_effect=lambda branch, *_: histories[branch]), \
+                patch.object(watch, 'analyze_range', return_value=analysis()), \
+                patch.object(watch, 'pending_builds', return_value=[live6]), \
+                patch.object(watch, 'sync_series', return_value='updated') as sync:
+            watch.main()
+        synced = sync.call_args.args[1]
+        self.assertEqual(['0.4.8f6'], [b.label for b in synced.new])
+        self.assertEqual('0.4.8f7', synced.latest.label)
+        self.assertEqual('alternate-beta', synced.context.branch)
 
     def test_lost_state_marker_fails_instead_of_reposting(self):
         issue = {'number': 5, 'state': 'open', 'user': BOT,

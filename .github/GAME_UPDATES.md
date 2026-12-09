@@ -122,7 +122,7 @@ run, which writes nothing and leaves its output in the step summary and artifact
   port branch against the whole version;
 - `refresh` re-renders existing version issues against current S1API source
   without commenting. It doesn't record new builds or open issues; the next
-  normal run does that.
+  normal run does that. It can't be combined with `from_revision`.
 
 Locally, with an authenticated `gh` CLI:
 
