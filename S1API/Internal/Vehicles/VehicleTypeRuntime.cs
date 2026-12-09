@@ -100,6 +100,8 @@ namespace S1API.Internal.Vehicles
             {
                 WarnLateInCoop(code, InCoopSession());
                 Apply(manager);
+                // Building at once can fail (code taken, base missing); the caller then gets false, as documented.
+                return IsRegistered(code);
             }
             return true;
         }
@@ -137,6 +139,8 @@ namespace S1API.Internal.Vehicles
                 }
                 catch (Exception ex)
                 {
+                    // Failed keeps IsTypeRegistered false, so the event below does not cover this type.
+                    entry.Failed = true;
                     Fail($"Vehicle type '{entry.Code}' could not be added. {ex}");
                 }
             }

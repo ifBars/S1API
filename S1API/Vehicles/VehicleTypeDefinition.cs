@@ -8,8 +8,9 @@ namespace S1API.Vehicles
     /// </summary>
     /// <remarks>
     /// The clone gets its own vehicle code, so it can be spawned by that code and a save that holds it loads it again.
-    /// It is added to FishNet's spawnable prefabs in the same order on every peer, which gives it the same prefab id
-    /// everywhere as long as host and clients run the same mods.
+    /// Types are added to FishNet's spawnable prefabs in registration order. A type gets the same prefab id on every
+    /// peer and in every session only when host and clients run the same mods and those mods register their types
+    /// in the same order, for example each in its own <c>OnInitializeMelon</c> without conditions.
     /// </remarks>
     public sealed class VehicleTypeDefinition
     {

@@ -23,7 +23,10 @@ namespace S1API.Vehicles
         /// next save no longer contains it. Keep registering the type to keep its vehicles.
         /// </remarks>
         /// <param name="definition">The type to add.</param>
-        /// <returns>False when the definition is invalid or its code is taken; the reason is logged as an error.</returns>
+        /// <returns>
+        /// False when the definition is invalid or its code is taken, or, with a world already loaded, when the type
+        /// could not be built (for example the code is used by a vanilla vehicle). The reason is logged as an error.
+        /// </returns>
         public static bool RegisterType(VehicleTypeDefinition definition) => VehicleTypeRuntime.Register(definition);
 
         /// <summary>
