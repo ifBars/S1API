@@ -135,9 +135,10 @@ namespace S1API.Internal.Vehicles
             {
                 try
                 {
-                    if (!ApplyOne(manager, entry))
+                    if (ApplyOne(manager, entry))
+                        entry.AddThrew = false;
+                    else
                         complete = false;
-                    entry.AddThrew = false;
                 }
                 catch (Exception ex)
                 {
