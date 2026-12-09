@@ -1,6 +1,6 @@
 name: Feature Request
 description: Suggest a new feature, API addition, or improvement for S1API
-title: "[FEATURE] "
+title: ""
 labels: ["enhancement"]
 body:
   - type: markdown
