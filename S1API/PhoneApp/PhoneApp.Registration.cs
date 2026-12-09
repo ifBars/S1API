@@ -17,8 +17,8 @@ namespace S1API.PhoneApp
         /// home screen start, until <see cref="Unregister"/> is called. Registering the same instance twice, or a
         /// second app with an AppName already in use, logs a warning and does nothing. When an instance is registered
         /// before the home screen starts, it is built instead of the instance S1API would create for its class. When
-        /// the home screen already exists and S1API created an app with the same AppName, the registration is refused
-        /// with a warning for this scene and the registered instance takes over on the next home screen start.
+        /// the home screen already exists and S1API created an app with the same AppName, the instance is still
+        /// registered but is not shown in this scene; a warning is logged and it is built on the next home screen start.
         /// </remarks>
         /// <param name="app">The app instance to show.</param>
         /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>

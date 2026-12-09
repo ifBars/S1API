@@ -106,7 +106,7 @@ PhoneApp.Unregister(app);    // removes the icon and panel; returns true when it
 - A registered app stays registered across scene loads and is built again on every home screen start, until `Unregister`.
 - `Unregister` closes the app if it is open, removes its icon from the home screen (including the number-key shortcuts) and destroys its panel.
 - Registering the same instance twice, or a second app with an `AppName` already in use, logs a warning and does nothing.
-- An instance registered before the home screen starts is built instead of the instance S1API would create for its class. If S1API already created an app with that `AppName` in this scene, the registration is refused with a warning and takes over on the next home screen start.
+- An instance registered before the home screen starts is built instead of the instance S1API would create for its class. If S1API already created an app with that `AppName` in this scene, the instance is still registered (`Unregister` returns true) but is not shown in this scene; a warning is logged and it is built on the next home screen start.
 
 ## Orientation
 
