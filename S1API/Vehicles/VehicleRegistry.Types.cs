@@ -26,7 +26,8 @@ namespace S1API.Vehicles
         /// <returns>
         /// False when the definition is invalid or its code is taken, or, with a world already loaded, when the type
         /// could not be built (for example the code is used by a vanilla vehicle) or added. The reason is logged as an
-        /// error. A type whose add threw stays registered and is retried on the next world load.
+        /// error. A type whose add threw stays registered and is retried on the next world load. Before a world has
+        /// loaded, true means the type is queued: the base and vanilla-code checks run when the vehicle manager wakes.
         /// </returns>
         public static bool RegisterType(VehicleTypeDefinition definition) => VehicleTypeRuntime.Register(definition);
 
