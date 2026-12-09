@@ -14,6 +14,7 @@ watch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watch)
 
 CONFIG = json.loads((ROOT / '.github/game-update-watch.json').read_text(encoding='utf-8'))
+watch.configure(CONFIG)
 ARCHIVE = CONFIG['repository']
 BOT = {'login': 'github-actions[bot]'}
 DIALOGUE_PATH = 'ScheduleOne-stripped/Dialogue/DialogueHandler.cs'

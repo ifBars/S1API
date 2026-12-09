@@ -5,7 +5,10 @@ builds into **one porting issue per game version**. Every `0.4.8fN` build on any
 watched archive branch belongs to the single `0.4.8` issue. A new f-bump never
 opens a new issue. It updates the existing one and adds a comment.
 
-The workflow is adapted from S1DedicatedServers' archive watcher. It is static
+The workflow is adapted from S1DedicatedServers' archive watcher, and the script is
+shared with it (`scripts/ci/game_update_watch.py` there): project name, markers and
+wording come from the config (`project`, `marker_prefix`, `legacy_marker_prefix`,
+`other_changes_hint`). Keep the two copies identical. It is static
 triage: it shows what in S1API probably needs to change, never whether S1API
 works on a build.
 

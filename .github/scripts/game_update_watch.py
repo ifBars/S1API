@@ -51,27 +51,51 @@ BUILD = re.compile(r'(\d+\.\d+\.\d+)(?:f(\d+))?')
 REVISION = re.compile(r'[0-9a-f]{7,40}')
 GIT_REF = re.compile(r'[A-Za-z0-9][A-Za-z0-9._/-]{0,199}')
 
+# Project-specific names come from the config (see ``configure``); these are S1API's.
+PROJECT = 'S1API'
 MARKER_PREFIX = 's1api-game-update'
+LEGACY_MARKER_PREFIX = ''
+OTHER_CHANGES_HINT = 'Scan for new systems S1API could wrap or must account for.'
 NOTES_START = f'<!-- {MARKER_PREFIX}-notes:start -->'
 NOTES_END = f'<!-- {MARKER_PREFIX}-notes:end -->'
 DEFAULT_NOTES = ('_Maintainers: text between the notes markers survives automatic updates. '
                  'Record decisions, no-change rationales and test evidence here or in comments._')
 
 SEVERITIES = ('breaking', 'review', 'info')
-SEVERITY_TITLE = {
-    'breaking': '🔴 Likely needs S1API changes',
+_SEVERITY_TITLE = {
+    'breaking': '🔴 Likely needs {project} changes',
     'review': '🟠 Needs review',
-    'info': '🟡 Referenced by S1API, low risk',
+    'info': '🟡 Referenced by {project}, low risk',
 }
-SEVERITY_HELP = {
-    'breaking': 'A member S1API patches, reflects on or references directly was removed or '
+_SEVERITY_HELP = {
+    'breaking': 'A member {project} patches, reflects on or references directly was removed or '
                 'changed, an overload added to it makes a name-only Harmony target or reflection '
-                'lookup ambiguous, or a type S1API uses no longer exists.',
-    'review': 'A type S1API patches changed elsewhere, or a changed member shares its name '
+                'lookup ambiguous, or a type {project} uses no longer exists.',
+    'review': 'A type {project} patches changed elsewhere, or a changed member shares its name '
               'with a string or member access in a file that uses the type.',
-    'info': 'A type S1API references changed, but none of the changes touch members '
-            'S1API is known to use.',
+    'info': 'A type {project} references changed, but none of the changes touch members '
+            '{project} is known to use.',
 }
+
+
+def severity_title(severity):
+    return _SEVERITY_TITLE[severity].format(project=PROJECT)
+
+
+def severity_help(severity):
+    return _SEVERITY_HELP[severity].format(project=PROJECT)
+
+
+def configure(config):
+    """Apply the project name and marker prefixes of a watcher config."""
+    global PROJECT, MARKER_PREFIX, LEGACY_MARKER_PREFIX, OTHER_CHANGES_HINT, NOTES_START, NOTES_END
+    PROJECT = config.get('project', 'S1API')
+    MARKER_PREFIX = config.get('marker_prefix', 's1api-game-update')
+    LEGACY_MARKER_PREFIX = config.get('legacy_marker_prefix', '')
+    OTHER_CHANGES_HINT = config.get(
+        'other_changes_hint', f'Scan for new systems {PROJECT} could wrap or must account for.')
+    NOTES_START = f'<!-- {MARKER_PREFIX}-notes:start -->'
+    NOTES_END = f'<!-- {MARKER_PREFIX}-notes:end -->'
 
 # Usage kinds that tie a specific member to a game type.
 KIND_TEXT = {
@@ -888,7 +912,7 @@ def _diff_block(report, max_lines):
 def _render_report(report, context, style, cap, links=True):
     change = report.change
     status = ' — **type removed**' if change.status == 'removed' else ''
-    patched = ' · patched by S1API' if report.patched else ''
+    patched = f' · patched by {PROJECT}' if report.patched else ''
     lines = [f'#### {_code(change.name)}{status}{patched}',
              f'[Upstream diff of {_code(change.path)}]({_compare_url(context, change.path)})', '']
     if change.previous_path:
@@ -902,11 +926,11 @@ def _render_report(report, context, style, cap, links=True):
     lines += [f'Used by: {shown}{extra}', '']
     if report.patched_members:
         changed = {finding.change.name for finding in report.findings}
-        lines += ['S1API patches: ' + ', '.join(
+        lines += [f'{PROJECT} patches: ' + ', '.join(
             _code(name) + ('' if name in changed else ' (unchanged)')
             for name in report.patched_members), '']
     if report.findings:
-        lines += ['| Member | Change | S1API usage |', '|---|---|---|']
+        lines += [f'| Member | Change | {PROJECT} usage |', '|---|---|---|']
         lines += [f'| {_code(f.change.name)} | {f.change.change} | {_usage_text(f)} |'
                   for f in report.findings]
         lines.append('')
@@ -974,8 +998,8 @@ def render_findings(config, context, analysis, level, heading='###'):
         reports = [report for report in analysis.reports if report.severity == severity]
         if not reports:
             continue
-        lines += [f'{heading} {SEVERITY_TITLE[severity]} ({len(reports)})', '',
-                  f'_{SEVERITY_HELP[severity]}_', '']
+        lines += [f'{heading} {severity_title(severity)} ({len(reports)})', '',
+                  f'_{severity_help(severity)}_', '']
         style, cap = styles[severity]
         if style in ('line', 'name'):
             wrap = severity == 'info'
@@ -992,8 +1016,8 @@ def render_findings(config, context, analysis, level, heading='###'):
         if severity == 'info':
             lines += ['</details>', '']
     if not analysis.reports:
-        lines += [f'{heading} S1API impact', '',
-                  'No changed declaration matches a game type S1API references. A new game '
+        lines += [f'{heading} {PROJECT} impact', '',
+                  f'No changed declaration matches a game type {PROJECT} references. A new game '
                   'build still needs a build and test run against refreshed assemblies.', '']
 
     if analysis.focus:
@@ -1014,8 +1038,7 @@ def render_findings(config, context, analysis, level, heading='###'):
         areas = sorted({area for area, _ in analysis.other},
                        key=lambda area: (-sum(analysis.other[(area, s)] for s in 'AMD'), area))
         lines += [f'{heading} Other archive changes', '',
-                  '_Not referenced by S1API. Scan for new systems S1API could wrap or must '
-                  'account for._', '',
+                  f'_Not referenced by {PROJECT}. {OTHER_CHANGES_HINT}_', '',
                   '<details><summary>Changed files by area</summary>', '',
                   '| Area | Added | Modified | Deleted |', '|---|---|---|---|']
         lines += [f'| {_code(area)} | {analysis.other[(area, "A")]} | {analysis.other[(area, "M")]} '
@@ -1043,6 +1066,8 @@ class SeriesUpdate:
     anchor: str = ''  # label of the anchor build (for example '0.4.7f12')
     port_branch: str = ''
     port_pr: dict = None
+    announced: set = field(default_factory=set)  # build keys a legacy issue already reported
+    superseded: list = field(default_factory=list)  # open legacy issues to fold into this one
 
     @property
     def builds(self):
@@ -1100,8 +1125,9 @@ def _builds_table(update, config):
         new = ' 🆕' if any(build.key == item.key for item in update.new) else ''
         lines.append(f'| {_code(build.name)}{new} | {_code(build.branch)} | {build.date} | '
                      f'{compare(build)} | {build.counts[0]} | {build.counts[1]} | {build.counts[2]} |')
+    port = ', analysed against the port branch when it exists' if config.get('port_branch') else ''
     return lines + ['', '_Counts are per build (incremental against the previous archive '
-                        'revision), analysed against the port branch when it exists._', '']
+                        f'revision){port}._', '']
 
 
 def _checklist(config, update):
@@ -1125,8 +1151,10 @@ def render_issue(config, update, previous_body='', level=0):
         expected = config.get('port_branch', '').format(series=update.series)
         port = f'not created yet (expected {_code(expected)})' if expected else 'not created yet'
     anchor = f' ({_code(update.anchor)})' if update.anchor else ''
+    shipped = (f'the shipped {PROJECT} line ({_code(context.mod_ref)})' if context.mod_ref
+               else f'the {PROJECT} source of the analysed commit')
     lines = [issue_marker(config['repository'], update.series), _state_comment(update),
-             f'## Schedule I {update.series}: S1API porting tracker', '',
+             f'## Schedule I {update.series}: {PROJECT} porting tracker', '',
              f'_One issue per game version. New {update.series} builds on any watched archive '
              'branch refresh this report and add a comment here instead of opening new issues._',
              '',
@@ -1136,17 +1164,17 @@ def render_issue(config, update, previous_body='', level=0):
              f'({_compare_url(context)}) on {_code(context.branch)} |',
              f'| Archive files changed | {len(update.cumulative.changes)} (added {statuses["A"]} · '
              f'modified {statuses["M"]} · deleted {statuses["D"]}) |',
-             f'| S1API source analysed | {_mod_source(context)} |',
-             f'| Port branch | {port} |']
-    lines += [f'| {SEVERITY_TITLE[s]} | {counts[i]} |' for i, s in enumerate(SEVERITIES)]
+             f'| {PROJECT} source analysed | {_mod_source(context)} |']
+    if config.get('port_branch'):
+        lines.append(f'| Port branch | {port} |')
+    lines += [f'| {severity_title(s)} | {counts[i]} |' for i, s in enumerate(SEVERITIES)]
     if context.run_url:
         lines.append(f'| Full report | [workflow run artifacts]({context.run_url}) |')
     lines += ['', '### Builds', '', *_builds_table(update, config),
               '### Port notes', '', NOTES_START, notes_section(previous_body), NOTES_END, '',
               *TRIAGE_NOTE,
-              f'_The sections below compare the whole version against the shipped S1API '
-              f'line ({_code(context.mod_ref or "source")}): they map the porting scope and do '
-              'not shrink as the port branch progresses._', '']
+              f'_The sections below compare the whole version against {shipped}: they map the '
+              'porting scope and do not shrink as the port progresses._', '']
     lines += render_findings(config, context, update.cumulative, level)
     lines += ['### Checklist', '', *_checklist(config, update), '',
               'Do not infer a regression from this report alone. Checked items and the port '
@@ -1163,15 +1191,15 @@ def render_comment(config, update, build, level=0, reopened=False, first_on_defa
              '| | |', '|---|---|',
              f'| Archive change | [{context.parent[:12]} … {context.revision[:12]}]'
              f'({_compare_url(context)}) ({len(build.analysis.changes)} files) |',
-             f'| S1API source analysed | {_mod_source(context)} |']
-    lines += [f'| {SEVERITY_TITLE[s]} | {counts[i]} |' for i, s in enumerate(SEVERITIES)]
+             f'| {PROJECT} source analysed | {_mod_source(context)} |']
+    lines += [f'| {severity_title(s)} | {counts[i]} |' for i, s in enumerate(SEVERITIES)]
     lines.append('')
     if reopened:
-        lines += ['> [!WARNING]', f'> Reopened: this build likely breaks S1API code that was '
+        lines += ['> [!WARNING]', f'> Reopened: this build likely breaks {PROJECT} code that was '
                   f'already ported to {update.series}.', '']
     if first_on_default:
         lines += ['> [!IMPORTANT]', f'> {update.series} reached the default game branch '
-                  f'({_code(build.branch)}). Plan the stable S1API release (see the checklist).', '']
+                  f'({_code(build.branch)}). Plan the stable {PROJECT} release (see the checklist).', '']
     lines += render_findings(config, context, build.analysis, level, heading='####')
     lines += [f'_The issue body now holds the refreshed whole-{update.series} report._']
     return '\n'.join(lines)
@@ -1191,7 +1219,7 @@ def _fit(render, limit):
 def issue_title(update):
     breaking, review, _ = _impact_counts(update.cumulative)
     impact = (f'{breaking} likely breaking, {review} to review' if breaking or review
-              else 'no direct S1API impact detected')
+              else f'no direct {PROJECT} impact detected')
     latest = update.latest
     return f'Game update {update.series}: {impact} (latest {latest.name} on {latest.branch})'
 
@@ -1204,7 +1232,7 @@ def issue_labels(config, update):
 
 
 def comment_worthy(build):
-    """Version builds always notify; other archive commits only when they touch S1API."""
+    """Version builds always notify; other archive commits only when they touch the project."""
     return bool(build.label) or build.counts[0] or build.counts[1] or bool(build.analysis.focus)
 
 
@@ -1232,7 +1260,10 @@ def read_blobs(directory, specs):
 
 
 class ModSources:
-    """Indexes S1API source at named branches, fetched shallowly into a scratch repository."""
+    """Indexes project source at named branches, fetched shallowly into a scratch repository.
+
+    The empty ref names the checked-out working tree (the commit the workflow runs on).
+    """
 
     def __init__(self, config, repository, directory):
         self.config = config
@@ -1240,7 +1271,8 @@ class ModSources:
         self.directory = directory
         self.url = f'https://github.com/{repository}.git'
         self._indexes = {}
-        run('git', 'init', '--bare', directory)
+        if directory:
+            run('git', 'init', '--bare', directory)
 
     def branch_exists(self, ref):
         if not ref or not GIT_REF.fullmatch(ref):
@@ -1249,9 +1281,17 @@ class ModSources:
                         cwd=self.directory))
 
     def index(self, ref):
+        if ref not in self._indexes and not ref:
+            revision = os.environ.get('GITHUB_SHA') or run('git', 'rev-parse', 'HEAD', cwd=ROOT)
+            local = ModIndex.from_directory(ROOT, self.config['mod_sources'],
+                                            self.config['game_namespace'],
+                                            self.config.get('il2cpp_prefix', 'Il2Cpp'),
+                                            self.config.get('by_name_reflection_calls', ()))
+            local.revision = revision
+            self._indexes[ref] = local
         if ref not in self._indexes:
             if not GIT_REF.fullmatch(ref):
-                raise SystemExit(f'Invalid S1API branch name {ref!r}')
+                raise SystemExit(f'Invalid {PROJECT} branch name {ref!r}')
             run('git', 'fetch', '--no-tags', '--depth', '1', self.url,
                 f'+refs/heads/{ref}:refs/mod/{ref}', cwd=self.directory)
             revision = run('git', 'rev-parse', f'refs/mod/{ref}', cwd=self.directory)
@@ -1333,6 +1373,36 @@ def series_issues(config, issues):
     return result
 
 
+def legacy_issues(config, issues):
+    """Per-build issues from the previous watcher: ``[(issue, branch, revision)]``."""
+    if not LEGACY_MARKER_PREFIX:
+        return []
+    pattern = re.compile(rf'<!-- {re.escape(LEGACY_MARKER_PREFIX)}:{re.escape(config["repository"])}'
+                         r':([\w.-]+):([0-9a-f]{7,40}) -->')
+    result = []
+    for issue in sorted(issues, key=lambda issue: issue['number']):
+        match = pattern.search(issue.get('body') or '')
+        if match and _trusted(config, issue):
+            result.append((issue, match.group(1), match.group(2)))
+    return result
+
+
+def adopt_legacy(legacy, keys):
+    """Pick the legacy issue to turn into the version issue for builds ``keys``.
+
+    Returns ``(issue, announced build keys, other open legacy issues)``; the oldest open
+    issue is kept so its discussion stays in place.
+    """
+    matching = [(issue, f'{branch}:{revision}') for issue, branch, revision in legacy
+                if f'{branch}:{revision}' in keys]
+    if not matching:
+        return None, set(), []
+    open_issues = [issue for issue, _ in matching if issue.get('state') == 'open']
+    keep = (open_issues or [issue for issue, _ in matching])[0]
+    others = [issue for issue in open_issues if issue['number'] != keep['number']]
+    return keep, {key for _, key in matching}, others
+
+
 def sync_series(config, update, issue, github, dry_run, log=print):
     """Create or refresh one version's issue. Returns a short action description."""
     labels = issue_labels(config, update)
@@ -1351,8 +1421,8 @@ def sync_series(config, update, issue, github, dry_run, log=print):
     breaking_new = any(build.counts[0] for build in update.new)
     reopen = (issue.get('state') == 'closed' and breaking_new
               and config.get('reopen_on_breaking', True))
-    default_branches = {name for name, branch in config['branches'].items()
-                        if branch.get('channel') == 'default'}
+    default_branches = {name for name in config['branches']
+                        if _branch(config, name).get('channel') == 'default'}
     seen_default = any(build.branch in default_branches for build in update.tracked)
     posted = set()
     if not dry_run and update.new:
@@ -1363,7 +1433,7 @@ def sync_series(config, update, issue, github, dry_run, log=print):
     # Comments go first and are deduplicated by marker, so a failed body update is retried
     # on the next run without losing or repeating notifications.
     for build in update.new:
-        if not comment_worthy(build):
+        if not comment_worthy(build) or build.key in update.announced:
             continue
         first_default = build.branch in default_branches and not seen_default
         seen_default = seen_default or build.branch in default_branches
@@ -1388,11 +1458,29 @@ def sync_series(config, update, issue, github, dry_run, log=print):
         if missing:
             github.ensure_labels(missing)
             github.add_labels(number, missing)
+    for old in update.superseded:
+        log(json.dumps({'action': 'close superseded', 'issue': old['number'], 'into': number}))
+        if not dry_run:
+            github.comment(old['number'], f'Consolidated into #{number}, which now tracks every '
+                                          f'{update.series} build in one issue.')
+            github.update_issue(old['number'], {'state': 'closed', 'state_reason': 'not_planned'})
+    if update.announced:
+        return 'adopted'
     return 'reopened' if reopen else 'updated'
 
 
+def _branch(config, name):
+    settings = config['branches'][name]
+    return settings if isinstance(settings, dict) else {'baseline': settings}
+
+
+def _mod_ref(config, branch):
+    """Project branch analysed for an archive branch; '' is the checked-out source."""
+    return _branch(config, branch).get('mod_ref', '')
+
+
 def _baselines(config):
-    branches = {name: settings['baseline'] for name, settings in config['branches'].items()}
+    branches = {name: _branch(config, name)['baseline'] for name in config['branches']}
     only, start = os.environ.get('WATCH_BRANCH', '').strip(), os.environ.get('WATCH_FROM', '').strip()
     if only:
         if only not in branches:
@@ -1419,6 +1507,7 @@ def pending_builds(directory, branch, baseline, builds, inclusive=False):
 
 def main():
     config = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+    configure(config)
     repository = os.environ['GH_REPO']
     dry_run = os.environ.get('WATCH_DRY_RUN', 'true') != 'false'
     replay = bool(os.environ.get('WATCH_FROM', '').strip())
@@ -1433,7 +1522,9 @@ def main():
         run_url = (f'{os.environ.get("GITHUB_SERVER_URL", "https://github.com")}/'
                    f'{repository}/actions/runs/{os.environ["GITHUB_RUN_ID"]}')
     github = GitHub(repository)
-    existing = series_issues(config, github.issues())
+    issues = github.issues()
+    existing = series_issues(config, issues)
+    legacy = legacy_issues(config, issues)
     results = []
 
     with tempfile.TemporaryDirectory(prefix='s1api-archive-') as archive, \
@@ -1454,8 +1545,12 @@ def main():
 
         for series in sorted(pending, key=version_key):
             issue = existing.get(series)
-            tracked = []
-            if issue is not None and not replay:
+            tracked, announced, superseded = [], set(), []
+            if issue is None and legacy and not replay:
+                keys = {build.key for builds in histories.values() for build in builds
+                        if build.series == series}
+                issue, announced, superseded = adopt_legacy(legacy, keys)
+            if issue is not None and not replay and not announced:
                 tracked = parse_state(issue.get('body'))
                 if tracked is None:
                     raise SystemExit(f'Issue #{issue["number"]} for {series} has lost its state '
@@ -1467,7 +1562,7 @@ def main():
             port = config.get('port_branch', '').format(series=series)
             port = port if mods.branch_exists(port) else ''
             for build in new:
-                index = mods.index(override or port or config['branches'][build.branch]['mod_ref'])
+                index = mods.index(override or port or _mod_ref(config, build.branch))
                 build.analysis = analyze_range(config, archive, index, build.parent, build.revision)
                 build.counts = _impact_counts(build.analysis)
                 build.context = Context(config['repository'], build.branch, build.revision,
@@ -1478,14 +1573,14 @@ def main():
             if primary is None:
                 continue
             anchor, first, latest = series_bounds(histories[primary.branch], series)
-            index = mods.index(override or config['branches'][primary.branch]['mod_ref'])
+            index = mods.index(override or _mod_ref(config, primary.branch))
             anchor_revision = first.parent
             cumulative = analyze_range(config, archive, index, anchor_revision, latest.revision)
             context = Context(config['repository'], primary.branch, latest.revision,
                               anchor_revision, repository, index.revision, index.ref, run_url)
             update = SeriesUpdate(series, new, tracked, cumulative, context,
                                   anchor.label if anchor else '', port,
-                                  github.pull_for(port) if port else None)
+                                  github.pull_for(port) if port else None, announced, superseded)
             # Stage the artifacts first: a failed write leaves the issue untouched for a rerun.
             if report_dir:
                 folder = Path(report_dir)
