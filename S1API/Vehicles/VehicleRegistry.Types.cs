@@ -25,7 +25,8 @@ namespace S1API.Vehicles
         /// <param name="definition">The type to add.</param>
         /// <returns>
         /// False when the definition is invalid or its code is taken, or, with a world already loaded, when the type
-        /// could not be built (for example the code is used by a vanilla vehicle). The reason is logged as an error.
+        /// could not be built (for example the code is used by a vanilla vehicle) or added. The reason is logged as an
+        /// error. A type whose add threw stays registered and is retried on the next world load.
         /// </returns>
         public static bool RegisterType(VehicleTypeDefinition definition) => VehicleTypeRuntime.Register(definition);
 
@@ -33,7 +34,10 @@ namespace S1API.Vehicles
         /// True when a mod registered a type with this code and building it has not failed. Compared without case.
         /// </summary>
         /// <param name="code">The vehicle code to look up. Surrounding whitespace is ignored.</param>
-        /// <returns>False for a blank or unknown code, and for a type whose build failed.</returns>
+        /// <returns>
+        /// False for a blank or unknown code, for a type whose build failed, and for a type whose last add threw
+        /// until a later world load adds it.
+        /// </returns>
         public static bool IsTypeRegistered(string code) => VehicleTypeRuntime.IsRegistered(code);
 
         internal static void RaiseTypesRegistered()

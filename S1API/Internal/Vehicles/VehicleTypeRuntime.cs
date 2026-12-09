@@ -41,6 +41,7 @@ namespace S1API.Internal.Vehicles
             internal Action<GameObject>? OnBuild;
             internal GameObject? Template;
             internal bool Failed;
+            internal bool AddThrew;
             internal bool NotReadyWarned;
         }
 
@@ -111,7 +112,7 @@ namespace S1API.Internal.Vehicles
             if (string.IsNullOrWhiteSpace(code))
                 return false;
             Entry? entry = Find(code!.Trim());
-            return entry != null && !entry.Failed;
+            return entry != null && !entry.Failed && !entry.AddThrew;
         }
 
         /// <summary>
@@ -136,12 +137,15 @@ namespace S1API.Internal.Vehicles
                 {
                     if (!ApplyOne(manager, entry))
                         complete = false;
+                    entry.AddThrew = false;
                 }
                 catch (Exception ex)
                 {
-                    // Failed keeps IsTypeRegistered false, so the event below does not cover this type.
-                    entry.Failed = true;
-                    Fail($"Vehicle type '{entry.Code}' could not be added. {ex}");
+                    // Not Failed: the next VehicleManager.Awake retries (ApplyOne skips a prefab that is already
+                    // spawnable or listed), and IsTypeRegistered stays false until an add succeeds.
+                    entry.AddThrew = true;
+                    complete = false;
+                    Fail($"Vehicle type '{entry.Code}' could not be added; the next world load retries it. {ex}");
                 }
             }
 
