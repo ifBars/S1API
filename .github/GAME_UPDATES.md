@@ -5,11 +5,14 @@ builds into **one porting issue per game version**. Every `0.4.8fN` build on any
 watched archive branch belongs to the single `0.4.8` issue. A new f-bump never
 opens a new issue. It updates the existing one and adds a comment.
 
-The workflow is adapted from S1DedicatedServers' archive watcher, and the script is
-shared with it (`scripts/ci/game_update_watch.py` there): project name, markers and
-wording come from the config (`project`, `marker_prefix`, `legacy_marker_prefix`,
-`other_changes_hint`). Keep the two copies identical. It is static
-triage: it shows what in S1API probably needs to change, never whether S1API
+The workflow calls the shared
+[`ifBars/s1-game-update-watcher`](https://github.com/ifBars/s1-game-update-watcher)
+action at `@v1`, which S1DedicatedServers uses too. Engine fixes and tests live
+there; this repo keeps only the config. Project name, markers and wording come
+from the config (`project`, `marker_prefix`, `legacy_marker_prefix`,
+`other_changes_hint`). The watcher's tests include S1API's suite, run against a
+copy of this config (`tests/fixtures/s1api.json` there), so update that copy when
+a config change affects them. It is static triage: it shows what in S1API probably needs to change, never whether S1API
 works on a build.
 
 ## Lifecycle of a version issue
@@ -124,14 +127,12 @@ run, which writes nothing and leaves its output in the step summary and artifact
   without commenting. It doesn't record new builds or open issues; the next
   normal run does that. It can't be combined with `from_revision`.
 
-Locally, with an authenticated `gh` CLI:
+Locally, from the repo root with an authenticated `gh` CLI and a checkout of the
+watcher repo next to this one:
 
 ```sh
-python -m unittest discover -s .github/scripts/tests -v
 GH_REPO=ifBars/S1API WATCH_DRY_RUN=true WATCH_REPORT_DIR=game-update-reports \
-  python .github/scripts/game_update_watch.py
+  python ../s1-game-update-watcher/src/game_update_watch.py
 ```
 
-The tests also run on pull requests that touch the watcher. Fork pull requests
-never get write access. The tracking job runs only for scheduled and manual runs
-of `ifBars/S1API`.
+The tracking job runs only for scheduled and manual runs of `ifBars/S1API`.

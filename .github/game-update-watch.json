@@ -1,4 +1,6 @@
 {
+  "project": "S1API",
+  "marker_prefix": "s1api-game-update",
   "repository": "k073l/s1-codearchiver",
   "archive_root": "ScheduleOne-stripped",
   "game_namespace": "ScheduleOne",
