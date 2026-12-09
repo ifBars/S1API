@@ -44,6 +44,8 @@ namespace S1API.Internal.Lifecycle
                 return "the main menu was left meanwhile";
             if (hostOnly && now.IsLobbyClient)
                 return "the player is a lobby client now";
+            if (deferred.IsLobbyClient && !now.IsLobbyClient)
+                return "the player left the lobby meanwhile";
             return null;
         }
     }

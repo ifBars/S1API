@@ -115,7 +115,8 @@ namespace S1API.Internal.Patches
 
         /// <summary>
         /// Defers the load while a gate is closed. Returns true when the call was taken over. The loading screen
-        /// shows while it waits, and the resume drops the load when the load state changed meanwhile.
+        /// shows while it waits, and the resume drops the load when the load state changed meanwhile. The screen is
+        /// closed again when the load is dropped or the resumed call does not start loading.
         /// </summary>
         private static bool Defer(string what, S1Persistence.LoadManager loadManager, bool hostOnly, bool tutorial, Action resume)
         {
@@ -123,7 +124,17 @@ namespace S1API.Internal.Patches
             bool openedScreen = false;
             bool deferred = SaveLoadGates.TryDefer(
                 what,
-                resume,
+                () =>
+                {
+                    resume();
+                    // Vanilla returns without loading when it rejects the call (for example the save folder is gone);
+                    // a started load sets IsLoading at once. The screen opened for the wait would stay over the menu.
+                    if (openedScreen && !loadManager.IsLoading)
+                    {
+                        Logger.Warning($"Deferred {what} did not start a load, the loading screen is closed.");
+                        CloseLoadingScreen(loadManager);
+                    }
+                },
                 Time.realtimeSinceStartup,
                 () => LoadSnapshot.StaleReason(atDefer, Capture(loadManager), hostOnly),
                 () => { if (openedScreen) CloseLoadingScreen(loadManager); });

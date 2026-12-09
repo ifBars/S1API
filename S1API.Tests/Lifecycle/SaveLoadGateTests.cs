@@ -418,6 +418,14 @@ public sealed class SaveLoadGateTests : IDisposable
     }
 
     [Fact]
+    public void LeavingTheLobbyIsStaleForAClientJoin()
+    {
+        Assert.Equal("the player left the lobby meanwhile",
+            LoadSnapshot.StaleReason(State(lobbyClient: true), State(lobbyClient: false), hostOnly: false));
+        Assert.Null(LoadSnapshot.StaleReason(State(lobbyClient: false), State(lobbyClient: false), hostOnly: false));
+    }
+
+    [Fact]
     public void ClientJoinVanillaStartsFromARunningStateIsNotStale()
     {
         // LoadManager.ExitToMenu calls LoadAsClient while IsLoading is set; a join from inside a running game

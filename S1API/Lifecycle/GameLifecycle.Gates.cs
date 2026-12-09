@@ -52,8 +52,9 @@ namespace S1API.Lifecycle
         /// <remarks>
         /// A gate that throws is logged once per loaded game and treated as open. Patches of other mods on these two
         /// methods also run for the deferred call; they can check <c>__runOriginal</c> to see whether the load really
-        /// starts. When the resume finds that another load started, a game is loaded, the main menu was left, or the
-        /// player joined someone else's lobby (a hosted load only), the deferred load is dropped and a warning is logged.
+        /// starts. When the resume finds that another load started, a game is loaded, the main menu was left, the player
+        /// joined someone else's lobby (a hosted load only), or the player left the lobby they were a client of, the
+        /// deferred load is dropped and a warning is logged.
         /// </remarks>
         /// <example>
         /// <code>
