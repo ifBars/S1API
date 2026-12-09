@@ -43,6 +43,7 @@ public sealed class CustomizationShopsTests : IDisposable
         var category = typeof(S1UICustomization.CharacterCustomizationCategory);
         Assert.NotNull(category.GetMethod("Awake", flags, null, Type.EmptyTypes, null));
         Assert.NotNull(typeof(S1UICustomization.CharacterCustomizationOption).GetMethod("Awake", flags, null, Type.EmptyTypes, null));
+        Assert.NotNull(typeof(S1UICustomization.CharacterCustomizationUI).GetMethod("Awake", flags, null, Type.EmptyTypes, null));
         foreach (var name in new[] { "OptionSelected", "OptionDeselected", "OptionPurchased" })
             Assert.NotNull(category.GetMethod(name, flags, null, new[] { typeof(S1UICustomization.CharacterCustomizationOption) }, null));
     }
@@ -108,6 +109,34 @@ public sealed class CustomizationShopsTests : IDisposable
         using var second = CustomizationShops.AddOption(CustomizationShop.Tattoo, Spec(b));
 
         Assert.Equal(1, CustomizationShops.ActiveCountForTesting);
+    }
+
+    [Fact]
+    public void CategoryMissingFromTheShopWarnsOncePerShopAndCategory()
+    {
+        using var typo = CustomizationShops.AddOption(CustomizationShop.Tattoo, Spec("Chets", "a"));
+        using var sameTypo = CustomizationShops.AddOption(CustomizationShop.Tattoo, Spec("chets", "b"));
+        using var barber = CustomizationShops.AddOption(CustomizationShop.Barber, Spec("Chets", "c"));
+        var tattooCategories = new[] { "Chest", "Face", "Left Arm", "Right Arm" };
+
+        // A shop UI waking again (scene reload) must not repeat the warning.
+        Assert.True(CustomizationShops.WarnUnmatchedCategories(CustomizationShop.Tattoo, tattooCategories));
+        Assert.True(CustomizationShops.WarnUnmatchedCategories(CustomizationShop.Tattoo, tattooCategories));
+
+        var warning = Assert.Single(_log, l => l.Level == "warn");
+        Assert.Contains("Tattoo shop has no category 'Chets'", warning.Message);
+        Assert.Contains("Chest, Face, Left Arm, Right Arm", warning.Message);
+    }
+
+    [Fact]
+    public void CategoryInTheShopDoesNotWarn()
+    {
+        using var handle = CustomizationShops.AddOption(CustomizationShop.Tattoo, Spec("left_arm"));
+        using var other = CustomizationShops.AddOption(CustomizationShop.Tattoo, Spec("Chets", "other"));
+        var entry = CustomizationShops.EntriesFor(CustomizationShop.Tattoo)[0];
+
+        Assert.False(CustomizationShops.WarnUnmatchedCategories(CustomizationShop.Tattoo, new[] { "Chest", "Left Arm" }, entry));
+        Assert.DoesNotContain(_log, l => l.Level == "warn");
     }
 
     [Fact]

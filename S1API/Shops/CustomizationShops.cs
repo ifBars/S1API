@@ -18,6 +18,10 @@ namespace S1API.Shops
         private static readonly Log Logger = new Log("CustomizationShops");
         private static readonly List<Entry> Entries = new List<Entry>();
 
+        // "Shop/category key" pairs already reported as missing from their shop, so a wrong category name warns once
+        // per session instead of on every scene load.
+        private static readonly HashSet<string> WarnedUnmatchedCategories = new HashSet<string>();
+
         /// <summary>
         /// INTERNAL: Receives log lines (level "debug", "warn" or "error"; message) instead of the MelonLoader log in unit tests.
         /// </summary>
@@ -89,6 +93,33 @@ namespace S1API.Shops
         }
 
         /// <summary>
+        /// INTERNAL: Warns once per shop and category for each entry of <paramref name="shop"/> whose category is not
+        /// one of <paramref name="categoryNames"/> (the categories of a live shop UI).
+        /// </summary>
+        /// <param name="shop">The shop the UI belongs to.</param>
+        /// <param name="categoryNames">The category names of that UI.</param>
+        /// <param name="only">Checks only this entry instead of every entry of the shop.</param>
+        /// <returns>True if a checked entry matches no category.</returns>
+        internal static bool WarnUnmatchedCategories(CustomizationShop shop, IList<string> categoryNames, Entry? only = null)
+        {
+            var keys = new HashSet<string>();
+            foreach (var name in categoryNames)
+                keys.Add(KeyOf(name));
+
+            bool unmatched = false;
+            foreach (var entry in Entries)
+            {
+                if (entry.Shop != shop || (only != null && entry != only) || keys.Contains(entry.CategoryKey))
+                    continue;
+
+                unmatched = true;
+                if (WarnedUnmatchedCategories.Add(shop + "/" + entry.CategoryKey))
+                    Write("warn", $"Option '{entry.Label}' is not listed: the {shop} shop has no category '{entry.Category}'. Use the English category name ({string.Join(", ", categoryNames)}).");
+            }
+            return unmatched;
+        }
+
+        /// <summary>
         /// INTERNAL: Number of active entries (unit tests).
         /// </summary>
         internal static int ActiveCountForTesting => Entries.Count;
@@ -96,7 +127,11 @@ namespace S1API.Shops
         /// <summary>
         /// INTERNAL: Drops all entries (unit tests).
         /// </summary>
-        internal static void ResetForTesting() => Entries.Clear();
+        internal static void ResetForTesting()
+        {
+            Entries.Clear();
+            WarnedUnmatchedCategories.Clear();
+        }
 
         private static void Remove(Entry entry)
         {

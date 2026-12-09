@@ -16,6 +16,13 @@ namespace S1API.Internal.Patches
     [HarmonyPatch]
     internal static class CustomizationShopPatches
     {
+        // Shop UIs wake with the scene, long before their categories (those wake when first opened), so this is where
+        // a registered category the shop does not have is reported. BarbershopUI.Awake calls this base Awake.
+        [HarmonyPatch(typeof(S1UICustomization.CharacterCustomizationUI), "Awake")]
+        [HarmonyPostfix]
+        private static void ShopAwake_Postfix(S1UICustomization.CharacterCustomizationUI __instance) =>
+            CustomizationShopBuilder.OnShopAwake(__instance);
+
         [HarmonyPatch(typeof(S1UICustomization.CharacterCustomizationCategory), "Awake")]
         [HarmonyPrefix]
         private static void CategoryAwake_Prefix(S1UICustomization.CharacterCustomizationCategory __instance) =>

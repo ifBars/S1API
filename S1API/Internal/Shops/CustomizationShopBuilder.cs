@@ -42,6 +42,7 @@ namespace S1API.Internal.Shops
             new Dictionary<string, System.Reflection.MethodInfo?>();
 #endif
         private static readonly List<TrackedCategory> Categories = new List<TrackedCategory>();
+        private static readonly List<TrackedShop> Shops = new List<TrackedShop>();
         private static readonly List<BuiltOption> Built = new List<BuiltOption>();
 
         // Entry of every clone by option instance id, so the option's Awake postfix can restore the labels the
@@ -55,6 +56,13 @@ namespace S1API.Internal.Shops
             internal int InstanceId;
         }
 
+        private sealed class TrackedShop
+        {
+            internal CustomizationShop Shop;
+            internal S1UICustomization.CharacterCustomizationUI UI = null!;
+            internal int InstanceId;
+        }
+
         private sealed class BuiltOption
         {
             internal CustomizationShops.Entry Entry = null!;
@@ -62,6 +70,34 @@ namespace S1API.Internal.Shops
             internal int OptionId;
             internal S1UICustomization.CharacterCustomizationCategory Category = null!;
             internal S1UICustomization.CharacterCustomizationOption Option = null!;
+        }
+
+        /// <summary>
+        /// Runs after a shop UI's Awake: tracks the shop and warns about registered options whose category it does
+        /// not have. The categories themselves wake later, when the player first opens them.
+        /// </summary>
+        internal static void OnShopAwake(S1UICustomization.CharacterCustomizationUI ui)
+        {
+            try
+            {
+                if (ui == null)
+                    return;
+
+                CustomizationShop? shop = ResolveShop(ui);
+                if (shop == null)
+                    return;
+
+                Prune();
+                int id = ui.GetInstanceID();
+                if (!Shops.Exists(s => s.InstanceId == id))
+                    Shops.Add(new TrackedShop { Shop = shop.Value, UI = ui, InstanceId = id });
+
+                CustomizationShops.WarnUnmatchedCategories(shop.Value, CategoryNames(ui));
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Failed to check the categories of a customization shop: {ex}");
+            }
         }
 
         /// <summary>
@@ -151,7 +187,7 @@ namespace S1API.Internal.Shops
                     }
                 }
 
-                if (added == 0)
+                if (added == 0 && !WarnIfLiveShopLacksCategory(entry))
                     Logger.Debug($"Option '{entry.Label}' will be listed when the {entry.Shop} shop builds category '{entry.Category}'.");
             }
             catch (Exception ex)
@@ -195,13 +231,36 @@ namespace S1API.Internal.Shops
             }
         }
 
-        private static CustomizationShop? ResolveShop(S1UICustomization.CharacterCustomizationCategory category)
+        // Also resolves a shop UI itself: GetComponentInParent includes the component's own object.
+        private static CustomizationShop? ResolveShop(Component component)
         {
-            if (category.GetComponentInParent<S1UICustomization.TattooShopUI>() != null)
+            if (component.GetComponentInParent<S1UICustomization.TattooShopUI>() != null)
                 return CustomizationShop.Tattoo;
-            if (category.GetComponentInParent<S1UICustomization.BarbershopUI>() != null)
+            if (component.GetComponentInParent<S1UICustomization.BarbershopUI>() != null)
                 return CustomizationShop.Barber;
             return null;
+        }
+
+        // A shop that is already awake will not wake again this scene, so an entry registered late is checked here.
+        private static bool WarnIfLiveShopLacksCategory(CustomizationShops.Entry entry)
+        {
+            foreach (var tracked in Shops)
+            {
+                if (tracked.Shop == entry.Shop && tracked.UI != null
+                    && CustomizationShops.WarnUnmatchedCategories(entry.Shop, CategoryNames(tracked.UI), entry))
+                    return true;
+            }
+            return false;
+        }
+
+        private static List<string> CategoryNames(S1UICustomization.CharacterCustomizationUI ui)
+        {
+            var names = new List<string>();
+            var categories = ui.GetComponentsInChildren<S1UICustomization.CharacterCustomizationCategory>(true);
+            for (int i = 0; i < categories.Length; i++)
+                if (categories[i] != null)
+                    names.Add(categories[i].CategoryName);
+            return names;
         }
 
         // The barbershop only applies the hair style and beard categories to the appearance; an option anywhere else
@@ -235,6 +294,7 @@ namespace S1API.Internal.Shops
         private static void Prune()
         {
             Categories.RemoveAll(c => c.Category == null);
+            Shops.RemoveAll(s => s.UI == null);
             foreach (var built in Built)
                 if (built.Option == null)
                     LabelEntries.Remove(built.OptionId);

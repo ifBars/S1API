@@ -6,9 +6,14 @@ namespace S1API.Shops
     public sealed class CustomizationOptionSpec
     {
         /// <summary>
-        /// Name of the shop category to list the option in, as the shop shows it (for example "Chest").
-        /// Compared ignoring case, spaces and underscores. Required.
+        /// English name of the shop category to list the option in, as the English shop shows it (for example
+        /// "Chest", "Left Arm" or "Hair Style"). Compared ignoring case, spaces and underscores. Required.
         /// </summary>
+        /// <remarks>
+        /// Always pass the English name. Game 0.4.8 localizes the category names the shop shows, so how the name is
+        /// matched may change there, but this property keeps taking the English name. A name the shop does not have
+        /// is reported with one warning when the shop loads, and the option is not listed.
+        /// </remarks>
         public string Category { get; set; } = string.Empty;
 
         /// <summary>
