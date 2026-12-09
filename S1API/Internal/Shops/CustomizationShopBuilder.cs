@@ -267,8 +267,15 @@ namespace S1API.Internal.Shops
         // would charge the player and change nothing.
         private static bool IsAppliedBarberCategory(S1UICustomization.CharacterCustomizationCategory category)
         {
-            var ui = category.GetComponentInParent<S1UICustomization.BarbershopUI>(true);
-            return ui != null && (category == ui.HairStyleCategory || category == ui.BeardCategory);
+            // Walks the parents by hand instead of GetComponentInParent<T>(includeInactive: true): on 0.4.7f12 IL2CPP that
+            // overload throws a VerificationException from Il2CppObjectBase.Cast. GetComponent also finds inactive objects.
+            for (var parent = category.transform; parent != null; parent = parent.parent)
+            {
+                var ui = parent.GetComponent<S1UICustomization.BarbershopUI>();
+                if (ui != null)
+                    return category == ui.HairStyleCategory || category == ui.BeardCategory;
+            }
+            return false;
         }
 
         private static bool CategoryMatches(S1UICustomization.CharacterCustomizationCategory category, CustomizationShops.Entry entry) =>
