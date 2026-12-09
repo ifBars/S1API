@@ -1,0 +1,108 @@
+{
+  "repository": "k073l/s1-codearchiver",
+  "archive_root": "ScheduleOne-stripped",
+  "game_namespace": "ScheduleOne",
+  "il2cpp_prefix": "Il2Cpp",
+  "branches": {
+    "alternate": {
+      "baseline": "314b7e2f97c134e1abbbfdbc4d8bd2af2e76be6e",
+      "mod_ref": "stable",
+      "channel": "default"
+    },
+    "alternate-beta": {
+      "baseline": "9011807297d284945b69c98e188da6982428f42c",
+      "mod_ref": "beta",
+      "channel": "beta"
+    }
+  },
+  "port_branch": "feat/game-{series}-port",
+  "mod_sources": [
+    "S1API"
+  ],
+  "by_name_reflection_calls": [
+    "TryGetFieldOrProperty",
+    "TrySetFieldOrProperty",
+    "TryGetStaticFieldOrProperty",
+    "TrySetStaticFieldOrProperty"
+  ],
+  "trusted_authors": [
+    "github-actions[bot]"
+  ],
+  "labels": [
+    "game update"
+  ],
+  "breaking_label": "game update: breaking",
+  "reopen_on_breaking": true,
+  "focus_areas": [
+    {
+      "name": "Dialogue and messaging",
+      "paths": [
+        "ScheduleOne-stripped/Dialogue/*",
+        "ScheduleOne-stripped/Messaging/*",
+        "ScheduleOne-stripped/UI/Phone/*"
+      ],
+      "notes": "Custom NPC dialogue, responses, phone conversations and phone apps. Dialogue and message text is resolved at runtime, so the compiler cannot catch renamed keys or fields.",
+      "checks": [
+        "On both runtimes: a custom NPC dialogue line survives `DialogueHandler.Initialize`, response callbacks fire (including responses loaded from a save), and a custom phone app opens."
+      ]
+    },
+    {
+      "name": "Save and load",
+      "paths": [
+        "ScheduleOne-stripped/Persistence/*"
+      ],
+      "notes": "S1API saveables, custom NPC save folders, quest data and the load lifecycle events depend on persistence internals.",
+      "checks": [
+        "On both runtimes: load a save made on the previous game version with S1API saveables and custom NPCs, save, reload, and confirm the data survives."
+      ]
+    },
+    {
+      "name": "Localization",
+      "paths": [
+        "ScheduleOne-stripped/Localization/*"
+      ],
+      "notes": "Since 0.4.8, display text goes through Unity Localization. S1API returns its own text unchanged in every language.",
+      "checks": [
+        "Switch the game language: S1API-provided item, quest and NPC text still shows, and vanilla text still follows the language."
+      ]
+    },
+    {
+      "name": "NPCs, dealers and suppliers",
+      "paths": [
+        "ScheduleOne-stripped/NPCs/*",
+        "ScheduleOne-stripped/Economy/*"
+      ],
+      "notes": "Custom NPC prefabs, contacts, portraits, dealers, suppliers and customers.",
+      "checks": [
+        "On both runtimes: custom NPCs spawn with names and portraits, custom dealers can be recruited, and supplier deliveries arrive."
+      ]
+    },
+    {
+      "name": "Items, products and shops",
+      "paths": [
+        "ScheduleOne-stripped/ItemFramework/*",
+        "ScheduleOne-stripped/Product/*",
+        "ScheduleOne-stripped/UI/Shop/*",
+        "ScheduleOne-stripped/Delivery/*"
+      ],
+      "notes": "Item and product definitions, generated mixes, shop listings and delivery shops.",
+      "checks": [
+        "On both runtimes: register a custom item and create a custom product mix; both survive a reload and show in shops and the delivery app."
+      ]
+    }
+  ],
+  "checklist": [
+    "Refresh the private Mono and IL2CPP beta assembly branches to the latest {series} build and rerun `assembly-cache.yml`; record the build IDs.",
+    "Create `{port_branch}` from `beta` and open its pull request into `beta`; target follow-up PRs at the port branch and add the `beta` label to those that need beta assemblies. The IL2CPP build check does not run for PRs into the port branch, so the port PR into `beta` is the IL2CPP validation gate.",
+    "Resolve every 🔴 item in both the `MONOMELON` and `IL2CPPMELON` code paths. String-based Harmony targets and reflection names fail at runtime, not at build time.",
+    "Review 🟠 items; record a change or a no-change rationale for each in the port notes.",
+    "Check that every name-based Harmony target still resolves to exactly one method, and scan IL2CPP patch targets for identical-code folding.",
+    "Keep the public API source- and binary-compatible: mark replaced members `[Obsolete]` instead of removing them, and keep the API compatibility check green.",
+    "Unit tests pass on Mono and IL2CPP against the {series} assemblies.",
+    "In-game smoke on both runtimes, loading a save from the previous game version; record what was and was not checked.",
+    "Skim *Other archive changes* and the new game files for systems S1API could wrap; open feature issues for them.",
+    "Publish an `X.Y.Z-beta.N` prerelease from `beta`.",
+    "When {series} reaches the default game branch (`alternate`): refresh the main assembly branches, merge the port into `stable` and release it following VERSIONING.md.",
+    "Advance the archive baselines in `.github/game-update-watch.json` in a reviewed PR once the version is accounted for."
+  ]
+}

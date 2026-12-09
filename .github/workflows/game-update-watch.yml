@@ -1,0 +1,101 @@
+name: Track Game Updates
+
+# One issue per Schedule I version (for example 0.4.8). New builds of that version
+# (0.4.8f4, f5, ...) refresh the issue and add a comment instead of opening new
+# issues. See .github/GAME_UPDATES.md.
+
+on:
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report without creating, updating or commenting on issues'
+        type: boolean
+        default: true
+      branch:
+        description: 'Only inspect this archive branch (blank for all configured branches)'
+        type: string
+        default: ''
+      from_revision:
+        description: 'Dry runs only: replay from this archive revision, inclusive (requires branch)'
+        type: string
+        default: ''
+      mod_ref:
+        description: 'Dry runs only: analyse this S1API branch instead of the configured ones'
+        type: string
+        default: ''
+      refresh:
+        description: 'Re-render existing version issues against current S1API source'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/game-update-watch.json
+      - .github/scripts/game_update_watch.py
+      - .github/scripts/tests/test_game_update_watch.py
+      - .github/workflows/game-update-watch.yml
+  push:
+    branches: [stable]
+    paths:
+      - .github/game-update-watch.json
+      - .github/scripts/game_update_watch.py
+      - .github/scripts/tests/test_game_update_watch.py
+      - .github/workflows/game-update-watch.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-update-watch-${{ github.event_name == 'pull_request' && github.ref || 'issues' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test the game update watcher
+        run: python -m unittest discover -s .github/scripts/tests -v
+
+  watch:
+    needs: test
+    if: github.repository == 'ifBars/S1API' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Track game versions against S1API usage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WATCH_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          WATCH_BRANCH: ${{ inputs.branch }}
+          WATCH_FROM: ${{ inputs.from_revision }}
+          WATCH_MOD_REF: ${{ inputs.mod_ref }}
+          WATCH_REFRESH: ${{ inputs.refresh && 'true' || 'false' }}
+          WATCH_REPORT_DIR: ${{ runner.temp }}/game-update-reports
+        run: python .github/scripts/game_update_watch.py
+      - name: Upload full reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-update-reports
+          path: ${{ runner.temp }}/game-update-reports
+          if-no-files-found: ignore
+          retention-days: 90
