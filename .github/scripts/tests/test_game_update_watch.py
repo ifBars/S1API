@@ -226,6 +226,9 @@ internal static class SavePatches
         self.assertEqual(['Awake'], report.patched_members)
         removed = watch.MemberChange('Awake', 'removed', ['private void Awake(string key)'], [])
         self.assertEqual('breaking', watch.assess(type_change(members=[removed]), mods).severity)
+        generic = source.replace('typeof(string)', 'typeof(System.Collections.Generic.List<int>)')
+        mods = index({'S1API/Internal/Patches/SavePatches.cs': generic})
+        self.assertEqual('review', watch.assess(type_change(members=[overload]), mods).severity)
 
     def test_additions_only_are_info_and_removed_types_breaking(self):
         change = type_change(members=[watch.MemberChange('Clear', 'added', [], ['public void Clear()'])])
@@ -589,7 +592,7 @@ class WorkflowTests(unittest.TestCase):
                 patch.object(watch, 'ModSources'), \
                 patch.object(watch, 'run', return_value=''), \
                 patch.object(watch, 'history', return_value=history), \
-                patch.object(watch, 'analyze_range', return_value=analysis()), \
+                patch.object(watch, 'analyze_range', return_value=analysis()) as analyze, \
                 patch.object(watch, 'pending_builds', return_value=[f4, f9]), \
                 patch.object(watch, 'sync_series', return_value='updated') as sync:
             watch.main()
@@ -597,6 +600,9 @@ class WorkflowTests(unittest.TestCase):
         synced = call.args[1]
         self.assertEqual(('0.4.8', []), (synced.series, synced.new))
         self.assertEqual(['0.4.8f3'], [b.label for b in synced.builds])
+        # The whole-version report ends at the recorded build, not at the pending f4.
+        self.assertEqual('a3' * 20, analyze.call_args.args[-1])
+        self.assertEqual('a3' * 20, synced.context.revision)
 
     def test_lost_state_marker_fails_instead_of_reposting(self):
         issue = {'number': 5, 'state': 'open', 'user': BOT,

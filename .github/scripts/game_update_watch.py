@@ -422,6 +422,7 @@ _CODE_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/', re.S)
 _STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 _HARMONY_ATTRIBUTE = re.compile(r'\bHarmonyPatch\b(?:\s*\(((?:[^()]|\([^()]*\))*)\))?')
 _TYPEOF = re.compile(r'typeof\(\s*([\w.:]+)\s*\)')
+_ANY_TYPEOF = re.compile(r'\btypeof\s*\(')  # also generic types such as typeof(List<T>)
 _NAMEOF = re.compile(r'nameof\(\s*([\w.:]+)\.(\w+)\s*\)')
 _MEMBER_ARG = re.compile(r'"(\w+)"|nameof\(\s*[\w.:]+\.(\w+)\s*\)')
 _TYPED_LOOKUP = re.compile(
@@ -499,7 +500,7 @@ class _ModFile:
             # Parameter types after the member name select one overload, so a new overload
             # cannot make the patch ambiguous.
             rest = scope[member.end():] if member else ''
-            kind = 'harmony-signature' if name and _TYPEOF.search(rest) else 'harmony'
+            kind = 'harmony-signature' if name and _ANY_TYPEOF.search(rest) else 'harmony'
             if patched:
                 target = patched.group(1)
                 self.typed.add((target, name, kind) if name else (target, None, 'harmony'))
@@ -1628,11 +1629,13 @@ def main():
             primary = newest_build(tracked + new, histories)
             if primary is None:
                 continue
-            anchor, first, latest = series_bounds(histories[primary.branch], series)
+            # End at the newest recorded or new build, not the branch tip: a refresh must
+            # not report pending builds it has not recorded.
+            anchor, first, _ = series_bounds(histories[primary.branch], series)
             index = mods.index(override or _mod_ref(config, primary.branch))
             anchor_revision = first.parent
-            cumulative = analyze_range(config, archive, index, anchor_revision, latest.revision)
-            context = Context(config['repository'], primary.branch, latest.revision,
+            cumulative = analyze_range(config, archive, index, anchor_revision, primary.revision)
+            context = Context(config['repository'], primary.branch, primary.revision,
                               anchor_revision, repository, index.revision, index.ref, run_url)
             update = SeriesUpdate(series, new, tracked, cumulative, context,
                                   anchor.label if anchor else '', port,

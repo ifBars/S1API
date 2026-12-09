@@ -29,8 +29,10 @@ works on a build.
      (`reopen_on_breaking`). Otherwise a closed issue stays closed and still gets
      the comment.
 3. **First build of the version on `alternate`** (the default game branch): the
-   comment calls out that the stable S1API release is due, and the issue body keeps
-   that reminder from then on.
+   issue body shows that the stable S1API release is due and keeps that reminder
+   from then on. When the issue already exists, that build's comment says so too.
+   When the issue is created with that build, there is no comment; the reminder is
+   only in the body.
 
 Archive commits that aren't version updates join the running version. They get a
 comment only when they touch S1API.
@@ -72,7 +74,8 @@ The usage index understands S1API's conventions:
   ScheduleOne.Persistence;` then `S1Persistence.LoadManager`, and the
   `Il2CppScheduleOne` twins);
 - Harmony attributes, `___field` injections, typed `AccessTools`/`GetMethod`
-  lookups and `nameof`. A Harmony target that lists parameter types selects one
+  lookups and `nameof`. A Harmony target that lists parameter types (any
+  `typeof(...)` after the member name, generic ones included) selects one
   overload, so a new overload does not make it 🔴;
 - by-name `ReflectionUtils.Try{Get,Set}[Static]FieldOrProperty(obj, "name")`
   calls (`by_name_reflection_calls`). The receiver's type isn't known statically,
