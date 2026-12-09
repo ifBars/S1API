@@ -93,7 +93,7 @@
   ],
   "checklist": [
     "Refresh the private Mono and IL2CPP beta assembly branches to the latest {series} build and rerun `assembly-cache.yml`; record the build IDs.",
-    "Create `{port_branch}` from `beta` and open its pull request into `beta`; target follow-up PRs at the port branch.",
+    "Create `{port_branch}` from `beta` and open its pull request into `beta`; target follow-up PRs at the port branch and add the `beta` label to those that need beta assemblies. The IL2CPP build check does not run for PRs into the port branch, so the port PR into `beta` is the IL2CPP validation gate.",
     "Resolve every 🔴 item in both the `MONOMELON` and `IL2CPPMELON` code paths. String-based Harmony targets and reflection names fail at runtime, not at build time.",
     "Review 🟠 items; record a change or a no-change rationale for each in the port notes.",
     "Check that every name-based Harmony target still resolves to exactly one method, and scan IL2CPP patch targets for identical-code folding.",

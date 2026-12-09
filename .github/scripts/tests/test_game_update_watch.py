@@ -204,6 +204,29 @@ class AssessmentTests(unittest.TestCase):
         mods = index({'S1API/Entities/NPCDialogue.cs': WRAPPER})
         self.assertEqual('review', watch.assess(type_change(members=[overload]), mods).severity)
 
+    def test_overload_addition_does_not_break_signature_specific_patches(self):
+        source = '''using HarmonyLib;
+using S1Dialogue = ScheduleOne.Dialogue;
+[HarmonyPatch]
+internal static class SavePatches
+{
+    [HarmonyPatch(typeof(S1Dialogue.DialogueHandler), "Awake", new Type[] { typeof(string) })]
+    [HarmonyPostfix]
+    private static void Postfix() { }
+}
+'''
+        mods = index({'S1API/Internal/Patches/SavePatches.cs': source})
+        uses = mods.files[0].uses(type_change())
+        self.assertEqual({('harmony-signature', 'Awake')}, {(u.kind, u.member) for u in uses
+                                                             if u.kind in watch.HARMONY_KINDS})
+        self.assertTrue(mods.files[0].patches(type_change()))
+        overload = watch.MemberChange('Awake', 'overload added', [], ['private void Awake(bool late)'])
+        report = watch.assess(type_change(members=[overload]), mods)
+        self.assertEqual('review', report.severity)
+        self.assertEqual(['Awake'], report.patched_members)
+        removed = watch.MemberChange('Awake', 'removed', ['private void Awake(string key)'], [])
+        self.assertEqual('breaking', watch.assess(type_change(members=[removed]), mods).severity)
+
     def test_additions_only_are_info_and_removed_types_breaking(self):
         change = type_change(members=[watch.MemberChange('Clear', 'added', [], ['public void Clear()'])])
         self.assertEqual('info', watch.assess(change, index({'S1API/Entities/NPCDialogue.cs': WRAPPER})).severity)
@@ -250,14 +273,37 @@ class SeriesTests(unittest.TestCase):
 
     def test_replay_includes_the_named_revision(self):
         calls = []
+        full = 'abc1234' + '0' * 33
 
         def git(*args, **kwargs):
             calls.append(args)
-            return ''
+            return full if 'rev-parse' in args else ''
+        builds = [watch.Build('alternate', full, 'p', 'd', '0.4.8f3', '0.4.8')]
         with patch.object(watch, 'run', side_effect=git):
-            watch.pending_builds('unused', 'alternate', 'abc1234', [])
-            watch.pending_builds('unused', 'alternate', 'abc1234', [], inclusive=True)
+            watch.pending_builds('unused', 'alternate', 'abc1234', builds)
+            watch.pending_builds('unused', 'alternate', 'abc1234', builds, inclusive=True)
         self.assertEqual(['abc1234', 'abc1234^@'], [args[-1] for args in calls if 'rev-list' in args])
+
+    def test_replay_rejects_a_revision_off_the_first_parent_history(self):
+        def git(*args, **kwargs):
+            return 'f' * 40 if 'rev-parse' in args else ''
+        builds = [watch.Build('alternate', 'a' * 40, 'p', 'd', '0.4.8f3', '0.4.8')]
+        with patch.object(watch, 'run', side_effect=git), self.assertRaises(SystemExit):
+            watch.pending_builds('unused', 'alternate', 'fffffff', builds, inclusive=True)
+
+    def test_newest_build_ignores_branch_order(self):
+        beta = [watch.Build('alternate-beta', 'b6', 'b5', '2026-12-06', '0.4.8f6', '0.4.8')]
+        live = [watch.Build('alternate', 'l7', 'l6', '2026-12-05', '0.4.8f7', '0.4.8'),
+                watch.Build('alternate', 'l8', 'l7', '2026-12-07', '', '0.4.8')]
+        histories = {'alternate': live, 'alternate-beta': beta}
+        self.assertEqual('l7', watch.newest_build([live[0], beta[0]], histories).revision)
+        self.assertEqual('l7', watch.newest_build([beta[0], live[0]], histories).revision)
+        # An unlabelled archive commit inherits its branch's build number.
+        self.assertEqual('l8', watch.newest_build([beta[0], live[1]], histories).revision)
+        same = watch.Build('alternate', 'l6', 'l5', '2026-12-06', '0.4.8f6', '0.4.8')
+        histories['alternate'] = [same]
+        self.assertEqual('b6', watch.newest_build([same, beta[0]], histories).revision)
+        self.assertIsNone(watch.newest_build([beta[0]], {}))
 
     def test_baseline_overrides_are_validated(self):
         with patch.dict(os.environ, {'WATCH_BRANCH': 'alternate', 'WATCH_FROM': 'abc1234'}):
@@ -270,15 +316,23 @@ class SeriesTests(unittest.TestCase):
 
 
 class FakeGitHub:
-    def __init__(self, comments=()):
+    def __init__(self, comments=(), current=None, fail=()):
         self.calls = []
         self._comments = list(comments)
+        self._current = current
+        self._fail = set(fail)
 
     def comments(self, number):
         return self._comments
 
+    def issue(self, number):
+        self.calls.append(('issue', number))
+        return self._current
+
     def __getattr__(self, name):
         def record(*args):
+            if name in self._fail:
+                raise subprocess.CalledProcessError(1, name)
             self.calls.append((name,) + args)
             return {'number': 1}
         return record
@@ -360,6 +414,38 @@ class IssueLifecycleTests(unittest.TestCase):
         self.assertEqual([('add_labels', 7, ['game update: breaking'])], github.named('add_labels'))
         self.assertNotIn('labels', github.named('update_issue')[0][2])
 
+    def test_labels_are_applied_before_the_builds_are_recorded(self):
+        issue = issue_for(update([self.f3]))
+        issue['labels'] = [{'name': 'game update'}]
+        github = FakeGitHub()
+        watch.sync_series(CONFIG, update([self.f4], watch.parse_state(issue['body'])), issue, github,
+                          False, self.quiet)
+        names = [call[0] for call in github.calls]
+        self.assertLess(names.index('add_labels'), names.index('update_issue'))
+        github = FakeGitHub(fail={'add_labels'})
+        with self.assertRaises(subprocess.CalledProcessError):
+            watch.sync_series(CONFIG, update([self.f4], watch.parse_state(issue['body'])), issue,
+                              github, False, self.quiet)
+        self.assertEqual([], github.named('update_issue'))
+
+    def test_edits_made_during_analysis_are_reread(self):
+        issue = issue_for(update([self.f3]))
+        item = '- [ ] Publish an `X.Y.Z-beta.N` prerelease from `beta`.'
+        current = dict(issue, body=issue['body'].replace(item, item.replace('[ ]', '[x]')))
+        github = FakeGitHub(current=current)
+        watch.sync_series(CONFIG, update([self.f4], watch.parse_state(issue['body'])), issue, github,
+                          False, self.quiet)
+        self.assertIn(item.replace('[ ]', '[x]'), github.named('update_issue')[0][2]['body'])
+
+    def test_port_notes_are_never_truncated(self):
+        issue = issue_for(update([self.f3]))
+        issue['body'] = issue['body'].replace(watch.DEFAULT_NOTES, 'n' * watch.ISSUE_BODY_LIMIT)
+        github = FakeGitHub()
+        result = watch.sync_series(CONFIG, update([self.f4], watch.parse_state(issue['body'])), issue,
+                                   github, False, self.quiet)
+        self.assertTrue(result.startswith('skipped'))
+        self.assertEqual([], github.named('update_issue'))
+
     def test_comment_is_not_repeated_after_a_failed_body_update(self):
         issue = issue_for(update([self.f3]))
         posted = {'user': BOT, 'body': watch.build_marker('alternate-beta', 'a4' * 20) + '\nold'}
@@ -392,6 +478,15 @@ class IssueLifecycleTests(unittest.TestCase):
         watch.sync_series(CONFIG, update([live], watch.parse_state(issue['body'])), issue, github,
                           False, self.quiet)
         self.assertIn('reached the default game branch', github.named('comment')[0][2])
+
+    def test_new_issue_with_a_default_branch_build_calls_for_a_release(self):
+        live = build('0.4.8f7', 'b7' * 20, 'b6' * 20, branch='alternate')
+        github = FakeGitHub()
+        watch.sync_series(CONFIG, update([self.f3, live]), None, github, False, self.quiet)
+        self.assertIn('reached the default game branch', github.named('create_issue')[0][1]['body'])
+        github = FakeGitHub()
+        watch.sync_series(CONFIG, update([self.f3]), None, github, False, self.quiet)
+        self.assertNotIn('reached the default game branch', github.named('create_issue')[0][1]['body'])
 
     def test_quiet_tooling_commit_updates_state_without_comment(self):
         issue = issue_for(update([self.f3]))
@@ -470,10 +565,38 @@ class IssueLifecycleTests(unittest.TestCase):
 class WorkflowTests(unittest.TestCase):
     def test_writes_are_limited_to_the_scheduled_upstream_job(self):
         workflow = (ROOT / '.github/workflows/game-update-watch.yml').read_text(encoding='utf-8')
-        self.assertIn("github.repository == 'ifBars/S1API'", workflow)
+        self.assertIn("if: github.repository == 'ifBars/S1API' && (github.event_name == 'schedule' "
+                      "|| github.event_name == 'workflow_dispatch')", workflow)
         self.assertIn('needs: test', workflow)
         self.assertIn('persist-credentials: false', workflow)
         self.assertNotIn('pull_request_target', workflow)
+
+    def test_refresh_rerenders_without_recording_pending_builds(self):
+        f3 = build('0.4.8f3', 'a3' * 20, 'a2' * 20)
+        issue = issue_for(update([f3]))
+        f4 = watch.Build('alternate-beta', 'a4' * 20, 'a3' * 20, '2026-12-04', '0.4.8f4', '0.4.8')
+        f9 = watch.Build('alternate-beta', 'c1' * 20, 'a4' * 20, '2026-12-09', '0.4.9f1', '0.4.9')
+        history = [watch.Build('alternate-beta', 'a3' * 20, 'a2' * 20, '2026-12-03', '0.4.8f3',
+                               '0.4.8'), f4, f9]
+        with tempfile.TemporaryDirectory() as reports, \
+                patch.dict(os.environ, {'GH_REPO': 'owner/S1API', 'WATCH_DRY_RUN': 'true',
+                                        'WATCH_BRANCH': 'alternate-beta', 'WATCH_FROM': '',
+                                        'WATCH_REFRESH': 'true', 'WATCH_MOD_REF': '',
+                                        'WATCH_REPORT_DIR': reports}), \
+                patch('builtins.print'), \
+                patch.object(watch.GitHub, 'issues', return_value=[issue]), \
+                patch.object(watch.GitHub, 'pull_for', return_value=None), \
+                patch.object(watch, 'ModSources'), \
+                patch.object(watch, 'run', return_value=''), \
+                patch.object(watch, 'history', return_value=history), \
+                patch.object(watch, 'analyze_range', return_value=analysis()), \
+                patch.object(watch, 'pending_builds', return_value=[f4, f9]), \
+                patch.object(watch, 'sync_series', return_value='updated') as sync:
+            watch.main()
+        (call,) = sync.call_args_list
+        synced = call.args[1]
+        self.assertEqual(('0.4.8', []), (synced.series, synced.new))
+        self.assertEqual(['0.4.8f3'], [b.label for b in synced.builds])
 
     def test_lost_state_marker_fails_instead_of_reposting(self):
         issue = {'number': 5, 'state': 'open', 'user': BOT,
