@@ -37,7 +37,7 @@ namespace S1API.PhoneApp
     /// This class provides an extensible framework for defining application behaviors, user interface elements,
     /// and registration mechanics for integration into the phone's ecosystem.
     /// </remarks>
-    public abstract class PhoneApp : Registerable
+    public abstract partial class PhoneApp : Registerable
     {
         /// <summary>
         /// Logger instance used for logging messages, warnings, or errors
@@ -68,6 +68,11 @@ namespace S1API.PhoneApp
         /// Cached reference to the icon <see cref="Image"/> component for quick sprite updates.
         /// </summary>
         private Image? _iconImage;
+
+        /// <summary>
+        /// The home screen icon this app created, removed with the app.
+        /// </summary>
+        private GameObject? _iconObject;
         
         /// <summary>
         /// If set before the icon exists, this sprite will be applied once the icon spawns.
@@ -176,7 +181,8 @@ namespace S1API.PhoneApp
         /// </summary>
         protected override void OnCreated()
         {
-            PhoneAppRegistry.Register(this);
+            if (!PhoneAppRegistry.RegisteredApps.Contains(this))
+                PhoneAppRegistry.Register(this);
             ExternalAppCatalog.Register(ExternalAppFamily.Phone, this, () => AppName, () => AppTitle,
                 ResolveExternalIcon);
         }
@@ -205,11 +211,21 @@ namespace S1API.PhoneApp
 
             if (_appPanel != null)
             {
+                // Object.Destroy runs at the end of the frame. Until then the panel must neither be found by name
+                // by a new build of this app nor tear that build down from its button handler.
+                var handler = _appPanel.GetComponent<PhoneAppButtonHandler>();
+                if (handler != null)
+                    handler.phoneApp = null;
+                _appPanel.name = AppName + " (removed)";
                 Object.Destroy(_appPanel);
                 _appPanel = null;
             }
 
             _appContainer = null;
+
+            if (_iconObject != null)
+                Object.Destroy(_iconObject);
+            _iconObject = null;
 
             _iconModified = false;
             _iconImage = null;
@@ -353,6 +369,7 @@ namespace S1API.PhoneApp
             }
 
             iconObj.name = AppName;
+            _iconObject = iconObj;
             
             // Cache icon image for future updates
             Transform imageTransform = iconObj.transform.Find("Mask/Image");
@@ -442,6 +459,66 @@ namespace S1API.PhoneApp
             nativeButtons.Add(button);
             uiPanel.AddSelectable(selectable);
             return iconObject;
+        }
+
+        /// <summary>
+        /// Takes a custom icon out of the native home screen lists that <see cref="CreateAppIcon"/> added it to.
+        /// HomeScreen.Update maps the number keys to appIcons[n].onClick without a null check, so a destroyed
+        /// icon left in the list would still fire its old listener.
+        /// </summary>
+        private static void DetachAppIcon(HomeScreen homeScreenInstance, GameObject iconObject)
+        {
+            Button? button = iconObject.GetComponent<Button>();
+            UISelectable? selectable = iconObject.GetComponent<UISelectable>();
+#if IL2CPPMELON
+            var nativeButtons = homeScreenInstance.appIcons;
+            var uiPanel = homeScreenInstance.uiPanel;
+#else
+            var appIconsField = AccessTools.Field(typeof(HomeScreen), "appIcons");
+            var uiPanelField = AccessTools.Field(typeof(HomeScreen), "uiPanel");
+            var nativeButtons = appIconsField?.GetValue(homeScreenInstance) as List<Button>;
+            var uiPanel = uiPanelField?.GetValue(homeScreenInstance) as UIPanel;
+#endif
+            if (nativeButtons == null || uiPanel == null)
+            {
+                Logger.Error("HomeScreen icon registration fields were unavailable; the removed icon stays in its lists.");
+                return;
+            }
+
+            if (button != null)
+            {
+                nativeButtons.Remove(button);
+                button.onClick.RemoveAllListeners();
+            }
+            if (selectable != null)
+                uiPanel.RemoveSelectable(selectable, true);
+        }
+
+        /// <summary>
+        /// Tears down this app's build on a home screen that is still in use: closes the app if it is open,
+        /// removes its icon from the native home screen lists and runs the destroy pipeline.
+        /// Not for scene unloads, where the home screen is destroyed with its icons.
+        /// </summary>
+        internal void RemoveFromHome()
+        {
+            // An open app is closed first, so the phone does not keep a destroyed panel as its active app.
+            if (!ReferenceEquals(_appPanel, null) && IsOpen())
+            {
+                try { CloseApp(); }
+                catch (Exception ex) { Logger.Warning($"Closing {AppName} before its removal failed: {ex}"); }
+            }
+
+            // The reference check comes first: the icon and home screen are absent for an app that never got a
+            // home screen, and a destroyed home screen (scene change) fails the Unity check that follows.
+            if (!ReferenceEquals(_iconObject, null) && !ReferenceEquals(_homeScreenInstance, null) &&
+                _iconObject != null && _homeScreenInstance != null)
+            {
+                try { DetachAppIcon(_homeScreenInstance, _iconObject); }
+                catch (Exception ex) { Logger.Error($"Removing the icon of {AppName} from the home screen failed: {ex}"); }
+            }
+
+            if (!_isDestroying)
+                DestroyInternal();
         }
 
         /// <summary>
