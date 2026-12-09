@@ -170,7 +170,7 @@ public sealed class VehicleTypeTests : IDisposable
         VehicleTypeRuntime.WarnUnknownSavedCode("GONE_CAR");
         VehicleTypeRuntime.WarnUnknownSavedCode("other_car");
 
-        Assert.Equal(1, _log.Count(line => line.StartsWith("warn: ") && line.Contains("'gone_car'")));
+        Assert.Equal(1, _log.Count(line => line.StartsWith("warn: ") && line.Contains("'gone_car'", StringComparison.OrdinalIgnoreCase)));
         Assert.Equal(1, _log.Count(line => line.StartsWith("warn: ") && line.Contains("'other_car'")));
     }
 

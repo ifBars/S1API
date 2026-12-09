@@ -43,7 +43,8 @@ namespace S1API.Vehicles
 
         /// <summary>
         /// Dresses the clone once, before it is registered: the root GameObject of the inactive template. Runs once
-        /// per game process. An exception is logged and the type stays registered with the base look.
+        /// per game process. The root keeps the name S1API gives it, even if this renames it. An exception is logged
+        /// and the type stays registered, with whatever this changed before it threw.
         /// </summary>
         public Action<GameObject>? OnBuild { get; set; }
     }

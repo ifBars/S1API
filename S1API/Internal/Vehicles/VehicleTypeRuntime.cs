@@ -47,6 +47,7 @@ namespace S1API.Internal.Vehicles
 
         private static readonly Log Logger = new Log("VehicleTypes");
         private static readonly List<Entry> Entries = new List<Entry>();
+        private static bool _applying;
         private static readonly HashSet<string> UnknownCodesWarned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         internal static bool Register(VehicleTypeDefinition? definition)
@@ -100,6 +101,9 @@ namespace S1API.Internal.Vehicles
             if (manager is not null && manager != null)
             {
                 WarnLateInCoop(code, InCoopSession());
+                // Registered from an OnBuild during a pass: that pass adds it before raising the event.
+                if (_applying)
+                    return true;
                 Apply(manager);
                 // Building at once can fail (code taken, base missing); the caller then gets false, as documented.
                 return IsRegistered(code);
@@ -126,28 +130,41 @@ namespace S1API.Internal.Vehicles
                 return;
             }
 
-            Entry[] entries = Entries.ToArray();
-            if (entries.Length == 0)
+            if (Entries.Count == 0)
                 return;
 
             bool complete = true;
-            foreach (Entry entry in entries)
+            _applying = true;
+            try
             {
-                try
+                // An OnBuild may register more types; keep going until no new entries were added.
+                for (int done = 0; done < Entries.Count;)
                 {
-                    if (ApplyOne(manager, entry))
-                        entry.AddThrew = false;
-                    else
-                        complete = false;
+                    Entry[] batch = Entries.GetRange(done, Entries.Count - done).ToArray();
+                    done = Entries.Count;
+                    foreach (Entry entry in batch)
+                    {
+                        try
+                        {
+                            if (ApplyOne(manager, entry))
+                                entry.AddThrew = false;
+                            else
+                                complete = false;
+                        }
+                        catch (Exception ex)
+                        {
+                            // Not Failed: the next VehicleManager.Awake retries (ApplyOne skips a prefab that is already
+                            // spawnable or listed), and IsTypeRegistered stays false until an add succeeds.
+                            entry.AddThrew = true;
+                            complete = false;
+                            Fail($"Vehicle type '{entry.Code}' could not be added; the next world load retries it. {ex}");
+                        }
+                    }
                 }
-                catch (Exception ex)
-                {
-                    // Not Failed: the next VehicleManager.Awake retries (ApplyOne skips a prefab that is already
-                    // spawnable or listed), and IsTypeRegistered stays false until an add succeeds.
-                    entry.AddThrew = true;
-                    complete = false;
-                    Fail($"Vehicle type '{entry.Code}' could not be added; the next world load retries it. {ex}");
-                }
+            }
+            finally
+            {
+                _applying = false;
             }
 
             // With a type missing from the manager the event would announce a state that is not there.
@@ -259,8 +276,10 @@ namespace S1API.Internal.Vehicles
                 }
                 catch (Exception ex)
                 {
-                    Fail($"Vehicle type '{entry.Code}': OnBuild of {OwnerOf(entry.OnBuild)} threw; the type keeps the look of '{entry.BaseCode}'. {ex}");
+                    Fail($"Vehicle type '{entry.Code}': OnBuild of {OwnerOf(entry.OnBuild)} threw; the type is added with the changes it made before that. {ex}");
                 }
+                // FishNet's spawnable registration matches prefabs by name, so the root keeps its unique name.
+                clone.name = "S1API_Vehicle_" + entry.Code;
             }
 
             entry.Template = clone;
