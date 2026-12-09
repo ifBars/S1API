@@ -2676,7 +2676,7 @@ namespace S1API.Internal.Patches
                 if (dealerData.Recruited)
                     __instance.SetIsRecruited(null);
                 
-                __instance.SetCash(dealerData.Cash);
+                RestoreDealerCash(__instance, dealerData.Cash, dealerId);
 
                 // Assign customers - use a coroutine to ensure all NPCs are loaded first
                 if (dealerData.AssignedCustomerIDs != null && dealerData.AssignedCustomerIDs.Length > 0)
@@ -3024,6 +3024,64 @@ namespace S1API.Internal.Patches
             }
 
             return false; // Skip original method
+        }
+
+        /// <summary>
+        /// Restores a dealer's saved cash during load. <c>Dealer.SetCash</c> is a server RPC without RunLocally:
+        /// before the dealer's NetworkObject is client-initialized FishNet drops it with only a warning, which is the
+        /// normal state of a custom NPC at load time because its spawn is deferred. In that case the value is written
+        /// locally through the RPC body and sent again once the dealer is server-initialized.
+        /// </summary>
+        private static void RestoreDealerCash(S1Economy.Dealer dealer, float savedCash, string dealerId)
+        {
+            if (DealerCashRestorePolicy.CanSendRpcNow(dealer.IsClientInitialized))
+            {
+                dealer.SetCash(savedCash);
+                return;
+            }
+
+            dealer.RpcLogic___SetCash_431000436(savedCash);
+            if (!DealerCashRestorePolicy.NeedsDeferredRestore(savedCash))
+                return;
+
+            Logger.Msg($"[NPCPatches] Dealer '{dealerId}' is not spawned yet; cash {savedCash:0.##} written locally, sending it again after spawn.");
+            MelonCoroutines.Start(ReapplyDealerCashAfterSpawn(dealer, savedCash, dealerId));
+        }
+
+        private static IEnumerator ReapplyDealerCashAfterSpawn(S1Economy.Dealer dealer, float savedCash, string dealerId)
+        {
+            float deadline = Time.realtimeSinceStartup + DealerCashRestorePolicy.SpawnWaitTimeoutSeconds;
+            while (dealer != null && !dealer.IsServerInitialized && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            if (dealer == null)
+            {
+                Logger.Warning($"[NPCPatches] Dealer '{dealerId}' was destroyed before its cash restore after spawn.");
+                yield break;
+            }
+
+            if (!dealer.IsServerInitialized)
+            {
+                Logger.Warning($"[NPCPatches] Dealer '{dealerId}' was not server-initialized within {DealerCashRestorePolicy.SpawnWaitTimeoutSeconds:0} s; cash {savedCash:0.##} stays local only.");
+                yield break;
+            }
+
+            float currentCash = dealer.Cash;
+            if (!DealerCashRestorePolicy.ShouldReapplyAfterSpawn(savedCash, currentCash))
+            {
+                Logger.Msg($"[NPCPatches] Dealer '{dealerId}' spawned with cash {currentCash:0.##}; saved cash {savedCash:0.##} kept.");
+                yield break;
+            }
+
+            try
+            {
+                dealer.SetCash(savedCash);
+                Logger.Msg($"[NPCPatches] Dealer '{dealerId}' cash {savedCash:0.##} restored after spawn.");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"[NPCPatches] Restoring cash for dealer '{dealerId}' after spawn failed: {ex.Message}");
+            }
         }
 
         /// <summary>
