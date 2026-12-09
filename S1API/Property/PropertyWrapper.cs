@@ -148,7 +148,12 @@ namespace S1API.Property
         public override int EmployeeCapacity
         {
             get => InnerProperty.EmployeeCapacity;
-            set => InnerProperty.EmployeeCapacity = value;
+            set
+            {
+                InnerProperty.EmployeeCapacity = value;
+                if (_registeredCode != null)
+                    SetOwnDisplayText("Employee/Text", value.ToString(), onSign: false);
+            }
         }
 
         /// <summary>
@@ -400,21 +405,43 @@ namespace S1API.Property
         {
             var formattedPrice = MoneyManager.FormatAmount(price);
 
+            if (_registeredCode != null)
+            {
+                SetOwnDisplayText("Price", formattedPrice, onSign: true);
+                return;
+            }
+
             // Whiteboard update
-            bool updated = TrySetTMPText(WhiteboardPath, formattedPrice, "whiteboard");
+            TrySetTMPText(WhiteboardPath, formattedPrice, "whiteboard");
 
             // Sign updates
             foreach (var path in SignPaths)
             {
                 if (TrySetTMPText(path, formattedPrice, "sign"))
-                {
-                    updated = true;
                     break;
-                }
             }
+        }
 
-            if (!updated && _registeredCode != null)
-                Logger.Debug($"Custom property '{_registeredCode}' has no listing or for-sale sign to show the price on.");
+        // A mod-built property carries its own for-sale sign and listing poster, which the vanilla scene paths miss. These
+        // are the children vanilla fills when the property starts; only the listing shows the employee capacity.
+        private void SetOwnDisplayText(string child, string text, bool onSign)
+        {
+            var inner = InnerProperty;
+            bool shown = onSign && inner.ForSaleSign != null && TrySetChildText(inner.ForSaleSign.transform, child, text);
+            if (inner.ListingPoster != null && TrySetChildText(inner.ListingPoster, child, text))
+                shown = true;
+            if (!shown)
+                Logger.Debug($"Custom property '{_registeredCode}' has no for-sale sign or listing to show '{child}' on.");
+        }
+
+        private static bool TrySetChildText(Transform parent, string path, string text)
+        {
+            var child = parent.Find(path);
+            var textComp = child != null ? child.GetComponent<TMP_Text>() : null;
+            if (textComp == null)
+                return false;
+            textComp.text = text;
+            return true;
         }
 
         /// <summary>
@@ -435,12 +462,10 @@ namespace S1API.Property
                     textComp.text = priceText;
                     return true;
                 }
-                if (_registeredCode == null)
-                    Debug.LogWarning($"TMP_Text not found on {context} price object.");
+                Debug.LogWarning($"TMP_Text not found on {context} price object.");
             }
-            else if (_registeredCode == null)
+            else
             {
-                // A mod-built property usually has no listing or sign, so only vanilla properties report a missing one.
                 Debug.LogWarning($"{context} price object not found at path: {path}");
             }
             return false;

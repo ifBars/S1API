@@ -41,6 +41,9 @@ namespace S1API.Property
         /// When true (the default), the save file of this property stays on disk while the property is not in the world,
         /// for example because the mod failed to build it. Vanilla deletes save files it did not list.
         /// </summary>
+        /// <remarks>
+        /// The file is kept only while the registering mod is installed. A save made without the mod deletes it.
+        /// </remarks>
         public bool KeepSaveWhenMissing { get; set; } = true;
     }
 }

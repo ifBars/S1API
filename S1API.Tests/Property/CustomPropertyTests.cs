@@ -562,4 +562,16 @@ public sealed class CustomPropertyTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "Business.json"), "{ \"PropertyCode\" : \"annex\" }");
         Assert.Equal("annex", CustomProperties.ReadSavedCode(folder));
     }
+
+    [Fact]
+    public void SaveSkipIsReportedOncePerPropertyAndWorld()
+    {
+        Assert.True(CustomProperties.IsFirstSaveSkip("annex"));
+        Assert.False(CustomProperties.IsFirstSaveSkip("annex"));
+        Assert.True(CustomProperties.IsFirstSaveSkip("wing"));
+
+        // A new world starts the count again.
+        typeof(CustomProperties).GetMethod("ClearLoadState", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, null);
+        Assert.True(CustomProperties.IsFirstSaveSkip("annex"));
+    }
 }

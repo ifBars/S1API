@@ -95,6 +95,8 @@ namespace S1API.Property
         /// Give-up: when the property or its <c>Root</c> is still missing 180 seconds after a load was deferred, S1API
         /// stops waiting. That property's objects and employees stay unloaded, its save file stays as it is, and the
         /// property is not saved until the next save load.
+        /// Legacy folder saves: S1API defers the load of a property saved in the old folder layout too, but vanilla deletes
+        /// every folder under <c>Properties</c> on each save, so a save before the property is built loses that folder.
         /// </remarks>
         public static PropertyWrapper Register(CustomPropertyDefinition def) =>
             global::S1API.Internal.Properties.CustomProperties.Register(def);

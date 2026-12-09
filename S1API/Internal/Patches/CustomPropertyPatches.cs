@@ -72,13 +72,17 @@ namespace S1API.Internal.Patches
             }
         }
 
-        // Legacy folder saves: the property file sits in a folder of its own.
+        // Legacy folder saves: the property file sits in a folder of its own. Deferring such a load does not protect the
+        // folder: vanilla's DeleteUnapprovedFiles deletes every folder under Properties (and Businesses) on each save, so a
+        // save before the replay deletes the folder the replay reads.
         [HarmonyPatch(typeof(S1Loaders.PropertyLoader), nameof(S1Loaders.PropertyLoader.Load), new[] { typeof(string) })]
         [HarmonyPrefix]
         private static bool LoadFolderPrefix(S1Loaders.PropertyLoader __instance, string mainPath)
         {
             try
             {
+                if (CustomProperties.RegisteredCount == 0)
+                    return true;
                 var code = CustomProperties.ReadSavedCode(mainPath);
                 return !CustomProperties.TryDeferLoad(code, $"folder '{mainPath}'", () => __instance.Load(mainPath));
             }
@@ -206,7 +210,11 @@ namespace S1API.Internal.Patches
                 list.RemoveAt(i);
                 int index = i;
                 (_pulledForSave ??= new List<Action>()).Add(() => list.Insert(Math.Min(index, list.Count), property));
-                Logger.Warning($"Custom property '{code}' is not saved now: its load has not finished, its saved file stays as it is.");
+                string message = $"Custom property '{code}' is not saved now: its load has not finished, its saved file stays as it is.";
+                if (CustomProperties.IsFirstSaveSkip(code))
+                    Logger.Warning(message);
+                else
+                    Logger.Debug(message);
             }
         }
 

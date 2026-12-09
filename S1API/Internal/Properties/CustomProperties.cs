@@ -30,6 +30,10 @@ namespace S1API.Internal.Properties
         /// <summary>Seconds a load or the heatmap waits for a registered property before it gives up.</summary>
         internal const float WaitSeconds = 180f;
 
+        // How often the pump checks for built properties while no load or heatmap start waits (the menu, or a save that
+        // never builds the property). Deferred loads and the heatmap start are still checked every frame.
+        private const float IdlePollSeconds = 0.25f;
+
         private static readonly PropertyLog Logger = new PropertyLog("CustomProperties");
         // The value is a JSON string, so it may hold escaped quotes and backslashes.
         private static readonly Regex SavedCode = new Regex("\"PropertyCode\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.CultureInvariant);
@@ -54,6 +58,7 @@ namespace S1API.Internal.Properties
         // Loads that left the queue because their property is ready and whose replay has not returned yet.
         private static readonly List<DeferredLoad> InFlight = new List<DeferredLoad>();
         private static readonly HashSet<string> TimedOut = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> SaveSkipWarned = new HashSet<string>(StringComparer.Ordinal);
         private static Action? _heatmapStart;
         private static Func<bool>? _heatmapAlive;
         private static float _heatmapDeadline;
@@ -194,6 +199,12 @@ namespace S1API.Internal.Properties
 
         /// <summary>True while any registered property has a deferred or given-up load.</summary>
         internal static bool HasUnfinishedLoads() => Registrations.Count > 0 && (TimedOut.Count > 0 || Loads.Count > 0 || InFlight.Count > 0);
+
+        /// <summary>
+        /// True the first time a property is left out of a save in the current world, so the warning is not repeated on
+        /// every autosave. A new world resets it.
+        /// </summary>
+        internal static bool IsFirstSaveSkip(string code) => SaveSkipWarned.Add(code);
 
         /// <summary>
         /// Called when the save has finished loading. From then on a property that is still absent and has no pending
@@ -415,8 +426,8 @@ namespace S1API.Internal.Properties
                 return;
             try
             {
-                // Through the wrapper, so the for-sale sign and the listing show the price and the capacity logic of the
-                // wrapper applies. The registered wrapper stays quiet about a sign or listing the mod never built.
+                // Through the wrapper, so the property's own for-sale sign and listing show the price and the capacity.
+                // The registered wrapper stays quiet about a sign or listing the mod never built.
                 var wrapper = new PropertyWrapper(code);
                 if (reg.Def.Price > 0f)
                     wrapper.Price = reg.Def.Price;
@@ -494,7 +505,17 @@ namespace S1API.Internal.Properties
                 }
                 if (!more)
                     break;
-                yield return null;
+                if (Loads.Count == 0 && _heatmapStart == null)
+                {
+                    float next = Now() + IdlePollSeconds;
+                    // A load or heatmap start deferred meanwhile ends the wait early.
+                    while (Now() < next && Loads.Count == 0 && _heatmapStart == null)
+                        yield return null;
+                }
+                else
+                {
+                    yield return null;
+                }
             }
             _pumpRunning = false;
         }
@@ -530,6 +551,7 @@ namespace S1API.Internal.Properties
                 Logger.Warning($"A new world loads; {Loads.Count} deferred load(s) of the previous one were dropped.");
             Loads.Clear();
             TimedOut.Clear();
+            SaveSkipWarned.Clear();
             _loadComplete = false;
             foreach (var reg in Registrations.Values)
                 reg.Bound = false;
@@ -543,6 +565,7 @@ namespace S1API.Internal.Properties
             Loads.Clear();
             InFlight.Clear();
             TimedOut.Clear();
+            SaveSkipWarned.Clear();
             _heatmapStart = null;
             _heatmapAlive = null;
             _loadComplete = false;
