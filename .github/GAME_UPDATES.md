@@ -14,7 +14,8 @@ works on a build.
 1. **First build of a version** (for example `0.4.8f3` on `alternate-beta`): the
    issue *Game update 0.4.8: N likely breaking, M to review (latest 0.4.8f3 on
    alternate-beta)* is opened with the labels `game update` and, when 🔴 items
-   exist, `game update: breaking`.
+   exist, `game update: breaking`. Builds that arrive together before the first
+   run all go into the new issue's body and build table, without separate comments.
 2. **Each later build** (`0.4.8f4`, `f5`, ...): the watcher
    - posts a comment with that build's own report (the archive change since the
      previous revision), analysed against the port branch `feat/game-0.4.8-port`
@@ -25,7 +26,8 @@ works on a build.
      (`reopen_on_breaking`). Otherwise a closed issue stays closed and still gets
      the comment.
 3. **First build of the version on `alternate`** (the default game branch): the
-   comment calls out that the stable S1API release is due.
+   comment calls out that the stable S1API release is due, and the issue body keeps
+   that reminder from then on.
 
 Archive commits that aren't version updates join the running version. They get a
 comment only when they touch S1API.
@@ -37,6 +39,11 @@ The body is regenerated on every build. Two things are carried over:
 - **Ticked checklist items.** An item stays ticked as long as its text is
   unchanged.
 - **Port notes:** everything between the `s1api-game-update-notes` markers.
+  Notes are never cut. If they are too long for the body to fit, the watcher skips
+  the update and asks for them to be shortened; the build is retried on the next run.
+
+The watcher re-reads the issue just before rewriting it, so edits made while it
+analyses the archive are kept.
 
 Anything else you edit in the body is replaced. Put discussion in comments.
 Don't remove the hidden `s1api-game-update` and `-state` markers. If the state
@@ -62,7 +69,8 @@ The usage index understands S1API's conventions:
   ScheduleOne.Persistence;` then `S1Persistence.LoadManager`, and the
   `Il2CppScheduleOne` twins);
 - Harmony attributes, `___field` injections, typed `AccessTools`/`GetMethod`
-  lookups and `nameof`;
+  lookups and `nameof`. A Harmony target that lists parameter types selects one
+  overload, so a new overload does not make it 🔴;
 - by-name `ReflectionUtils.Try{Get,Set}[Static]FieldOrProperty(obj, "name")`
   calls (`by_name_reflection_calls`). The receiver's type isn't known statically,
   so these count as uses of every type the file references. They are what the
@@ -107,7 +115,8 @@ run, which writes nothing and leaves its output in the step summary and artifact
 - `mod_ref` (dry run) analyses another S1API branch, for example to preview the
   port branch against the whole version;
 - `refresh` re-renders existing version issues against current S1API source
-  without commenting.
+  without commenting. It doesn't record new builds or open issues; the next
+  normal run does that.
 
 Locally, with an authenticated `gh` CLI:
 
