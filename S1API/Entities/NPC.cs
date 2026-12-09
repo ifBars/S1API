@@ -1611,7 +1611,8 @@ namespace S1API.Entities
                         sender.CanConversationBeHidden,
                         sender.DisplayRelationshipInfo);
 #if IL2CPPMELON
-                    convo._sender = updatedSender;
+                    if (!TrySetConversationSender(convo, updatedSender))
+                        return;
 #else
                     if (!Internal.Utils.ReflectionUtils.TrySetFieldOrProperty(convo, "_sender", updatedSender))
                         return;
@@ -1625,6 +1626,31 @@ namespace S1API.Entities
                 Logger.Warning($"RefreshMessagingIcons failed for '{GetSafeNpcId()}': {ex.Message}");
             }
         }
+
+#if IL2CPPMELON
+        private static Il2CppSystem.Reflection.FieldInfo? _il2CppSenderField;
+
+        private static bool TrySetConversationSender(
+            S1Messaging.MSGConversation convo,
+            S1Messaging.MessageContactInfo updatedSender)
+        {
+            _il2CppSenderField ??= Il2CppType.Of<S1Messaging.MSGConversation>().GetField(
+                "_sender",
+                Il2CppSystem.Reflection.BindingFlags.Instance |
+                Il2CppSystem.Reflection.BindingFlags.NonPublic |
+                Il2CppSystem.Reflection.BindingFlags.Public);
+
+            if (_il2CppSenderField == null)
+                return false;
+
+            // Il2CppInterop's generated MSGConversation._sender setter copies the MessageContactInfo
+            // value-type struct with raw cpblk without invoking a GC write barrier, allowing BoehmGC
+            // to collect the embedded _name/_npcId strings and later crash DisplayRelationshipInfo.
+            // Native FieldInfo.SetValue unboxes, copies, and invokes GarbageCollector::SetWriteBarrier.
+            _il2CppSenderField.SetValue(convo, updatedSender);
+            return true;
+        }
+#endif
 
         private void TryApplyIconToRect(RectTransform? rect, Sprite sprite)
         {
@@ -4688,6 +4714,10 @@ namespace S1API.Entities
         {
             try
             {
+                // Clients observing at spawn already agree with this state, through native
+                // OnSpawnServer or their own RelationData.Init. Anything restored or defaulted
+                // below has to be sent to them.
+                var relationshipAtSpawn = NPCRelationshipReplication.State.Of(S1NPC);
                 RestoreLoadedRelationship();
 
                 // Ensure NPCAwareness.Responses reference is valid after spawn
@@ -4854,6 +4884,15 @@ namespace S1API.Entities
                 {
                     // NPC was loaded from save, relationship data is already initialized, mark as complete
                     _relationshipDataAppliedFromPrefab = true;
+                }
+
+                try
+                {
+                    NPCRelationshipReplication.SendChangesToObservers(S1NPC, relationshipAtSpawn);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warning($"[NPC] FinalizeNetworkSpawn: Failed to send relationship defaults to clients for '{GetSafeNpcId()}': {ex.Message}");
                 }
 
                 _relationship?.EnsureUnlockedHook();

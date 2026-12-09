@@ -1,13 +1,41 @@
 name: MLVScan Attestation
 
 on:
+  # Called by publish-github-release.yml after it publishes a release. Its releases are
+  # created with GITHUB_TOKEN, which does not trigger `release` events.
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to attest
+        required: true
+        type: string
+      badge_base_branch:
+        description: Branch that receives the README badge pull request
+        required: true
+        type: string
+      release_artifact:
+        description: Artifact from the calling run that holds the shipped DLLs. Empty downloads the published release zip instead.
+        required: false
+        default: ''
+        type: string
   workflow_dispatch:
-  release:
-    types:
-      - published
+    inputs:
+      tag:
+        description: Published release tag to attest (for example v3.2.4). Scans the DLLs inside that release's zip.
+        required: true
+        type: string
+      badge_base_branch:
+        description: Branch that receives the README badge pull request
+        required: false
+        default: stable
+        type: string
 
 permissions:
   contents: write
+  pull-requests: write
+  # Request a GitHub-signed OIDC token so MLVScan can verify which repository,
+  # commit, and run uploaded each DLL.
+  id-token: write
 
 env:
   MLVSCAN_API_BASE_URL: ${{ vars.MLVSCAN_API_BASE_URL }}
@@ -16,22 +44,31 @@ jobs:
   attest-package:
     runs-on: ubuntu-latest
     steps:
-      - name: Resolve checkout ref
+      - name: Resolve release ref
         id: ref
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_BADGE_BASE: ${{ inputs.badge_base_branch }}
         run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            target_ref="${{ github.event.release.target_commitish }}"
-          else
-            target_ref="${{ github.ref_name }}"
-          fi
-
-          if [[ -z "$target_ref" ]]; then
-            echo "::error::Unable to determine checkout ref"
+          if [[ -z "$INPUT_TAG" ]]; then
+            echo "::error::A release tag is required"
             exit 1
           fi
 
-          echo "target_ref=${target_ref}" >> "$GITHUB_OUTPUT"
+          # The signed OIDC token names the ref this run was triggered for. Only
+          # declare the release URL when that ref is the tag, otherwise MLVScan
+          # binds the attestation to the signed commit instead.
+          if [[ "$GITHUB_REF" == "refs/tags/${INPUT_TAG}" ]]; then
+            canonical_source_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${INPUT_TAG}"
+          else
+            canonical_source_url=""
+          fi
+
+          echo "target_ref=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${INPUT_TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "canonical_source_url=${canonical_source_url}" >> "$GITHUB_OUTPUT"
+          echo "badge_base_branch=${INPUT_BADGE_BASE:-stable}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout S1API
         uses: actions/checkout@v4
@@ -43,21 +80,11 @@ jobs:
       - name: Validate required secrets
         shell: bash
         run: |
-          missing=0
-
-          for secret_name in GAME_ASSEMBLIES_REPO GAME_ASSEMBLIES_TOKEN MLVSCAN_API_KEY; do
-            if [[ -z "${!secret_name:-}" ]]; then
-              echo "::error::Missing required secret: ${secret_name}"
-              missing=1
-            fi
-          done
-
-          if [[ "$missing" -ne 0 ]]; then
+          if [[ -z "${MLVSCAN_API_KEY:-}" ]]; then
+            echo "::error::Missing required secret: MLVSCAN_API_KEY"
             exit 1
           fi
         env:
-          GAME_ASSEMBLIES_REPO: ${{ secrets.GAME_ASSEMBLIES_REPO }}
-          GAME_ASSEMBLIES_TOKEN: ${{ secrets.GAME_ASSEMBLIES_TOKEN }}
           MLVSCAN_API_KEY: ${{ secrets.MLVSCAN_API_KEY }}
 
       - name: Resolve MLVScan API base URL
@@ -68,264 +95,263 @@ jobs:
           echo "base_url=${resolved_base_url}" >> "$GITHUB_OUTPUT"
           echo "Using MLVScan API base URL: ${resolved_base_url}"
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+      # Attest the bytes users download. The release job uploads the exact DLLs it
+      # packaged; a standalone run takes them from the published release zip.
+      - name: Download shipped DLLs from this run
+        if: ${{ inputs.release_artifact != '' }}
+        uses: actions/download-artifact@v4
         with:
-          dotnet-version: '8.0.x'
+          name: ${{ inputs.release_artifact }}
+          path: release-dlls
 
-      - name: Checkout game assemblies
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ secrets.GAME_ASSEMBLIES_REPO }}
-          token: ${{ secrets.GAME_ASSEMBLIES_TOKEN }}
-          path: game-assemblies
-          fetch-depth: 1
-
-      - name: Prepare CI build inputs
+      - name: Download shipped DLLs from the published release
+        if: ${{ inputs.release_artifact == '' }}
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ref.outputs.target_ref }}
         run: |
-          mkdir -p S1API/ScheduleOneAssemblies/Managed
-          mkdir -p S1API/ScheduleOneAssemblies/MelonLoader
+          set -euo pipefail
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern 'S1API-Forked-*.zip' --dir release-zip
+          unzip -j -o release-zip/S1API-Forked-*.zip 'Mods/*.dll' -d release-dlls
 
-          cp -r game-assemblies/Managed/* S1API/ScheduleOneAssemblies/Managed/
-          cp -r game-assemblies/MelonLoader/* S1API/ScheduleOneAssemblies/MelonLoader/
+      - name: Attest Mono and IL2CPP DLLs
+        id: attest
+        shell: bash
+        env:
+          MLVSCAN_API_KEY: ${{ secrets.MLVSCAN_API_KEY }}
+          API_BASE_URL: ${{ steps.api-base.outputs.base_url }}
+          VERSION: ${{ steps.ref.outputs.version }}
+          CANONICAL_SOURCE_URL: ${{ steps.ref.outputs.canonical_source_url }}
+        run: |
+          set -euo pipefail
 
-          if [[ ! -f "S1API/ScheduleOneAssemblies/Managed/Unity.TextMeshPro.dll" ]]; then
-            TMPRO_PATH=$(find game-assemblies -name "Unity.TextMeshPro.dll" -type f | head -1)
-            if [[ -n "$TMPRO_PATH" ]]; then
-              cp "$TMPRO_PATH" S1API/ScheduleOneAssemblies/Managed/
+          # Request a fresh GitHub-signed token per upload. MLVScan verifies it and
+          # binds the repository, commit, and run to the uploaded bytes.
+          request_oidc_token() {
+            local token
+            token=$(curl --silent --show-error --fail \
+              -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=mlvscan" | jq -r '.value')
+            if [[ -z "$token" || "$token" == "null" ]]; then
+              echo "::error::Could not obtain a GitHub OIDC token. Grant id-token: write to this job." >&2
+              return 1
             fi
-          fi
+            printf '%s' "$token"
+          }
 
-          cat > ci.build.props << 'EOF'
-          <Project>
-              <PropertyGroup>
-                  <AutomateLocalDeployment>false</AutomateLocalDeployment>
-                  <MelonLoaderAssembliesPath>../ScheduleOneAssemblies/MelonLoader</MelonLoaderAssembliesPath>
-                  <LocalMonoDeploymentPath>null</LocalMonoDeploymentPath>
-                  <MonoAssembliesPath>../ScheduleOneAssemblies/Managed</MonoAssembliesPath>
-              </PropertyGroup>
-          </Project>
-          EOF
+          # attest <runtime-id> <file> <artifact-key> <display-name>
+          attest() {
+            local runtime="$1" file="$2" artifact_key="$3" display_name="$4"
+            local status_code response submission_id oidc_token
 
-      - name: Restore dependencies
-        run: dotnet restore S1API/S1API.csproj -p:Configuration=MonoMelon
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Shipped DLL was not found at ${file}"
+              ls -la release-dlls || true
+              return 1
+            fi
 
-      - name: Build Mono DLL
-        run: dotnet build S1API/S1API.csproj --no-restore -c MonoMelon /p:ContinuousIntegrationBuild=true
+            echo "::group::Attest ${display_name}"
+            oidc_token=$(request_oidc_token) || return 1
 
-      - name: Resolve Mono artifact
-        id: artifact
-        shell: bash
-        run: |
-          artifact_path="S1API/bin/MonoMelon/netstandard2.1/S1API.dll"
-
-          if [[ ! -f "$artifact_path" ]]; then
-            echo "::error::Mono DLL artifact was not produced at ${artifact_path}"
-            exit 1
-          fi
-
-          artifact_name=$(basename "$artifact_path")
-          version=$(grep -oPm1 '(?<=<Version>)[^<]+' S1API/S1API.csproj)
-          display_name="S1API MonoMelon ${version}"
-
-          echo "path=${artifact_path}" >> "$GITHUB_OUTPUT"
-          echo "name=${artifact_name}" >> "$GITHUB_OUTPUT"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "display_name=${display_name}" >> "$GITHUB_OUTPUT"
-
-      - name: Upload Mono artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.artifact.outputs.name }}
-          path: ${{ steps.artifact.outputs.path }}
-
-      - name: Derive attestation metadata
-        id: metadata
-        shell: bash
-        run: |
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            canonical_source_url="${{ github.event.release.html_url }}"
-          else
-            canonical_source_url="https://github.com/${{ github.repository }}/commit/${{ github.sha }}"
-          fi
-
-          echo "canonical_source_url=${canonical_source_url}" >> "$GITHUB_OUTPUT"
-
-      - name: Upload Mono DLL for scanning
-        id: upload
-        shell: bash
-        env:
-          MLVSCAN_API_KEY: ${{ secrets.MLVSCAN_API_KEY }}
-        run: |
-          status_code=$(curl --silent --show-error \
-            -o mlvscan-upload-response.json \
-            -w "%{http_code}" \
-            -X POST "${{ steps.api-base.outputs.base_url }}/files" \
-            -H "X-API-Key: ${MLVSCAN_API_KEY}" \
-            -F "file=@${{ steps.artifact.outputs.path }}")
-
-          response=$(cat mlvscan-upload-response.json)
-
-          if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
-            echo "::error::MLVScan upload failed with HTTP ${status_code}"
-            echo "$response"
-            exit 1
-          fi
-
-          submission_id=$(echo "$response" | jq -r '.data.id // empty')
-
-          if [[ -z "$submission_id" ]]; then
-            echo "::error::Upload response did not include a submission id"
-            echo "$response"
-            exit 1
-          fi
-
-          echo "submission_id=${submission_id}" >> "$GITHUB_OUTPUT"
-
-      - name: Wait for scan report
-        id: report
-        shell: bash
-        env:
-          MLVSCAN_API_KEY: ${{ secrets.MLVSCAN_API_KEY }}
-        run: |
-          submission_id="${{ steps.upload.outputs.submission_id }}"
-
-          for attempt in $(seq 1 60); do
             status_code=$(curl --silent --show-error \
-              -o mlvscan-report-response.json \
-              -w "%{http_code}" \
+              -o upload.json -w "%{http_code}" \
+              -X POST "${API_BASE_URL}/files" \
               -H "X-API-Key: ${MLVSCAN_API_KEY}" \
-              "${{ steps.api-base.outputs.base_url }}/reports/${submission_id}")
-
-            response=$(cat mlvscan-report-response.json)
-
-            if [[ "$status_code" == "404" ]]; then
-              error_message=$(echo "$response" | jq -r '.error // empty' 2>/dev/null || true)
-              if [[ "$error_message" == "Submission not found" || "$error_message" == "Report not found" ]]; then
-                echo "Report is not materialized yet; waiting..."
-                sleep 10
-                continue
-              fi
-            fi
-
+              -H "X-GitHub-OIDC-Token: ${oidc_token}" \
+              -F "file=@${file}")
+            response=$(cat upload.json)
             if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
-              echo "::error::MLVScan report lookup failed with HTTP ${status_code}"
+              echo "::error::MLVScan upload of ${file} failed with HTTP ${status_code}"
               echo "$response"
-              exit 1
+              return 1
             fi
 
-            status=$(echo "$response" | jq -r '.status // empty')
-
-            if [[ "$status" == "completed" ]]; then
-              echo "$response" > report.json
-              report_id=$(echo "$response" | jq -r '.reportId')
-              echo "report_id=${report_id}" >> "$GITHUB_OUTPUT"
-              echo "status=${status}" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-
-            if [[ "$status" == "failed" ]]; then
-              echo "::error::Scan failed for submission ${submission_id}"
+            submission_id=$(echo "$response" | jq -r '.data.id // empty')
+            if [[ -z "$submission_id" ]]; then
+              echo "::error::Upload response did not include a submission id"
               echo "$response"
-              exit 1
+              return 1
             fi
 
-            echo "Report status is ${status:-unknown}; waiting..."
-            sleep 10
-          done
+            local report_status="" attempt
+            for attempt in $(seq 1 60); do
+              status_code=$(curl --silent --show-error \
+                -o report.json -w "%{http_code}" \
+                -H "X-API-Key: ${MLVSCAN_API_KEY}" \
+                "${API_BASE_URL}/reports/${submission_id}")
+              response=$(cat report.json)
 
-          echo "::error::Timed out waiting for scan report"
-          exit 1
+              if [[ "$status_code" == "404" ]]; then
+                local error_message
+                error_message=$(echo "$response" | jq -r '.error // empty' 2>/dev/null || true)
+                if [[ "$error_message" == "Submission not found" || "$error_message" == "Report not found" ]]; then
+                  echo "Report is not materialized yet; waiting..."
+                  sleep 10
+                  continue
+                fi
+              fi
 
-      - name: Create draft attestation
-        id: draft
+              if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
+                echo "::error::MLVScan report lookup failed with HTTP ${status_code}"
+                echo "$response"
+                return 1
+              fi
+
+              report_status=$(echo "$response" | jq -r '.status // empty')
+              if [[ "$report_status" == "completed" ]]; then
+                break
+              fi
+              if [[ "$report_status" == "failed" ]]; then
+                echo "::error::Scan failed for submission ${submission_id}"
+                echo "$response"
+                return 1
+              fi
+
+              echo "Report status is ${report_status:-unknown}; waiting..."
+              sleep 10
+            done
+
+            if [[ "$report_status" != "completed" ]]; then
+              echo "::error::Timed out waiting for the ${display_name} scan report"
+              return 1
+            fi
+
+            local payload draft_id source_binding
+            payload=$(jq -n \
+              --arg submissionId "$submission_id" \
+              --arg artifactKey "$artifact_key" \
+              --arg artifactVersion "$VERSION" \
+              --arg publicDisplayName "$display_name" \
+              --arg canonicalSourceUrl "$CANONICAL_SOURCE_URL" \
+              '{
+                submissionId: $submissionId,
+                artifactKey: $artifactKey,
+                artifactVersion: $artifactVersion,
+                publicDisplayName: $publicDisplayName,
+                canonicalSourceUrl: $canonicalSourceUrl
+              }')
+
+            status_code=$(curl --silent --show-error \
+              -o draft.json -w "%{http_code}" \
+              -X POST "${API_BASE_URL}/automation/attestations" \
+              -H "X-API-Key: ${MLVSCAN_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "$payload")
+            response=$(cat draft.json)
+            if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
+              echo "::error::MLVScan draft creation failed with HTTP ${status_code}"
+              echo "$response"
+              return 1
+            fi
+
+            draft_id=$(echo "$response" | jq -r '.id // empty')
+            source_binding=$(echo "$response" | jq -r '.sourceBindingStatus // empty')
+            if [[ -z "$draft_id" ]]; then
+              echo "::error::Draft attestation response did not include an id"
+              echo "$response"
+              return 1
+            fi
+            if [[ "$source_binding" != "verified" ]]; then
+              echo "::warning::MLVScan source binding for ${display_name} is '${source_binding:-unknown}', not verified."
+              echo "$response" | jq -r '.sourceProvenance.mismatchReason // empty'
+            fi
+
+            status_code=$(curl --silent --show-error \
+              -o publish.json -w "%{http_code}" \
+              -X POST "${API_BASE_URL}/automation/attestations/${draft_id}/publish" \
+              -H "X-API-Key: ${MLVSCAN_API_KEY}")
+            response=$(cat publish.json)
+            if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
+              echo "::error::MLVScan publish failed with HTTP ${status_code}"
+              echo "$response"
+              return 1
+            fi
+
+            local public_url badge_url publication_status
+            public_url=$(echo "$response" | jq -r '.publicUrl // empty')
+            badge_url=$(echo "$response" | jq -r '.badgeUrl // empty')
+            publication_status=$(echo "$response" | jq -r '.publicationStatus // empty')
+            if [[ -z "$public_url" || -z "$badge_url" ]]; then
+              echo "::error::Published attestation did not include a badge URL and public URL"
+              echo "$response"
+              return 1
+            fi
+            echo "::endgroup::"
+
+            {
+              echo "${runtime}_file=$(basename "$file")"
+              echo "${runtime}_sha256=$(sha256sum "$file" | cut -d' ' -f1)"
+              echo "${runtime}_submission_id=${submission_id}"
+              echo "${runtime}_attestation_id=${draft_id}"
+              echo "${runtime}_publication_status=${publication_status}"
+              echo "${runtime}_source_binding=${source_binding}"
+              echo "${runtime}_public_url=${public_url}"
+              echo "${runtime}_badge_url=${badge_url}"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          # Each runtime is attested on its own, so one failure still publishes and
+          # badges the other. Every check in attest() returns explicitly, because
+          # errexit does not apply inside a function called from `||`.
+          failed=()
+          attest mono release-dlls/S1API.Mono.MelonLoader.dll s1api/mono "S1API MonoMelon ${VERSION}" || failed+=(mono)
+          attest il2cpp release-dlls/S1API.Il2Cpp.MelonLoader.dll s1api/il2cpp "S1API Il2CppMelon ${VERSION}" || failed+=(il2cpp)
+          echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"
+          if (( ${#failed[@]} > 0 )); then
+            echo "::error::Attestation failed for: ${failed[*]}"
+          fi
+
+      - name: Update README attestation badges
+        id: badge
+        if: steps.attest.outputs.mono_public_url != '' || steps.attest.outputs.il2cpp_public_url != ''
         shell: bash
         env:
-          MLVSCAN_API_KEY: ${{ secrets.MLVSCAN_API_KEY }}
+          BASE_BRANCH: ${{ steps.ref.outputs.badge_base_branch }}
+          UPDATE_BRANCH: automation/mlvscan-badge-${{ steps.ref.outputs.badge_base_branch }}
+          MONO_BADGE_URL: ${{ steps.attest.outputs.mono_badge_url }}
+          MONO_PUBLIC_URL: ${{ steps.attest.outputs.mono_public_url }}
+          IL2CPP_BADGE_URL: ${{ steps.attest.outputs.il2cpp_badge_url }}
+          IL2CPP_PUBLIC_URL: ${{ steps.attest.outputs.il2cpp_public_url }}
         run: |
-          payload=$(jq -n \
-            --arg submissionId "${{ steps.upload.outputs.submission_id }}" \
-            --arg publicDisplayName "${{ steps.artifact.outputs.display_name }}" \
-            --arg canonicalSourceUrl "${{ steps.metadata.outputs.canonical_source_url }}" \
-            '{
-              submissionId: $submissionId,
-              publicDisplayName: $publicDisplayName,
-              canonicalSourceUrl: $canonicalSourceUrl
-            }')
-
-          status_code=$(curl --silent --show-error \
-            -o mlvscan-draft-response.json \
-            -w "%{http_code}" \
-            -X POST "${{ steps.api-base.outputs.base_url }}/automation/attestations" \
-            -H "X-API-Key: ${MLVSCAN_API_KEY}" \
-            -H "Content-Type: application/json" \
-            -d "$payload")
-
-          response=$(cat mlvscan-draft-response.json)
-
-          if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
-            echo "::error::MLVScan draft creation failed with HTTP ${status_code}"
-            echo "$response"
-            exit 1
+          if ! git ls-remote --exit-code --heads origin "$BASE_BRANCH" >/dev/null 2>&1; then
+            echo "::warning::Skipping README badge update because origin/${BASE_BRANCH} does not exist"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          echo "$response" > draft-attestation.json
+          # The DLLs came from the release tag; the badge change is based on the
+          # current tip of the target branch instead.
+          git fetch --quiet origin "$BASE_BRANCH"
+          git checkout --force -B "$UPDATE_BRANCH" "origin/${BASE_BRANCH}"
 
-          attestation_id=$(echo "$response" | jq -r '.id // empty')
-          public_url=$(echo "$response" | jq -r '.publicUrl // empty')
-          badge_url=$(echo "$response" | jq -r '.badgeUrl // empty')
-          publication_status=$(echo "$response" | jq -r '.publicationStatus // empty')
-
-          if [[ -z "$attestation_id" ]]; then
-            echo "::error::Draft attestation response did not include an id"
-            echo "$response"
-            exit 1
+          # A runtime whose attestation failed keeps its current badge. The old
+          # single "MLVScan Attestation" badge was the Mono one.
+          if [[ -n "$MONO_PUBLIC_URL" ]]; then
+            mono_line="[![MLVScan Attestation (Mono)](${MONO_BADGE_URL}?corners=flat)](${MONO_PUBLIC_URL})"
+          else
+            mono_line=$(grep -m1 -E '^\[!\[MLVScan Attestation( \(Mono\))?\]' README.md || true)
+          fi
+          if [[ -n "$IL2CPP_PUBLIC_URL" ]]; then
+            il2cpp_line="[![MLVScan Attestation (IL2CPP)](${IL2CPP_BADGE_URL}?corners=flat)](${IL2CPP_PUBLIC_URL})"
+          else
+            il2cpp_line=$(grep -m1 -E '^\[!\[MLVScan Attestation \(IL2CPP\)\]' README.md || true)
           fi
 
-          echo "attestation_id=${attestation_id}" >> "$GITHUB_OUTPUT"
-          echo "public_url=${public_url}" >> "$GITHUB_OUTPUT"
-          echo "badge_url=${badge_url}" >> "$GITHUB_OUTPUT"
-          echo "publication_status=${publication_status}" >> "$GITHUB_OUTPUT"
-
-      - name: Publish attestation
-        id: publish
-        shell: bash
-        env:
-          MLVSCAN_API_KEY: ${{ secrets.MLVSCAN_API_KEY }}
-        run: |
-          status_code=$(curl --silent --show-error \
-            -o mlvscan-publish-response.json \
-            -w "%{http_code}" \
-            -X POST "${{ steps.api-base.outputs.base_url }}/automation/attestations/${{ steps.draft.outputs.attestation_id }}/publish" \
-            -H "X-API-Key: ${MLVSCAN_API_KEY}")
-
-          response=$(cat mlvscan-publish-response.json)
-
-          if [[ "$status_code" -lt 200 || "$status_code" -ge 300 ]]; then
-            echo "::error::MLVScan publish failed with HTTP ${status_code}"
-            echo "$response"
-            exit 1
-          fi
-
-          echo "$response" > published-attestation.json
-
-          public_url=$(echo "$response" | jq -r '.publicUrl // empty')
-          badge_url=$(echo "$response" | jq -r '.badgeUrl // empty')
-          publication_status=$(echo "$response" | jq -r '.publicationStatus // empty')
-
-          echo "public_url=${public_url}" >> "$GITHUB_OUTPUT"
-          echo "badge_url=${badge_url}" >> "$GITHUB_OUTPUT"
-          echo "publication_status=${publication_status}" >> "$GITHUB_OUTPUT"
-
-      - name: Update README attestation badge
-        shell: bash
-        run: |
-          badge_markdown="[![MLVScan Attestation](${{ steps.publish.outputs.badge_url }}?corners=flat)](${{ steps.publish.outputs.public_url }})"
-
-          if grep -q '^\[!\[MLVScan Attestation\]' README.md; then
-            badge_line=$(grep -n '^\[!\[MLVScan Attestation\]' README.md | head -1 | cut -d: -f1)
-            awk -v line="$badge_line" -v new_badge="$badge_markdown" 'NR==line {print new_badge; next} {print}' README.md > README.md.tmp
+          if grep -q '^\[!\[MLVScan Attestation' README.md; then
+            # Replace every existing MLVScan badge with the Mono and IL2CPP pair,
+            # at the first badge's position.
+            awk -v mono="$mono_line" -v il2cpp="$il2cpp_line" '
+              /^\[!\[MLVScan Attestation/ {
+                if (!written) {
+                  if (mono != "") print mono
+                  if (il2cpp != "") print il2cpp
+                  written = 1
+                }
+                next
+              }
+              { print }
+            ' README.md > README.md.tmp
             mv README.md.tmp README.md
           else
             insert_after=$(awk '
@@ -358,54 +384,108 @@ jobs:
               }
             ' README.md | head -1)
 
-            awk -v line="$insert_after" -v new_badge="$badge_markdown" '
+            awk -v line="$insert_after" -v mono="$mono_line" -v il2cpp="$il2cpp_line" '
               { print }
-              NR == line { print new_badge }
+              NR == line {
+                if (mono != "") print mono
+                if (il2cpp != "") print il2cpp
+              }
             ' README.md > README.md.tmp
             mv README.md.tmp README.md
           fi
 
-      - name: Commit README badge update
+          if git diff --quiet -- README.md; then
+            echo "README badges already up to date"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff -- README.md
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open README badge pull request
+        if: steps.badge.outputs.changed == 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_BRANCH: ${{ steps.ref.outputs.badge_base_branch }}
+          UPDATE_BRANCH: automation/mlvscan-badge-${{ steps.ref.outputs.badge_base_branch }}
+          VERSION: ${{ steps.ref.outputs.version }}
+          MONO_PUBLIC_URL: ${{ steps.attest.outputs.mono_public_url }}
+          IL2CPP_PUBLIC_URL: ${{ steps.attest.outputs.il2cpp_public_url }}
         run: |
-          case "${{ steps.ref.outputs.target_ref }}" in
-            agent/*|automation/*|dependabot/*|feat/*|fix/*|hotfix/*|release/*)
-              ;;
-            *)
-              echo "::notice::Skipping README badge push because the target branch requires the documentation check"
-              exit 0
-              ;;
-          esac
-
-          if git diff --quiet README.md; then
-            echo "README badge already up to date"
-            exit 0
-          fi
-
-          if ! git ls-remote --exit-code --heads origin "${{ steps.ref.outputs.target_ref }}" >/dev/null 2>&1; then
-            echo "::warning::Skipping README push because origin/${{ steps.ref.outputs.target_ref }} does not exist as a branch"
-            exit 0
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add README.md
-          git commit -m "chore: update MLVScan attestation badge [skip ci]"
-          git push origin "HEAD:${{ steps.ref.outputs.target_ref }}"
+          git commit -m "chore: update MLVScan attestation badges for ${VERSION}"
+
+          REMOTE_SHA=$(git ls-remote --heads origin "refs/heads/$UPDATE_BRANCH" | cut -f1)
+          if [ -n "$REMOTE_SHA" ]; then
+            git push --force-with-lease="refs/heads/$UPDATE_BRANCH:$REMOTE_SHA" origin "HEAD:$UPDATE_BRANCH"
+          else
+            git push origin "HEAD:$UPDATE_BRANCH"
+          fi
+
+          EXISTING_PR=$(gh pr list \
+            --repo "$GITHUB_REPOSITORY" \
+            --base "$BASE_BRANCH" \
+            --head "$UPDATE_BRANCH" \
+            --state open \
+            --json url \
+            --jq '.[0].url')
+
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Updated existing MLVScan badge pull request: $EXISTING_PR"
+          else
+            links=()
+            [[ -n "$MONO_PUBLIC_URL" ]] && links+=("[Mono](${MONO_PUBLIC_URL})")
+            [[ -n "$IL2CPP_PUBLIC_URL" ]] && links+=("[IL2CPP](${IL2CPP_PUBLIC_URL})")
+            run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            joined=$(IFS=,; echo "${links[*]}" | sed 's/,/, /g')
+            gh pr create \
+              --repo "$GITHUB_REPOSITORY" \
+              --base "$BASE_BRANCH" \
+              --head "$UPDATE_BRANCH" \
+              --title "chore: update MLVScan attestation badges for ${VERSION}" \
+              --body "Automated MLVScan attestation badge update for S1API ${VERSION} (${joined}), generated by [workflow run ${GITHUB_RUN_ID}](${run_url})."
+          fi
+
+      - name: Fail when a runtime was not attested
+        if: steps.attest.outputs.failed != ''
+        shell: bash
+        env:
+          FAILED: ${{ steps.attest.outputs.failed }}
+        run: |
+          echo "::error::MLVScan attestation failed for: ${FAILED}"
+          exit 1
 
       - name: Write workflow summary
+        if: always()
         shell: bash
+        env:
+          API_BASE_URL: ${{ steps.api-base.outputs.base_url }}
+          VERSION: ${{ steps.ref.outputs.version }}
+          OUTPUTS: ${{ toJSON(steps.attest.outputs) }}
         run: |
           {
             echo "## MLVScan Attestation"
             echo ""
-            echo "- Package: \`${{ steps.artifact.outputs.name }}\`"
-            echo "- Version: \`${{ steps.artifact.outputs.version }}\`"
-            echo "- API Base URL: \`${{ steps.api-base.outputs.base_url }}\`"
-            echo "- Submission ID: \`${{ steps.upload.outputs.submission_id }}\`"
-            echo "- Report ID: \`${{ steps.report.outputs.report_id }}\`"
-            echo "- Attestation ID: \`${{ steps.draft.outputs.attestation_id }}\`"
-            echo "- Publication Status: \`${{ steps.publish.outputs.publication_status }}\`"
-            echo "- Public URL: ${{ steps.publish.outputs.public_url }}"
-            echo "- Badge URL: ${{ steps.publish.outputs.badge_url }}"
+            echo "- Version: \`${VERSION}\`"
+            echo "- API Base URL: \`${API_BASE_URL}\`"
+            for runtime in mono il2cpp; do
+              file=$(echo "$OUTPUTS" | jq -r --arg k "${runtime}_file" '.[$k] // empty')
+              if [[ -z "$file" ]]; then
+                echo "- ${runtime}: not attested"
+                continue
+              fi
+              field() { echo "$OUTPUTS" | jq -r --arg k "${runtime}_$1" '.[$k] // empty'; }
+              echo ""
+              echo "### ${file}"
+              echo "- SHA-256: \`$(field sha256)\`"
+              echo "- Submission ID: \`$(field submission_id)\`"
+              echo "- Attestation ID: \`$(field attestation_id)\`"
+              echo "- Publication Status: \`$(field publication_status)\`"
+              echo "- Source Binding: \`$(field source_binding)\`"
+              echo "- Public URL: $(field public_url)"
+              echo "- Badge URL: $(field badge_url)"
+            done
           } >> "$GITHUB_STEP_SUMMARY"
