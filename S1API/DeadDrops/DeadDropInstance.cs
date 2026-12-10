@@ -66,6 +66,10 @@ namespace S1API.DeadDrops
         /// <summary>
         /// The region this dead drop belongs to.
         /// </summary>
+        /// <remarks>
+        /// For a dead drop inside a region registered through <see cref="global::S1API.Map.Regions.Register"/> this is a value
+        /// outside the named <see cref="Region"/> members; see <see cref="global::S1API.Map.RegionHandle.Value"/>.
+        /// </remarks>
         public Region Region =>
             (Region)(int)S1DeadDrop.Region;
 
