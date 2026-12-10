@@ -65,7 +65,17 @@ jobs:
             canonical_source_url=""
           fi
 
+          # Prerelease tags (vX.Y.Z-beta.N) get their own MLVScan lineage. MLVScan
+          # supersedes the previous attestation with the same artifactKey, so a beta
+          # sharing the stable keys would mark the stable README badge superseded.
+          if [[ "$INPUT_TAG" == *-* ]]; then
+            artifact_key_prefix="s1api/beta"
+          else
+            artifact_key_prefix="s1api"
+          fi
+
           echo "target_ref=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
+          echo "artifact_key_prefix=${artifact_key_prefix}" >> "$GITHUB_OUTPUT"
           echo "version=${INPUT_TAG#v}" >> "$GITHUB_OUTPUT"
           echo "canonical_source_url=${canonical_source_url}" >> "$GITHUB_OUTPUT"
           echo "badge_base_branch=${INPUT_BADGE_BASE:-stable}" >> "$GITHUB_OUTPUT"
@@ -123,6 +133,7 @@ jobs:
           API_BASE_URL: ${{ steps.api-base.outputs.base_url }}
           VERSION: ${{ steps.ref.outputs.version }}
           CANONICAL_SOURCE_URL: ${{ steps.ref.outputs.canonical_source_url }}
+          ARTIFACT_KEY_PREFIX: ${{ steps.ref.outputs.artifact_key_prefix }}
         run: |
           set -euo pipefail
 
@@ -295,8 +306,8 @@ jobs:
           # badges the other. Every check in attest() returns explicitly, because
           # errexit does not apply inside a function called from `||`.
           failed=()
-          attest mono release-dlls/S1API.Mono.MelonLoader.dll s1api/mono "S1API MonoMelon ${VERSION}" || failed+=(mono)
-          attest il2cpp release-dlls/S1API.Il2Cpp.MelonLoader.dll s1api/il2cpp "S1API Il2CppMelon ${VERSION}" || failed+=(il2cpp)
+          attest mono release-dlls/S1API.Mono.MelonLoader.dll "${ARTIFACT_KEY_PREFIX}/mono" "S1API MonoMelon ${VERSION}" || failed+=(mono)
+          attest il2cpp release-dlls/S1API.Il2Cpp.MelonLoader.dll "${ARTIFACT_KEY_PREFIX}/il2cpp" "S1API Il2CppMelon ${VERSION}" || failed+=(il2cpp)
           echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"
           if (( ${#failed[@]} > 0 )); then
             echo "::error::Attestation failed for: ${failed[*]}"
