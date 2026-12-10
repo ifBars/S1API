@@ -52,10 +52,16 @@ namespace S1API.Internal.Patches
         /// only non-vanilla modded quests are saved into the specified folder.
         /// </summary>
         /// <param name="saveFolderPath">The path to the save folder where quests are being stored.</param>
+        /// <param name="__runOriginal">False when a prefix skipped the save, for example a save veto.</param>
         [HarmonyPatch(typeof(S1Persistence.SaveManager), nameof(S1Persistence.SaveManager.Save), typeof(string))]
         [HarmonyPostfix]
-        private static void SaveManager_Save_Postfix(string saveFolderPath)
+        private static void SaveManager_Save_Postfix(string saveFolderPath, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                Logger.Debug("Save was blocked; modded quests are not written.");
+                return;
+            }
             try
             {
                 var saveManager = S1Persistence.SaveManager.Instance;
