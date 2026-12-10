@@ -198,12 +198,24 @@ namespace S1API.Property
         /// <summary>
         /// Gets the number of loading docks available at this property.
         /// </summary>
+        /// <remarks>
+        /// Counts the reserved dock slots of <see cref="DeliveryRegistry.AddLoadingDock(PropertyWrapper, System.Func{Transform})"/> as well;
+        /// see <see cref="LoadingDocks"/>.
+        /// </remarks>
         public int LoadingDockCount =>
             InnerProperty.LoadingDockCount;
 
         /// <summary>
         /// Gets an immutable snapshot of the loading docks assigned to this property.
         /// </summary>
+        /// <remarks>
+        /// Docks added through <see cref="DeliveryRegistry.AddLoadingDock(PropertyWrapper, System.Func{Transform})"/> follow the property's
+        /// own docks. A slot whose dock does not exist yet, or whose registration was disposed, holds a placeholder
+        /// with <see cref="LoadingDock.IsDestroyed"/> set and an empty GUID that is never in use. Placeholders stay in
+        /// the list so a position here matches <see cref="Delivery.LoadingDockIndex"/>; skip docks
+        /// with <see cref="LoadingDock.IsDestroyed"/> set when you need only usable docks. Null entries of the native
+        /// array are left out.
+        /// </remarks>
         public IReadOnlyList<LoadingDock> LoadingDocks
         {
             get
