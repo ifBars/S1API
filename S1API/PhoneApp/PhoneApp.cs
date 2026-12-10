@@ -175,14 +175,11 @@ namespace S1API.PhoneApp
         protected abstract void OnCreatedUI(GameObject container);
 
         /// <summary>
-        /// Invoked when the PhoneApp instance is created.
-        /// Responsible for registering the app with the PhoneAppRegistry,
-        /// integrating it into the in-game phone system.
+        /// Invoked when the PhoneApp instance is created, before its panel and icon are built.
+        /// Makes the app available to external app hosts.
         /// </summary>
         protected override void OnCreated()
         {
-            if (!PhoneAppRegistry.RegisteredApps.Contains(this))
-                PhoneAppRegistry.Register(this);
             ExternalAppCatalog.Register(ExternalAppFamily.Phone, this, () => AppName, () => AppTitle,
                 ResolveExternalIcon);
         }

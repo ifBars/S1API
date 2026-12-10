@@ -5,22 +5,22 @@ using PhoneAppBase = S1API.PhoneApp.PhoneApp;
 
 namespace S1API.Tests.PhoneApp;
 
-[Collection(PhoneAppRuntimeCollection.Name)]
+[Collection(PhoneAppRegistryCollection.Name)]
 public sealed class PhoneAppRegistrationTests : IDisposable
 {
     private readonly List<string> _errors = new();
 
     public PhoneAppRegistrationTests()
     {
-        PhoneAppRuntime.ResetForTesting();
+        PhoneAppRegistry.ResetForTesting();
         // Only the level is kept: a swallowed failure in Unregister shows up as an error entry.
-        PhoneAppRuntime.LogSinkForTesting = (level, _) =>
+        PhoneAppRegistry.LogSinkForTesting = (level, _) =>
         {
             if (level == "error") _errors.Add(level);
         };
     }
 
-    public void Dispose() => PhoneAppRuntime.ResetForTesting();
+    public void Dispose() => PhoneAppRegistry.ResetForTesting();
 
     private sealed class RuntimeApp : PhoneAppBase
     {
@@ -46,12 +46,7 @@ public sealed class PhoneAppRegistrationTests : IDisposable
     }
 
     /// <summary>Marks an app as built the way a home screen build does, without a home screen.</summary>
-    private static void SimulateBuild(RuntimeApp app)
-    {
-        app.PrepareRespawn();
-        ((IRegisterable)app).CreateInternal();
-        app.RuntimeBuilt = true;
-    }
+    private static void SimulateBuild(RuntimeApp app) => app.BeginBuild();
 
     [Fact]
     public void RegisterWithoutHomeScreenWaits()
@@ -59,9 +54,9 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         var app = new RuntimeApp("probe");
         PhoneAppBase.Register(app);
 
-        Assert.True(PhoneAppRuntime.Contains(app));
-        Assert.Equal(1, PhoneAppRuntime.Count);
-        Assert.False(app.RuntimeBuilt);
+        Assert.True(PhoneAppRegistry.IsRegistered(app));
+        Assert.Equal(1, PhoneAppRegistry.RegisteredCount);
+        Assert.False(app.IsBuilt);
         Assert.Equal(0, app.CreatedCount);
     }
 
@@ -72,7 +67,7 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         PhoneAppBase.Register(app);
         PhoneAppBase.Register(app);
 
-        Assert.Equal(1, PhoneAppRuntime.Count);
+        Assert.Equal(1, PhoneAppRegistry.RegisteredCount);
     }
 
     [Fact]
@@ -83,24 +78,24 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         PhoneAppBase.Register(first);
         PhoneAppBase.Register(second);
 
-        Assert.True(PhoneAppRuntime.Contains(first));
-        Assert.False(PhoneAppRuntime.Contains(second));
-        Assert.Equal(1, PhoneAppRuntime.Count);
+        Assert.True(PhoneAppRegistry.IsRegistered(first));
+        Assert.False(PhoneAppRegistry.IsRegistered(second));
+        Assert.Equal(1, PhoneAppRegistry.RegisteredCount);
     }
 
     [Fact]
     public void RegisteredTypeIsKnownToTheHomeScreenScan()
     {
-        Assert.False(PhoneAppRuntime.HasInstanceOf(typeof(RuntimeApp)));
+        Assert.False(PhoneAppRegistry.IsRegisteredType(typeof(RuntimeApp)));
         PhoneAppBase.Register(new RuntimeApp("probe"));
-        Assert.True(PhoneAppRuntime.HasInstanceOf(typeof(RuntimeApp)));
+        Assert.True(PhoneAppRegistry.IsRegisteredType(typeof(RuntimeApp)));
     }
 
     [Fact]
     public void UnregisterUnknownAppReturnsFalse()
     {
         Assert.False(PhoneAppBase.Unregister(new RuntimeApp("ghost")));
-        Assert.Equal(0, PhoneAppRuntime.Count);
+        Assert.Equal(0, PhoneAppRegistry.RegisteredCount);
     }
 
     [Fact]
@@ -110,8 +105,8 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         PhoneAppBase.Register(app);
 
         Assert.True(PhoneAppBase.Unregister(app));
-        Assert.False(PhoneAppRuntime.Contains(app));
-        Assert.Equal(0, PhoneAppRuntime.Count);
+        Assert.False(PhoneAppRegistry.IsRegistered(app));
+        Assert.Equal(0, PhoneAppRegistry.RegisteredCount);
         Assert.False(PhoneAppBase.Unregister(app));
     }
 
@@ -139,7 +134,7 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         Assert.Empty(_errors);
         Assert.Equal(1, app.CreatedCount);
         Assert.Equal(1, app.DestroyedCount);
-        Assert.False(app.RuntimeBuilt);
+        Assert.False(app.IsBuilt);
     }
 
     [Fact]
@@ -168,10 +163,10 @@ public sealed class PhoneAppRegistrationTests : IDisposable
         SimulateBuild(app);
 
         Assert.Empty(_errors);
-        Assert.Equal(1, PhoneAppRuntime.Count);
+        Assert.Equal(1, PhoneAppRegistry.RegisteredCount);
         Assert.Equal(2, app.CreatedCount);
         Assert.Equal(1, app.DestroyedCount);
-        Assert.True(app.RuntimeBuilt);
+        Assert.True(app.IsBuilt);
     }
 
     [Fact]
@@ -184,8 +179,25 @@ public sealed class PhoneAppRegistrationTests : IDisposable
 
         PhoneAppBase.Register(second);
 
-        Assert.True(PhoneAppRuntime.Contains(second));
-        Assert.Equal(1, PhoneAppRuntime.Count);
+        Assert.True(PhoneAppRegistry.IsRegistered(second));
+        Assert.Equal(1, PhoneAppRegistry.RegisteredCount);
+    }
+
+    [Fact]
+    public void ABuiltAppHoldsItsNameUntilItIsUnregistered()
+    {
+        var built = new RuntimeApp("notes");
+        var other = new RuntimeApp("notes");
+        PhoneAppBase.Register(built);
+        SimulateBuild(built);
+        SimulateBuild(built);
+
+        Assert.Same(built, PhoneAppRegistry.FindBuiltWithSameName(other));
+        Assert.Null(PhoneAppRegistry.FindBuiltWithSameName(built));
+
+        PhoneAppBase.Unregister(built);
+
+        Assert.Null(PhoneAppRegistry.FindBuiltWithSameName(other));
     }
 
     [Fact]
