@@ -270,6 +270,10 @@ namespace S1API.Entities
         /// <summary>
         /// Region this player is currently in
         /// </summary>
+        /// <remarks>
+        /// Inside a region registered through <see cref="global::S1API.Map.Regions.Register"/> this is a value outside the
+        /// named <see cref="Region"/> members; see <see cref="global::S1API.Map.RegionHandle.Value"/>.
+        /// </remarks>
         public Region CurrentRegion => (Region)S1Player.CurrentRegion;
 
         /// <summary>
