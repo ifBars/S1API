@@ -107,11 +107,13 @@ The required `documentation` check runs the Mono contract suite, requires at lea
 
 ## Logging
 
-With verbose logging off, S1API should print at most three ordinary informational lines across a whole run; one startup line is usually enough.
+Players see the MelonLoader console, not just mod authors. S1API diagnostics stay hidden behind the debug flag unless a player or mod author needs to act on them. With verbose logging off, S1API should print at most three ordinary informational lines across a whole run; one startup line is usually enough.
 
-- Route discovery, registration success and lifecycle traces through `Log.Debug` (gated by `S1APIPreferences.EnableVerboseLogging`).
-- Warnings and errors name the affected registration or operation, what failed or fell back, and the remedy when one is known.
-- A warning once per save load is fine. Inside an update loop or retry timer, report an ongoing failure once and suppress repeats for that condition.
+- Route discovery, registration, binding, spawn, deferred-load, "applied"/"listed" and other lifecycle traces through `Log.Debug`. It only prints when `S1APIPreferences.EnableVerboseLogging` is on, and that setting is off by default.
+- Never log at info on a hot path: every raised event, every frame or update tick, every peer in co-op, or every item, NPC, property or option on each load. Count the actual emissions across a full session with reloads; one line in a loop can exceed the budget by itself.
+- Don't add a private `Info()`/`Log()` helper that forwards to `Logger.Msg`. Pick `Debug`, `Warning` or `Error` at each call site.
+- Keep warnings and errors for things that need attention: a failed or dropped registration, a name or ID clash, a give-up after retries, a fallback the author should know about. Name the affected registration or operation, what failed or fell back, and the remedy when one is known.
+- A warning once per save load is fine. Inside an update loop or retry timer, warn once per condition (or per key) and suppress repeats, while keeping independent failures visible.
 - Do not repeat a prefix the `Log` instance already adds.
 
 ## Commits and Pull Requests

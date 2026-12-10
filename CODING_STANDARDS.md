@@ -131,7 +131,10 @@ Don't add a wrapper cache just to save allocations if it creates a new reference
 * Retries need a real transient condition and a bound.
 
 ### Logging
-* With verbose logging off, S1API prints at most a few informational lines across a whole run. Routine success, discovery and registration go through `Log.Debug`.
+Players read the MelonLoader console too, so keep S1API's diagnostics behind the debug flag.
+* With verbose logging off, S1API prints at most three informational lines across a whole run. Routine success, discovery, registration and lifecycle details go through `Log.Debug`, which only prints when the `EnableVerboseLogging` preference is on.
+* No info logging per raised event, per frame, per co-op peer, or per item/NPC/property on each load.
+* Don't wrap `Logger.Msg` in a private `Info()` helper; choose `Debug`, `Warning` or `Error` at the call site.
 * Warnings and errors say what failed, which registration or operation it affected, and what the mod author can do about it.
 * Report an ongoing failure in an update loop or retry once, not every frame.
 
