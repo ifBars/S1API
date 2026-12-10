@@ -131,7 +131,8 @@ Don't add a wrapper cache just to save allocations if it creates a new reference
 * Retries need a real transient condition and a bound.
 
 ### Logging
-Players read the MelonLoader console too, so keep S1API's diagnostics behind the debug flag.
+Keep logging to a minimum. Too many entries cost performance and clutter the log file, which makes real issues harder to trace. Players read the MelonLoader console too, so keep S1API's diagnostics behind the debug flag.
+* Every line has to earn its place, debug lines included. Prefer one summary line over one line per item.
 * With verbose logging off, S1API prints at most three informational lines across a whole run. Routine success, discovery, registration and lifecycle details go through `Log.Debug`, which only prints when the `EnableVerboseLogging` preference is on.
 * No info logging per raised event, per frame, per co-op peer, or per item/NPC/property on each load.
 * Don't wrap `Logger.Msg` in a private `Info()` helper; choose `Debug`, `Warning` or `Error` at the call site.

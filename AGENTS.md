@@ -107,7 +107,11 @@ The required `documentation` check runs the Mono contract suite, requires at lea
 
 ## Logging
 
-Players see the MelonLoader console, not just mod authors. S1API diagnostics stay hidden behind the debug flag unless a player or mod author needs to act on them. With verbose logging off, S1API should print at most three ordinary informational lines across a whole run; one startup line is usually enough.
+Keep logging to a minimum. Every line costs performance (string formatting and console/file I/O, often on the main thread). It also clutters `Latest.log`, the file users attach to bug reports, which makes real problems harder to find. Players see the MelonLoader console, not just mod authors, so S1API diagnostics stay hidden behind the debug flag unless a player or mod author needs to act on them.
+
+- Every log line has to earn its place, including `Debug` lines. Log what helps diagnose a problem, not a narration of normal operation. Prefer one summary line over one line per item.
+
+With verbose logging off, S1API should print at most three ordinary informational lines across a whole run; one startup line is usually enough.
 
 - Route discovery, registration, binding, spawn, deferred-load, "applied"/"listed" and other lifecycle traces through `Log.Debug`. It only prints when `S1APIPreferences.EnableVerboseLogging` is on, and that setting is off by default.
 - Never log at info on a hot path: every raised event, every frame or update tick, every peer in co-op, or every item, NPC, property or option on each load. Count the actual emissions across a full session with reloads; one line in a loop can exceed the budget by itself.
