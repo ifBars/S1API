@@ -128,10 +128,17 @@ command accepts it. A new head commit or a changed report needs fresh approval.
 After the documentation workflow finishes, GitHub Actions posts one maintainer
 review comment on the PR. It groups findings into **Contributor action**,
 **Maintainer cleanup** and **Review in context**, with links to the reviewed commit.
-A flagged line is a prompt to look, not proof of a bug. The comment also enforces the
-logging budget: keep ordinary MelonLoader output to one startup line where possible
-and three at most across a run, use `Log.Debug` for routine detail, and report an
-ongoing failure once instead of every frame.
+A flagged line is a prompt to look, not proof of a bug.
+
+For logging, the review step only **fails** on two patterns it can recognize in
+changed code: a direct console call at the top of a `MonoBehaviour`
+`Update`/`FixedUpdate`/`LateUpdate`, and more than three straight-line informational
+calls at the start of `OnInitializeMelon` or `OnApplicationEarlyStart`. Other
+ungated `Msg` calls only appear as **Maintainer cleanup** in the comment. The wider
+logging budget is review guidance rather than an automated limit: keep ordinary
+MelonLoader output to one startup line where possible and three at most across a
+run, use `Log.Debug` for routine detail, and report an ongoing failure once instead
+of every frame.
 
 ## How Reviews Work
 I review against the issue and the native game code on both runtimes. Expect me to

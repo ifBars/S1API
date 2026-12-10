@@ -47,7 +47,7 @@ Example: to add an hour-pass event to `TimeManager`, search the game source for 
 These pass Mono and unit tests but break on IL2CPP. Check for them in every change that touches native code:
 
 - **Managed casts on wrappers.** `Registry.GetItem(id) as ProductDefinition` (or any `as`/`is` against a native-derived type) silently returns `null` on IL2CPP for vanilla items. Use `CrossType.Is`/`CrossType.As` (`S1API.Internal.Utils`), `NativeRegistryLookup.TryGet<T>` or `TryCast<T>()`.
-- **`GetComponentInParent<T>(bool includeInactive)`** throws `VerificationException` on IL2CPP. Walk `transform.parent` with `GetComponent<ConcreteType>()` instead.
+- **`GetComponentInParent<T>(bool includeInactive)`** throws `VerificationException` on IL2CPP. Walk up from `transform` itself (it is checked too) through each `parent`, calling `GetComponent<ConcreteType>()`, which also finds inactive objects. See `CustomizationShopBuilder.IsAppliedBarberCategory`.
 - **Folded native bodies (ICF).** IL2CPP folds identical trivial methods (`return true`, one-line getters/setters) into one native function. A Harmony detour on a folded body runs for every sharer and crashes before the patch body executes. Check every new IL2CPP patch target for shared RVAs. Restrict an unsafe target to Mono with Harmony `Prepare(MethodBase)` and observe the state another way on IL2CPP (for example, polling).
 - **Inlining.** A small native method can be inlined into its caller, so a patch on it never fires on IL2CPP. Check the caller's disassembly when behavior depends on the patch running.
 - **Delegates and events.** Share event-registration state by native component identity so a handler added through one wrapper instance can be removed through another.
