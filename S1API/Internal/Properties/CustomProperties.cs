@@ -455,7 +455,9 @@ namespace S1API.Internal.Properties
                 return true;
             try
             {
-                return root() != null;
+                // The plain null check first skips Unity's lifetime check, a native call on IL2CPP, for an unbuilt root.
+                var built = root();
+                return !(built is null) && built != null;
             }
             catch (Exception ex)
             {
