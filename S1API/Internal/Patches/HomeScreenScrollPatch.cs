@@ -139,8 +139,9 @@ namespace S1API.Internal.Patches
             scrollRect.verticalScrollbar = scrollbar;
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
-            scrollRect.movementType = ScrollRect.MovementType.Elastic;
-            scrollRect.elasticity = 0.08f;
+            // Clamped, not Elastic: the mouse wheel adds its full delta to Elastic content without any bound,
+            // so repeated notches push the whole icon grid out of the phone, even when there is nothing to scroll.
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
             scrollRect.inertia = true;
             scrollRect.decelerationRate = 0.06f;
             scrollRect.scrollSensitivity = 24f;
