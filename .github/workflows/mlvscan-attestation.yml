@@ -229,6 +229,7 @@ jobs:
             fi
 
             local payload draft_id source_binding
+            # canonicalSourceUrl is optional and must be a URL when present, so a run that is not on the tag omits it.
             payload=$(jq -n \
               --arg submissionId "$submission_id" \
               --arg artifactKey "$artifact_key" \
@@ -239,9 +240,9 @@ jobs:
                 submissionId: $submissionId,
                 artifactKey: $artifactKey,
                 artifactVersion: $artifactVersion,
-                publicDisplayName: $publicDisplayName,
-                canonicalSourceUrl: $canonicalSourceUrl
-              }')
+                publicDisplayName: $publicDisplayName
+              }
+              + (if $canonicalSourceUrl == "" then {} else {canonicalSourceUrl: $canonicalSourceUrl} end)')
 
             status_code=$(curl --silent --show-error \
               -o draft.json -w "%{http_code}" \
