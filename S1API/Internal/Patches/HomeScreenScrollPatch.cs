@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using S1API.Internal.Phone;
 using S1API.Logging;
+using S1API.Utils;
 
 #if (IL2CPPMELON)
 using S1Phone = Il2CppScheduleOne.UI.Phone;
@@ -136,12 +137,11 @@ namespace S1API.Internal.Patches
             var scrollRect = scrollView.AddComponent<ScrollRect>();
             scrollRect.content = appIconsRect;
             scrollRect.viewport = viewportRect;
-            scrollRect.verticalScrollbar = scrollbar;
+            LinkScrollbar(scrollRect, scrollbar);
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
-            // Clamped, not Elastic: the mouse wheel adds its full delta to Elastic content without any bound,
-            // so repeated notches push the whole icon grid out of the phone, even when there is nothing to scroll.
-            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.movementType = ScrollRect.MovementType.Elastic;
+            scrollRect.elasticity = 0.08f;
             scrollRect.inertia = true;
             scrollRect.decelerationRate = 0.06f;
             scrollRect.scrollSensitivity = 24f;
@@ -158,6 +158,40 @@ namespace S1API.Internal.Patches
 
             AppIconsRedirect redirect = stub.AddComponent<AppIconsRedirect>();
             redirect._realAppIcons = appIconsTransform;
+        }
+
+        /// <summary>
+        /// Connects the scrollbar without assigning <see cref="ScrollRect.verticalScrollbar"/>. ScrollRect writes
+        /// that scrollbar's value with notification and listens to it, so its own update comes back as a request to
+        /// reposition. With content that fits, the value flips between 0 and 1 whenever the pull changes direction,
+        /// and each flip snaps the content back and stops the elastic movement.
+        /// </summary>
+        private static void LinkScrollbar(ScrollRect scrollRect, Scrollbar scrollbar)
+        {
+            // Hidden until there is something to scroll.
+            scrollbar.gameObject.SetActive(false);
+
+            EventHelper.AddListener<Vector2>(position =>
+            {
+                float viewHeight = scrollRect.viewport.rect.height;
+                float contentHeight = scrollRect.content.rect.height;
+                float range = contentHeight - viewHeight;
+                bool overflows = range > 0.5f;
+                scrollbar.gameObject.SetActive(overflows);
+                if (!overflows)
+                    return;
+
+                // The handle shrinks while the content is pulled past an edge.
+                float y = scrollRect.content.anchoredPosition.y;
+                float overshoot = Mathf.Max(0f, Mathf.Max(-y, y - range));
+                scrollbar.size = Mathf.Clamp01((viewHeight - overshoot) / contentHeight);
+                scrollbar.SetValueWithoutNotify(Mathf.Clamp01(position.y));
+            }, scrollRect.onValueChanged);
+
+            // Dragging the handle still scrolls.
+            EventHelper.AddListener<float>(
+                value => scrollRect.verticalNormalizedPosition = value,
+                scrollbar.onValueChanged);
         }
 
         /// <summary>
