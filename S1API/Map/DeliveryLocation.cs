@@ -1,6 +1,7 @@
 #if (IL2CPPMELON)
 using S1Economy = Il2CppScheduleOne.Economy;
 #elif MONOMELON
+using HarmonyLib;
 using S1Economy = ScheduleOne.Economy;
 #endif
 
@@ -9,7 +10,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using S1API.Internal.Localization;
 using S1API.Internal.Map;
+using UnityEngine.Localization;
 using UnityEngine.SceneManagement;
 
 namespace S1API.Map
@@ -45,6 +48,10 @@ namespace S1API.Map
         /// <summary>
         /// Location display name.
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 this is localized and follows the game language. <see cref="GetByName"/> also accepts
+        /// the English name.
+        /// </remarks>
         public string Name
         {
             get
@@ -53,7 +60,7 @@ namespace S1API.Map
                 {
                     TryResolveDeferred();
                 }
-                return S1Location != null ? S1Location.LocationName : string.Empty;
+                return S1Location != null ? SourceText.GetDisplay(GetLocalizedName(S1Location)) : string.Empty;
             }
         }
 
@@ -87,8 +94,45 @@ namespace S1API.Map
         /// <summary>
         /// Human-readable description for UI.
         /// </summary>
+        /// <remarks>Since game 0.4.8 this is localized and follows the game language.</remarks>
         public string Description =>
-            S1Location != null ? S1Location.LocationDescription : string.Empty;
+            S1Location != null ? SourceText.GetDisplay(GetLocalizedDescription(S1Location)) : string.Empty;
+
+#if MONOMELON
+        private static readonly AccessTools.FieldRef<S1Economy.DeliveryLocation, LocalizedString> LocalizedNameField =
+            AccessTools.FieldRefAccess<S1Economy.DeliveryLocation, LocalizedString>("LocalizedName");
+        private static readonly AccessTools.FieldRef<S1Economy.DeliveryLocation, LocalizedString> LocalizedDescriptionField =
+            AccessTools.FieldRefAccess<S1Economy.DeliveryLocation, LocalizedString>("LocalizedDescription");
+#endif
+
+        // Game 0.4.8 keeps both references in private serialized fields.
+        private static LocalizedString? GetLocalizedName(S1Economy.DeliveryLocation location)
+        {
+#if IL2CPPMELON
+            return location.LocalizedName;
+#else
+            return LocalizedNameField(location);
+#endif
+        }
+
+        private static LocalizedString? GetLocalizedDescription(S1Economy.DeliveryLocation location)
+        {
+#if IL2CPPMELON
+            return location.LocalizedDescription;
+#else
+            return LocalizedDescriptionField(location);
+#endif
+        }
+
+        private bool MatchesName(string name)
+        {
+            if (string.Equals(Name, name, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (S1Location == null)
+                return false;
+            return string.Equals(SourceText.GetSource(GetLocalizedName(S1Location)), name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(S1Location.LocationId, name, StringComparison.OrdinalIgnoreCase);
+        }
 
         /// <summary>
         /// GUID string identifier used by the base game.
@@ -131,12 +175,16 @@ namespace S1API.Map
         /// <summary>
         /// Returns a delivery location by case-insensitive name match.
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 <paramref name="name"/> can be the English name, the name in the current game language,
+        /// or the game's location ID.
+        /// </remarks>
         public static DeliveryLocation? GetByName(string name)
         {
             if (string.IsNullOrEmpty(name))
                 return null;
 
-            var found = All.FirstOrDefault(l => string.Equals(l?.Name, name, StringComparison.OrdinalIgnoreCase));
+            var found = All.FirstOrDefault(l => l != null && l.MatchesName(name));
             if (found != null)
                 return found;
 

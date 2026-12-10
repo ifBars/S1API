@@ -584,8 +584,12 @@ public sealed class CustomProductDefinitionRegistryTests : IDisposable
     {
         var definition = TestObjectFactory.CreateUninitialized<NativeProductDefinition>();
 #if MONOMELON
+        // Game 0.4.8 made ID get-only over the protected _id field.
         if (productId != null)
-            definition.ID = productId;
+        {
+            HarmonyLib.AccessTools.Field(typeof(NativeProductDefinition), "_id")!
+                .SetValue(definition, productId);
+        }
 #endif
         return definition;
     }

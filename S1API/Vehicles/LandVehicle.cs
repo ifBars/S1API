@@ -114,9 +114,13 @@ namespace S1API.Vehicles
         /// <summary>
         /// When the handbrake has been applied
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8f5 this is raised from the game's handbrake change event, after
+        /// the vehicle's handbrake state has updated.
+        /// </remarks>
         public event Action OnHandbrakeApplied {
-            add => S1LandVehicle.onHandbrakeApplied += value;
-            remove => S1LandVehicle.onHandbrakeApplied -= value;
+            add => Internal.Vehicles.HandbrakeAppliedSubscriptions.Add(S1LandVehicle, value);
+            remove => Internal.Vehicles.HandbrakeAppliedSubscriptions.Remove(S1LandVehicle, value);
         }
 
         /// <summary>

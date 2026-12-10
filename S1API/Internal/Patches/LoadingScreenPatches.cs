@@ -38,7 +38,11 @@ namespace S1API.Internal.Patches
         /// <summary>
         /// Patch GetLoadStatusText to describe the rendered-icon work still pending.
         /// </summary>
-        [HarmonyPatch(typeof(S1Persistence.LoadManager), "GetLoadStatusText")]
+        /// <remarks>
+        /// Game 0.4.8 moved the status text from <c>LoadManager</c> to the private
+        /// <c>LoadingScreen.GetLoadStatusText(ELoadStatus)</c>, which the loading screen reads every frame.
+        /// </remarks>
+        [HarmonyPatch(typeof(S1UI.LoadingScreen), "GetLoadStatusText")]
         [HarmonyPostfix]
         private static void GetLoadStatusText_Postfix(ref string __result)
         {
@@ -127,7 +131,7 @@ namespace S1API.Internal.Patches
                 // We're in the game loading close phase when:
                 // - IsLoading is true
                 // - LoadStatus is None (set just before Close is called in LoadManager)
-                // This happens at the very end of StartGame/LoadAsClient before LoadingScreen.Close()
+                // This happens at the very end of StartGame/JoinGame before LoadingScreen.Close()
                 if (!loadManager.IsLoading)
                     return false;
                 
@@ -135,8 +139,8 @@ namespace S1API.Internal.Patches
                 if (!string.Equals(sceneName, "Main", StringComparison.OrdinalIgnoreCase))
                     return false;
                 
-                return loadManager.LoadStatus == S1Persistence.LoadManager.ELoadStatus.None ||
-                       loadManager.LoadStatus == S1Persistence.LoadManager.ELoadStatus.LoadingData;
+                return loadManager.LoadStatus == S1Persistence.ELoadStatus.None ||
+                       loadManager.LoadStatus == S1Persistence.ELoadStatus.LoadingData;
             }
             catch
             {

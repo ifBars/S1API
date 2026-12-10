@@ -5,12 +5,15 @@ using S1Shop = Il2CppScheduleOne.UI.Shop;
 using DeliveryElementList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.UI.Phone.Delivery.DeliveryApp.DeliveryShopElement>;
 using DeliveryShopList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.UI.Phone.Delivery.DeliveryShop>;
 using DeliveryListingEntryList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.UI.Phone.Delivery.ListingEntry>;
+using Il2CppTMPro;
 #elif MONOMELON
 using S1Delivery = ScheduleOne.UI.Phone.Delivery;
 using S1Shop = ScheduleOne.UI.Shop;
 using DeliveryElementList = System.Collections.Generic.List<ScheduleOne.UI.Phone.Delivery.DeliveryApp.DeliveryShopElement>;
 using DeliveryShopList = System.Collections.Generic.List<ScheduleOne.UI.Phone.Delivery.DeliveryShop>;
 using DeliveryListingEntryList = System.Collections.Generic.List<ScheduleOne.UI.Phone.Delivery.ListingEntry>;
+using HarmonyLib;
+using TMPro;
 #endif
 
 using System;
@@ -68,12 +71,12 @@ namespace S1API.Internal.Deliveries
                 if (existing?.Shop == null)
                     continue;
                 if (existing.Shop.MatchingShop == shop
-                    || string.Equals(existing.Shop.MatchingShopInterfaceName, shop.ShopName, StringComparison.Ordinal))
+                    || string.Equals(existing.Shop.MatchingShopInterfaceCode, shop.ShopCode, StringComparison.Ordinal))
                 {
                     existing.Shop.AvailableByDefault = available;
                     existing.Button?.gameObject.SetActive(available);
                     Registrations[shopKey] = new DeliveryRegistration(app, existing);
-                    SupplierDeliveryStatusDisplayRecovery.OnShopReady(app, shop.ShopName);
+                    SupplierDeliveryStatusDisplayRecovery.OnShopReady(app, shop.ShopCode);
                     return true;
                 }
             }
@@ -91,12 +94,11 @@ namespace S1API.Internal.Deliveries
             ResetShopState(deliveryShop);
             button.onClick.RemoveAllListeners();
             deliveryShop.gameObject.name = $"S1API_{SupplierRuntimeIds.Sanitize(shop.ShopName)}_DeliveryShop";
-            deliveryShop.MatchingShopInterfaceName = shop.ShopName;
+            // Set before Initialize: DeliveryShop resolves MatchingShop by ShopCode.
+            deliveryShop.MatchingShopInterfaceCode = shop.ShopCode;
             deliveryShop.AvailableByDefault = available;
             button.gameObject.name = $"S1API_{SupplierRuntimeIds.Sanitize(shop.ShopName)}_DeliveryButton";
-            Text? label = button.GetComponentInChildren<Text>(true);
-            if (label != null)
-                label.text = shop.StoreNameLabel != null ? shop.StoreNameLabel.text : shop.ShopName;
+            SetButtonLabels(button, shop);
 
             var element = new S1Delivery.DeliveryApp.DeliveryShopElement
             {
@@ -115,7 +117,7 @@ namespace S1API.Internal.Deliveries
                 InitializeElement(app, element);
 
             button.gameObject.SetActive(available);
-            SupplierDeliveryStatusDisplayRecovery.OnShopReady(app, shop.ShopName);
+            SupplierDeliveryStatusDisplayRecovery.OnShopReady(app, shop.ShopCode);
             return true;
         }
 
@@ -203,6 +205,54 @@ namespace S1API.Internal.Deliveries
                 addPanel.Invoke(screen, new object[] { panel });
         }
 
+        /// <summary>
+        /// Writes the shop's name and description onto a cloned delivery-app button.
+        /// </summary>
+        /// <remarks>
+        /// Game 0.4.8 labels the buttons through <c>TextMeshProUGUI</c> children named <c>Title</c> and
+        /// <c>Description</c>, and only in <c>DeliveryApp.Start</c>; a button added later must be labelled here.
+        /// </remarks>
+        private static void SetButtonLabels(Button button, S1Shop.ShopInterface shop)
+        {
+            SetChildText(button.transform, "Title", shop.ShopName);
+            SetChildText(button.transform, "Description", shop.ShopDescription);
+        }
+
+        private static void SetChildText(Transform parent, string childName, string? text)
+        {
+            Transform child = parent.Find(childName);
+            if (child == null)
+                return;
+            TextMeshProUGUI label = child.GetComponent<TextMeshProUGUI>();
+            if (label != null)
+                label.text = text ?? string.Empty;
+        }
+
+#if MONOMELON
+        private static readonly AccessTools.FieldRef<S1Delivery.DeliveryShop, TMP_Dropdown> DestinationDropdownField =
+            AccessTools.FieldRefAccess<S1Delivery.DeliveryShop, TMP_Dropdown>("_destinationDropdown");
+        private static readonly AccessTools.FieldRef<S1Delivery.DeliveryShop, TMP_Dropdown> LoadingDockDropdownField =
+            AccessTools.FieldRefAccess<S1Delivery.DeliveryShop, TMP_Dropdown>("_loadingDockDropdown");
+#endif
+
+        private static TMP_Dropdown? GetDestinationDropdown(S1Delivery.DeliveryShop shop)
+        {
+#if IL2CPPMELON
+            return shop._destinationDropdown;
+#else
+            return DestinationDropdownField(shop);
+#endif
+        }
+
+        private static TMP_Dropdown? GetLoadingDockDropdown(S1Delivery.DeliveryShop shop)
+        {
+#if IL2CPPMELON
+            return shop._loadingDockDropdown;
+#else
+            return LoadingDockDropdownField(shop);
+#endif
+        }
+
         private static void ResetShopState(S1Delivery.DeliveryShop shop)
         {
             if (shop.ListingContainer != null)
@@ -228,8 +278,8 @@ namespace S1API.Internal.Deliveries
             shop.OnSelect = null;
             shop.BackButton?.onClick.RemoveAllListeners();
             shop.OrderButton?.onClick.RemoveAllListeners();
-            shop.DestinationDropdown?.onValueChanged.RemoveAllListeners();
-            shop.LoadingDockDropdown?.onValueChanged.RemoveAllListeners();
+            GetDestinationDropdown(shop)?.onValueChanged.RemoveAllListeners();
+            GetLoadingDockDropdown(shop)?.onValueChanged.RemoveAllListeners();
 
             object? entriesPanel = ReflectionUtils.TryGetFieldOrProperty(shop, "_entriesPanel");
             ReflectionUtils.GetMethod(

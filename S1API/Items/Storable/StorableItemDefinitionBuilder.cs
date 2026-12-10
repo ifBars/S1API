@@ -154,13 +154,12 @@ namespace S1API.Items.Storable
             if (source == null) return;
 
             // Basic ItemDefinition properties
-            Definition.Name = source.Name;
-            Definition.Description = source.Description;
+            ItemDefinitionAccess.CopyText(Definition, source);
             Definition.Category = source.Category;
             Definition.StackLimit = source.StackLimit;
             Definition.AvailableInDemo = source.AvailableInDemo;
             Definition.UsableInFilters = source.UsableInFilters;
-            Definition.Icon = source.Icon;
+            ItemDefinitionAccess.SetIcon(Definition, source.Icon);
             Definition.legalStatus = source.legalStatus;
             Definition.PickpocketDifficultyMultiplier = source.PickpocketDifficultyMultiplier;
             Definition.CombatUtility = source.CombatUtility;
@@ -209,11 +208,16 @@ namespace S1API.Items.Storable
         /// <param name="description">Item description shown in tooltips.</param>
         /// <param name="category">Item category for inventory organization.</param>
         /// <returns>The builder instance for fluent chaining.</returns>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. S1API returns <paramref name="name"/> and
+        /// <paramref name="description"/> from the native getters as given, so they do not change with the game
+        /// language.
+        /// </remarks>
         public TSelf WithBasicInfo(string id, string name, string description, ItemCategory category)
         {
-            Definition.ID = id;
-            Definition.Name = name;
-            Definition.Description = description;
+            ItemDefinitionAccess.SetId(Definition, id);
+            ItemDefinitionAccess.SetDisplayName(Definition, name);
+            ItemDefinitionAccess.SetDescription(Definition, description);
             Definition.Category = (S1CoreItemFramework.EItemCategory)category;
 
             // Update the underlying ScriptableObject name for clarity in inspectors/debuggers.
@@ -248,7 +252,7 @@ namespace S1API.Items.Storable
         /// <returns>The builder instance for fluent chaining.</returns>
         public TSelf WithIcon(Sprite icon)
         {
-            Definition.Icon = icon;
+            ItemDefinitionAccess.SetIcon(Definition, icon);
             return Self;
         }
 

@@ -464,14 +464,12 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
         .WithSupplierDefaults(supplier => supplier
             .WithOrderLimits(250f, 2500f)
             .WithDeliveryItem("my_registered_supply_item")
-            .WithRecommendationMessage(
-                "My friend <NAME> can supply <PRODUCT>.")
             .WithUnlockHint(
-                "You can now order <PRODUCT> from <NAME>."));
+                "You can now order {DrugType} from {Name}."));
 }
 ```
 
-`IsSupplier` ensures the supplier root automatically. `WithSupplierDefaults(...)` adds optional order limits, listings, and messages; omit it when the native defaults are sufficient.
+`IsSupplier` ensures the supplier root automatically. `WithSupplierDefaults(...)` adds optional order limits, listings, and messages; omit it when the native defaults are sufficient. Since game 0.4.8, `WithRecommendationMessage(...)` is obsolete because its text is no longer shown, and the unlock hint uses the game's `{Name}` and `{DrugType}` placeholders (`<NAME>` and `<PRODUCT>` are converted).
 
 Supplier delivery items must be registered and storable before prefab configuration runs. Order limits must be finite; the minimum must be non-negative, the maximum must be positive, and the maximum cannot be below the minimum. Keep the identity ID stable: S1API uses it for the supplier's persistent stash, shop, and delivery vehicle.
 

@@ -8,6 +8,7 @@ using S1Product = ScheduleOne.Product;
 using System;
 using System.Collections.Generic;
 using S1API.Entities;
+using S1API.Internal.Localization;
 using S1API.Internal.Properties;
 using S1API.Logging;
 using S1API.Products;
@@ -200,6 +201,7 @@ namespace S1API.Properties
         /// <summary>
         /// Builds and registers the custom effect and returns a token usable anywhere a property is accepted.
         /// </summary>
+        /// <remarks>Game 0.4.8 resolves the effect by its ID in the product catalog. The supplied name is returned as a literal in all game languages.</remarks>
         /// <returns>A <see cref="CustomEffect"/> token for the created effect.</returns>
         /// <exception cref="InvalidOperationException">Thrown if no ID was set.</exception>
         public CustomEffect Build()
@@ -224,7 +226,7 @@ namespace S1API.Properties
             S1Properties.Effect effect = ScriptableObject.CreateInstance<S1Properties.Refreshing>();
             effect.name = _id;
             effect.ID = _id;
-            effect.Name = string.IsNullOrEmpty(_name) ? _id : _name;
+            TextOverrides.Set(effect, TextOverrides.Slot.Name, string.IsNullOrEmpty(_name) ? _id : _name);
             effect.Description = _description;
             effect.Tier = _tier;
             effect.Addictiveness = _addictiveness;
@@ -235,8 +237,6 @@ namespace S1API.Properties
             effect.AddBaseValueMultiple = _addBaseValueMultiple;
             effect.MixDirection = _mixDirection;
             effect.MixMagnitude = _mixMagnitude;
-            // Mark the effect as available on all saves, including those created before the mixing rework;
-            // otherwise the game filters it out of tier-based property lookups on older saves.
             effect.ImplementedPriorMixingRework = true;
 
             if (_playerBehavior != null)

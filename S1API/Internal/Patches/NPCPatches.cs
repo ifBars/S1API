@@ -337,7 +337,7 @@ namespace S1API.Internal.Patches
 
                 Logger.Debug(
                     $"[NPCDoorKnock] Exiting summoned custom NPC '{npc.ID}' from " +
-                    $"'{building!.BuildingName}' after native summon behaviour activation.");
+                    $"'{Internal.Map.BuildingNames.GetKey(building)}' after native summon behaviour activation.");
                 npc.ExitBuilding();
             }
         }
@@ -818,7 +818,7 @@ namespace S1API.Internal.Patches
                 // Initialize default state from legacy per-NPC folder (if it exists) to give new NPCs sensible defaults.
                 try
                 {
-                    string npcPath = Path.Combine(mainPath, customNPC.S1NPC.SaveFolderName);
+                    string npcPath = Path.Combine(mainPath, NpcNames.GetSaveFolderName(customNPC.S1NPC));
                     customNPC.LoadInternal(npcPath);
                 }
                 catch
@@ -899,7 +899,7 @@ namespace S1API.Internal.Patches
                 string npcId = baseNpc.ID ?? "<null>";
 
                 // Load SaveableFields from per-NPC folder for legacy saves
-                string npcPath = Path.Combine(mainPath, baseNpc.SaveFolderName);
+                string npcPath = Path.Combine(mainPath, NpcNames.GetSaveFolderName(baseNpc));
                 customNPC.LoadInternal(npcPath);
 
                 try
@@ -1929,6 +1929,10 @@ namespace S1API.Internal.Patches
             }
         }
 
+#if MONOMELON
+        // Not patched on IL2CPP: NPC.ShouldSave is `return true`, and IL2CPP shares that native body with hundreds of
+        // unrelated methods across the game and engine, so a detour there runs this prefix for all of them and crashes
+        // the game. The only native caller, NPCManager.GetSaveString, is replaced below and already skips templates.
         /// <summary>
         /// Guard: Template prefabs created by S1API should never be saved.
         /// If the object name starts with "S1API_" treat it as a non-saveable template.
@@ -1955,6 +1959,7 @@ namespace S1API.Internal.Patches
 
             return true;
         }
+#endif
 
         /// <summary>
         /// Replace NPCManager.GetSaveString with a sanitized implementation that ignores

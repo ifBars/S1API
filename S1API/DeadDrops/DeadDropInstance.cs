@@ -6,6 +6,7 @@ using S1Economy = ScheduleOne.Economy;
 
 using System.Linq;
 using S1API.Internal.Abstraction;
+using S1API.Internal.Localization;
 using S1API.Map;
 using S1API.Storages;
 using UnityEngine;
@@ -51,14 +52,16 @@ namespace S1API.DeadDrops
         /// <summary>
         /// The display name of the dead drop.
         /// </summary>
+        /// <remarks>Since game 0.4.8 this is localized and follows the game language.</remarks>
         public string Name =>
-            S1DeadDrop.DeadDropName;
+            SourceText.GetDisplay(S1DeadDrop.LocalizedName);
 
         /// <summary>
         /// The descriptive label or location hint for the dead drop.
         /// </summary>
+        /// <remarks>Since game 0.4.8 this is localized and follows the game language.</remarks>
         public string Description =>
-            S1DeadDrop.DeadDropDescription;
+            SourceText.GetDisplay(S1DeadDrop.LocalizedDescription);
 
         /// <summary>
         /// The region this dead drop belongs to.

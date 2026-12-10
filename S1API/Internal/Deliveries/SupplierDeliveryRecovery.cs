@@ -33,7 +33,7 @@ namespace S1API.Internal.Deliveries
             S1Delivery.DeliveryInstance delivery,
             S1Delivery.EDeliveryStatus status)
         {
-            if (delivery == null || !SupplierRuntimeIds.IsOwnedShopName(delivery.StoreName))
+            if (delivery == null || !SupplierRuntimeIds.IsOwnedShopName(delivery.ShopCode))
                 return false;
 
             if (status != S1Delivery.EDeliveryStatus.Arrived)
@@ -45,7 +45,7 @@ namespace S1API.Internal.Deliveries
             if (ReplayingArrivals.Contains(delivery))
                 return false;
 
-            S1Shop.ShopInterface? shop = FindShop(delivery.StoreName);
+            S1Shop.ShopInterface? shop = FindShop(delivery.ShopCode);
             if (shop?.DeliveryVehicle != null)
                 return false;
 
@@ -113,7 +113,7 @@ namespace S1API.Internal.Deliveries
         private static void ReplayArrivals(string shopName)
         {
             var pending = PendingArrivals
-                .Where(entry => string.Equals(entry.Key?.StoreName, shopName, StringComparison.Ordinal))
+                .Where(entry => string.Equals(entry.Key?.ShopCode, shopName, StringComparison.Ordinal))
                 .ToArray();
 
             foreach (var entry in pending)

@@ -341,14 +341,12 @@ namespace S1API.Internal.Patches
                 ?? throw new InvalidOperationException(
                     "Cannot complete custom product mixing before ProductManager is available.");
 
-            // Match the native Create* lifecycle after the definition has entered the
-            // registry. Discovery makes the output listable, while this event creates
-            // its Product Manager entry and lets S1API route it to the logical kind.
+            // The phone app subscribes to discovery on each peer. The shared
+            // naming RPC reaches this path after the generated definition is registered.
             productManager.SetProductDiscovered(
                 null,
                 generated.ID,
                 autoList: false);
-            productManager.onNewProductCreated?.Invoke(generated);
         }
 
     }

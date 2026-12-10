@@ -19,9 +19,17 @@ namespace S1API.Internal.Patches
     /// <summary>
     /// Bridges native casino state transitions to the read-only managed casino API.
     /// </summary>
+    /// <remarks>
+    /// On IL2CPP both <c>set_CurrentStage</c> bodies are folded together with unrelated setters, and detouring them
+    /// crashes the game. The stage patches are Mono-only; IL2CPP reports stage changes through
+    /// <see cref="FoldedSetterPolling"/>.
+    /// </remarks>
     [HarmonyPatch]
     internal static class CasinoGamePatches
     {
+        private static bool Prepare(MethodBase? original) =>
+            original == null || !FoldedSetterPolling.IsFoldedOnIl2Cpp(original);
+
         [HarmonyPatch(typeof(S1Casino.BlackjackGameController), "set_CurrentStage")]
         [HarmonyPrefix]
         private static void BlackjackStagePrefix(

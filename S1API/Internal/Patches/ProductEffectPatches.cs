@@ -17,6 +17,7 @@ using System.Reflection;
 using HarmonyLib;
 using S1API.Entities;
 using S1API.Internal.Products;
+using S1API.Internal.Utils;
 using S1API.Logging;
 using S1API.Properties;
 using S1API.Products;
@@ -217,25 +218,19 @@ namespace S1API.Internal.Patches
                 Logger.Error($"ResolveEffects wrapper path failed: {ex.Message}");
             }
 
-            var fromInstance = ExtractEffectsFromObject(TryGetPropertyValue(productInstance, "Properties"));
+            var fromInstance = ExtractEffectsFromObject(ReflectionUtils.TryGetFieldOrProperty(productInstance, "Properties"));
             if (fromInstance != null && fromInstance.Count > 0)
                 return fromInstance;
 
             var definition = productInstance.Definition;
-            var fromDefinition = ExtractEffectsFromObject(TryGetPropertyValue(definition, "Properties"));
+            if (definition == null)
+                return null;
+
+            var fromDefinition = ExtractEffectsFromObject(ReflectionUtils.TryGetFieldOrProperty(definition, "Properties"));
             if (fromDefinition != null && fromDefinition.Count > 0)
                 return fromDefinition;
 
             return null;
-        }
-
-        private static object? TryGetPropertyValue(object? instance, string propertyName)
-        {
-            if (instance == null)
-                return null;
-
-            var property = instance.GetType().GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            return property?.GetValue(instance);
         }
 
         private static List<S1Properties.Effect>? ExtractEffectsFromObject(object? propertiesObject)

@@ -645,7 +645,7 @@ namespace S1API.Entities
                         return null;
 
                     // Get the building name from the NPCEnterableBuilding
-                    var buildingName = Internal.Utils.ReflectionUtils.TryGetFieldOrProperty(homeBuilding, "BuildingName") as string;
+                    var buildingName = Internal.Map.BuildingNames.GetKey(homeBuilding);
                     if (string.IsNullOrEmpty(buildingName))
                         return null;
 

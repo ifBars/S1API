@@ -105,17 +105,23 @@ namespace S1API.Deliveries
             if (shop == null)
                 throw new ArgumentNullException(nameof(shop));
 
-            return GetForShop(shop.Name);
+            return GetForShop(shop.S1ShopInterface.ShopCode);
         }
 
         /// <summary>
         /// Gets an immutable snapshot of active deliveries placed with a shop name.
         /// </summary>
-        /// <param name="shopName">The stable native shop name stored on delivery records.</param>
+        /// <param name="shopName">The shop code stored on delivery records, or a pre-0.4.8 shop name.</param>
+        /// <remarks>
+        /// Since game 0.4.8 deliveries store shop codes (for example <c>dans_hardware</c>). Pre-0.4.8 names such as
+        /// <c>Dan's Hardware</c> are converted with the game's own legacy-name corrections.
+        /// </remarks>
         public static IReadOnlyList<Delivery> GetForShop(string shopName)
         {
             if (string.IsNullOrWhiteSpace(shopName))
                 return EmptyDeliveries;
+
+            string shopCode = NormalizeShopCode(shopName);
 
             S1Delivery.DeliveryManager? manager = GetNativeManager();
             if (manager?.Deliveries == null)
@@ -125,7 +131,8 @@ namespace S1API.Deliveries
             foreach (S1Delivery.DeliveryInstance nativeDelivery in manager.Deliveries)
             {
                 if (nativeDelivery != null
-                    && string.Equals(nativeDelivery.StoreName, shopName, StringComparison.Ordinal))
+                    && (string.Equals(nativeDelivery.ShopCode, shopCode, StringComparison.Ordinal)
+                        || string.Equals(nativeDelivery.ShopCode, shopName, StringComparison.Ordinal)))
                 {
                     deliveries.Add(new Delivery(nativeDelivery));
                 }
@@ -161,10 +168,27 @@ namespace S1API.Deliveries
                 : new ReadOnlyCollection<DeliveryReceipt>(receipts);
         }
 
+        /// <summary>
+        /// INTERNAL: Converts a pre-0.4.8 shop name to its shop code; codes and unknown names are returned unchanged.
+        /// </summary>
+        internal static string NormalizeShopCode(string shopName)
+        {
+            try
+            {
+                return S1UIShop.ShopInterface.ApplyShopCodeCorrections(shopName) ?? shopName;
+            }
+            catch
+            {
+                return shopName;
+            }
+        }
+
         internal static Shop? ResolveShop(string shopName)
         {
             if (string.IsNullOrWhiteSpace(shopName))
                 return null;
+
+            string shopCode = NormalizeShopCode(shopName);
 
             try
             {
@@ -174,7 +198,8 @@ namespace S1API.Deliveries
                 foreach (S1UIShop.ShopInterface nativeShop in S1UIShop.ShopInterface.AllShops)
                 {
                     if (nativeShop != null
-                        && string.Equals(nativeShop.ShopName, shopName, StringComparison.Ordinal))
+                        && (string.Equals(nativeShop.ShopCode, shopCode, StringComparison.Ordinal)
+                            || string.Equals(nativeShop.ShopCode, shopName, StringComparison.Ordinal)))
                     {
                         return new Shop(nativeShop);
                     }

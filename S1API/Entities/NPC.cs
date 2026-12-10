@@ -3448,12 +3448,14 @@ namespace S1API.Entities
                 return;
             }
 
+            // Literal text replicates and saves verbatim. This constructor assigns a random message ID and ends the
+            // message group, as S1API's explicit arguments did before game 0.4.8.
+            var nativeMessage = new S1Messaging.Message(
+                new S1Messaging.ResolvableText(S1Messaging.Arg.Literal.Create(message ?? string.Empty)),
+                S1Messaging.Message.ESenderType.Other);
+            nativeMessage.SetEndOfGroup(true);
             S1NPC.MSGConversation.SendMessage(
-                new S1Messaging.Message(
-                    message,
-                    S1Messaging.Message.ESenderType.Other,
-                    true,
-                    UnityEngine.Random.Range(int.MinValue, int.MaxValue)),
+                nativeMessage,
                 notify: true,
                 network: effectiveNetwork);
             if (responses == null || responses.Length == 0)
@@ -3632,9 +3634,10 @@ namespace S1API.Entities
             // Assign responses to our tracked responses
             if (S1NPC?.MSGConversation != null && S1NPC.MSGConversation.currentResponses != null)
             {
+                var resolverContext = S1NPC.MSGConversation.ResolverContext;
                 foreach (S1Messaging.Response s1Response in S1NPC.MSGConversation.currentResponses)
                 {
-                    Response response = new Response(s1Response) { Label = s1Response.label, Text = s1Response.text };
+                    Response response = new Response(s1Response, s1Response.GetText(resolverContext));
                     Responses.Add(response);
                     OnResponseLoaded(response);
                 }
@@ -3702,9 +3705,7 @@ namespace S1API.Entities
 
         internal override void SaveInternal(string folderPath, ref List<string> extraSaveables)
         {
-            // Trim whitespace from SaveFolderName to prevent trailing spaces in folder paths
-            // This handles cases where lastName is empty but hasLastName is still true
-            string saveFolderName = GetGameMember<string>(S1NPC, "SaveFolderName")?.Trim() ?? "UnknownNPC";
+            string saveFolderName = NpcNames.GetSaveFolderName(S1NPC);
             string npcPath = Path.Combine(folderPath, saveFolderName);
             base.SaveInternal(npcPath, ref extraSaveables);
         }

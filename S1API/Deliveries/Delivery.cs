@@ -37,9 +37,20 @@ namespace S1API.Deliveries
         public string Id => NativeDelivery.DeliveryID ?? string.Empty;
 
         /// <summary>
-        /// Gets the stable shop name that accepted the order.
+        /// Gets the stable code of the shop that accepted the order, for example <c>dans_hardware</c>.
         /// </summary>
-        public string StoreName => NativeDelivery.StoreName ?? string.Empty;
+        /// <remarks>Game 0.4.8 replaced delivery store names with shop codes and converts older saves.</remarks>
+        public string ShopCode => NativeDelivery.ShopCode ?? string.Empty;
+
+        /// <summary>
+        /// Gets the stable shop identifier that accepted the order.
+        /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 this is the shop code (for example <c>dans_hardware</c> rather than
+        /// <c>Dan's Hardware</c>). Custom S1API supplier shops keep their previous value.
+        /// </remarks>
+        [Obsolete("Game 0.4.8 identifies shops by shop code. Use ShopCode instead; this returns the same value.", false)]
+        public string StoreName => ShopCode;
 
         /// <summary>
         /// Gets the property code of the delivery destination.
@@ -110,7 +121,7 @@ namespace S1API.Deliveries
         /// <summary>
         /// Gets the shop associated with this delivery, or <see langword="null"/> while it is unavailable.
         /// </summary>
-        public Shop? Shop => DeliveryRegistry.ResolveShop(StoreName);
+        public Shop? Shop => DeliveryRegistry.ResolveShop(ShopCode);
 
         /// <summary>
         /// Gets the active delivery vehicle, or <see langword="null"/> until the delivery has arrived.

@@ -32,13 +32,13 @@ namespace S1API.Internal.Deliveries
         {
             if (app == null
                 || delivery == null
-                || !SupplierRuntimeIds.IsOwnedShopName(delivery.StoreName))
+                || !SupplierRuntimeIds.IsOwnedShopName(delivery.ShopCode))
             {
                 return false;
             }
 
             string deliveryKey = GetDeliveryKey(delivery);
-            if (HasReadyShop(app, delivery.StoreName))
+            if (HasReadyShop(app, delivery.ShopCode))
             {
                 Remove(app.GetInstanceID(), deliveryKey);
                 return false;
@@ -74,7 +74,7 @@ namespace S1API.Internal.Deliveries
                 Dictionary<string, PendingStatusDisplay> pendingForApp = Pending[appKey];
                 foreach (string deliveryKey in pendingForApp
                              .Where(pair => string.Equals(
-                                 pair.Value.Delivery.StoreName,
+                                 pair.Value.Delivery.ShopCode,
                                  shopName,
                                  StringComparison.Ordinal))
                              .Select(pair => pair.Key)
@@ -106,7 +106,7 @@ namespace S1API.Internal.Deliveries
                 if (deliveryShop != null
                     && deliveryShop.MatchingShop != null
                     && string.Equals(
-                        deliveryShop.MatchingShopInterfaceName,
+                        deliveryShop.MatchingShopInterfaceCode,
                         shopName,
                         StringComparison.Ordinal))
                 {
@@ -130,7 +130,7 @@ namespace S1API.Internal.Deliveries
 
             PendingStatusDisplay[] ready = pendingForApp.Values
                 .Where(pending => string.Equals(
-                    pending.Delivery.StoreName,
+                    pending.Delivery.ShopCode,
                     shopName,
                     StringComparison.Ordinal))
                 .ToArray();
@@ -206,7 +206,7 @@ namespace S1API.Internal.Deliveries
         private static string GetDeliveryKey(S1Delivery.DeliveryInstance delivery)
         {
             return string.IsNullOrEmpty(delivery.DeliveryID)
-                ? $"{delivery.StoreName}:{delivery.GetHashCode()}"
+                ? $"{delivery.ShopCode}:{delivery.GetHashCode()}"
                 : delivery.DeliveryID;
         }
 

@@ -20,16 +20,6 @@ namespace S1API.Internal.Patches
         private static readonly Log Logger = new Log("ProductManagerUiPatches");
 
         [HarmonyPatch(
-            typeof(S1Product.PropertyUtility),
-            "Awake")]
-        [HarmonyPostfix]
-        private static void PropertyUtilityAwakePostfix()
-        {
-            ProductKindMetadataRegistrationRegistry.ApplyAll(
-                "PropertyUtility.Awake");
-        }
-
-        [HarmonyPatch(
             typeof(S1ProductManagerUi.ProductManagerApp),
             "Start")]
         [HarmonyPrefix]

@@ -9,6 +9,7 @@ using S1MoneyFramework = ScheduleOne.Money;
 #endif
 
 using S1API.Internal.Utils;
+using S1API.Internal.Money;
 using System;
 using UnityEngine;
 
@@ -59,8 +60,9 @@ namespace S1API.Money
         }
 
         /// <summary>
-        /// Retrieves the total net worth, including all cash and online balances combined.
+        /// Retrieves total net worth from the game and any contributions registered through S1API.
         /// </summary>
+        /// <remarks>In game 0.4.8, the native portion comes from the online balance and the game's registered net worth sources.</remarks>
         /// <returns>The total net worth as a floating-point value.</returns>
         public static float GetNetWorth()
         {
@@ -82,27 +84,49 @@ namespace S1API.Money
         /// <returns>The current amount of online balance.</returns>
         public static float GetOnlineBalance()
         {
-            return Internal != null ? Internal.sync___get_value_onlineBalance() : 0f;
+            return Internal != null ? Internal.onlineBalance : 0f;
         }
 
         /// <summary>
         /// Registers a callback to be invoked during net worth calculation.
         /// </summary>
-        /// <param name="callback">The callback to be executed when net worth is calculated. It receives an object as its parameter.</param>
+        /// <remarks>Since game 0.4.8, the supplied object is a <see cref="NetworthContribution"/>.
+        /// Callbacks share it for one calculation. Casts to the former native accumulator must be migrated.
+        /// A failing callback is logged and later callbacks still run.</remarks>
+        /// <param name="callback">The callback to be executed when net worth is calculated.</param>
+        [Obsolete("Game 0.4.8 removed the native net worth accumulator. Use AddNetworthContribution instead.", false)]
         public static void AddNetworthCalculation(System.Action<object> callback)
         {
-            if (Internal != null)
-                Internal.onNetworthCalculation += callback;
+            var manager = Internal;
+            if (manager != null)
+                NetworthContributions.AddLegacy(manager, callback);
         }
 
         /// <summary>
         /// Removes a previously registered networth calculation callback.
         /// </summary>
         /// <param name="callback">The callback to be removed from the networth calculation updates.</param>
+        [Obsolete("Game 0.4.8 removed the native net worth accumulator. Use RemoveNetworthContribution for the replacement API.", false)]
         public static void RemoveNetworthCalculation(System.Action<object> callback)
         {
-            if (Internal != null)
-                Internal.onNetworthCalculation -= callback;
+            var manager = Internal;
+            if (manager != null)
+                NetworthContributions.RemoveLegacy(manager, callback);
+        }
+
+        /// <summary>Registers a callback that returns an amount to add to the game's net worth.</summary>
+        /// <remarks>Registrations persist across save and scene changes until removed.</remarks>
+        /// <param name="callback">Returns the current contribution for each calculation.</param>
+        public static void AddNetworthContribution(Func<float> callback)
+        {
+            NetworthContributions.Calculate += callback;
+        }
+
+        /// <summary>Removes a callback registered with <see cref="AddNetworthContribution"/>.</summary>
+        /// <param name="callback">The contribution callback to remove.</param>
+        public static void RemoveNetworthContribution(Func<float> callback)
+        {
+            NetworthContributions.Calculate -= callback;
         }
 
         /// <summary>

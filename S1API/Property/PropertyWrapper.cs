@@ -33,10 +33,58 @@ namespace S1API.Property
         /// operations to the actual property instance.
         /// </summary>
 #if IL2CPPMELON
-        internal readonly Il2CppScheduleOne.Property.Property InnerProperty;
+        private Il2CppScheduleOne.Property.Property? _innerProperty;
+        internal Il2CppScheduleOne.Property.Property InnerProperty => CurrentInnerProperty();
 #else
-        internal readonly ScheduleOne.Property.Property InnerProperty;
+        private ScheduleOne.Property.Property? _innerProperty;
+        internal ScheduleOne.Property.Property InnerProperty => CurrentInnerProperty();
 #endif
+
+        // The cached property belongs to one world. Unity's == tells a destroyed object from a live one (??= does not), so
+        // a registered wrapper that outlives its world looks the property up again by code.
+#if IL2CPPMELON
+        private Il2CppScheduleOne.Property.Property CurrentInnerProperty()
+#else
+        private ScheduleOne.Property.Property CurrentInnerProperty()
+#endif
+        {
+            // A wrapper made from a game property hands back its stored reference, as it always did.
+            if (_registeredCode == null)
+                return _innerProperty!;
+            var cached = _innerProperty;
+            if (cached == null)
+                _innerProperty = cached = ResolveInnerProperty();
+            return cached;
+        }
+        private readonly string? _registeredCode;
+
+        /// <summary>
+        /// Wrapper of a registered custom property that may not be in the world yet. The property is looked up by its code
+        /// on first use.
+        /// </summary>
+        internal PropertyWrapper(string registeredCode)
+        {
+            _registeredCode = registeredCode;
+        }
+
+#if IL2CPPMELON
+        private Il2CppScheduleOne.Property.Property ResolveInnerProperty()
+#else
+        private ScheduleOne.Property.Property ResolveInnerProperty()
+#endif
+        {
+            var found = global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode!);
+            if (found == null)
+                throw new System.InvalidOperationException($"Property '{_registeredCode}' is not in the world yet. Check IsInWorld first.");
+            return found;
+        }
+
+        /// <summary>
+        /// True when the property object exists in the world. Always true for a wrapper made from an existing property;
+        /// a wrapper returned by <see cref="PropertyManager.Register"/> is false until the mod has built the property.
+        /// </summary>
+        public bool IsInWorld => _registeredCode == null || global::S1API.Internal.Properties.CustomProperties.Exists(_registeredCode);
+
         /// <summary>
         /// A wrapper class that extends the functionality of <see cref="BaseProperty"/>
         /// and acts as a bridge to interact with an inner property implementation
@@ -48,7 +96,7 @@ namespace S1API.Property
         public PropertyWrapper(ScheduleOne.Property.Property property)
 #endif
         {
-            InnerProperty = property;
+            _innerProperty = property;
         }
 
         /// <summary>
@@ -62,7 +110,7 @@ namespace S1API.Property
         /// for distinguishing the property in the system and is typically defined in the internal
         /// implementation of the property.
         /// </summary>
-        public override string PropertyCode => InnerProperty.PropertyCode;
+        public override string PropertyCode => _registeredCode ?? InnerProperty.PropertyCode;
 
         /// <summary>
         /// Gets the price of the property.
@@ -107,6 +155,8 @@ namespace S1API.Property
             {
                 Internal.Properties.EmployeeIdlePointsRuntime.Ensure(InnerProperty, value, "EmployeeCapacity " + value);
                 InnerProperty.EmployeeCapacity = value;
+                if (_registeredCode != null)
+                    SetOwnDisplayText("Employee/Text", value.ToString(), onSign: false);
             }
         }
 
@@ -182,17 +232,40 @@ namespace S1API.Property
         /// <summary>
         /// Gets a value indicating whether the property is available in the demo version of the game.
         /// </summary>
-        public bool AvailableInDemo =>
-            InnerProperty.AvailableInDemo;
+        /// <remarks>
+        /// Game 0.4.8 removed the demo flag. This always returns <see langword="true"/>, the value the flag held for
+        /// every property unless a scene overrode it.
+        /// </remarks>
+        [System.Obsolete("Game 0.4.8 removed the demo flag; this always returns true.", false)]
+        public bool AvailableInDemo => true;
 
         /// <summary>
         /// Gets or sets a value indicating whether the property's content is currently culled.
         /// Content culling is used to optimize performance by hiding property contents when far away.
         /// </summary>
+        /// <remarks>
+        /// While <see cref="ContentCullingLocked"/> is set, setting this to true is refused and the content stays shown;
+        /// setting it to false still shows the content.
+        /// </remarks>
         public bool IsContentCulled
         {
             get => InnerProperty.IsContentCulled;
             set => InnerProperty.SetContentCulled(value);
+        }
+
+        /// <summary>
+        /// When true, the game no longer culls this property's content. Use it for content that moves away from the
+        /// property root, such as a property on a vehicle; vanilla culls by the distance to the root.
+        /// </summary>
+        /// <remarks>
+        /// Applies to every wrapper of the same property. The lock is local to this peer: in co-op each peer sets it
+        /// itself, the host's lock does not reach clients. A lock lasts until it is set to false or the scene changes.
+        /// Content that is culled while the lock is set stays culled until vanilla shows it again; set the lock first.
+        /// </remarks>
+        public bool ContentCullingLocked
+        {
+            get => global::S1API.Internal.Properties.PropertyHooks.IsCullingLocked(PropertyCode);
+            set => global::S1API.Internal.Properties.PropertyHooks.SetCullingLocked(PropertyCode, value);
         }
 
         /// <summary>
@@ -340,6 +413,12 @@ namespace S1API.Property
         {
             var formattedPrice = MoneyManager.FormatAmount(price);
 
+            if (_registeredCode != null)
+            {
+                SetOwnDisplayText("Price", formattedPrice, onSign: true);
+                return;
+            }
+
             // Whiteboard update
             TrySetTMPText(WhiteboardPath, formattedPrice, "whiteboard");
 
@@ -349,6 +428,28 @@ namespace S1API.Property
                 if (TrySetTMPText(path, formattedPrice, "sign"))
                     break;
             }
+        }
+
+        // A mod-built property carries its own for-sale sign and listing poster, which the vanilla scene paths miss. These
+        // are the children vanilla fills when the property starts; only the listing shows the employee capacity.
+        private void SetOwnDisplayText(string child, string text, bool onSign)
+        {
+            var inner = InnerProperty;
+            bool shown = onSign && inner.ForSaleSign != null && TrySetChildText(inner.ForSaleSign.transform, child, text);
+            if (inner.ListingPoster != null && TrySetChildText(inner.ListingPoster, child, text))
+                shown = true;
+            if (!shown)
+                Logger.Debug($"Custom property '{_registeredCode}' has no for-sale sign or listing to show '{child}' on.");
+        }
+
+        private static bool TrySetChildText(Transform parent, string path, string text)
+        {
+            var child = parent.Find(path);
+            var textComp = child != null ? child.GetComponent<TMP_Text>() : null;
+            if (textComp == null)
+                return false;
+            textComp.text = text;
+            return true;
         }
 
         /// <summary>

@@ -9,9 +9,6 @@ using S1Product = ScheduleOne.Product;
 #endif
 using System;
 using System.Collections.Generic;
-#if MONOMELON
-using S1API.Internal.Utils;
-#endif
 using S1API.Lifecycle;
 using S1API.Logging;
 using UnityEngine;
@@ -20,7 +17,7 @@ namespace S1API.Internal.Properties
 {
     /// <summary>
     /// INTERNAL: Tracks mod-created effects so they can be (re)applied to the game each load.
-    /// Effects are injected into <c>PropertyUtility</c> (both its list and its ID lookup) and given a position
+    /// Effects are added to the native product effect catalog and given a position
     /// on each relevant per-drug MixerMap so they survive being mixed again without crashing the game.
     /// </summary>
     internal static class CustomEffectRegistry
@@ -72,7 +69,9 @@ namespace S1API.Internal.Properties
                 EnsureHooked();
             }
 
-            Apply(entry);
+            var productManager = S1Product.ProductManager.Instance;
+            if (productManager != null)
+                Apply(productManager, entry);
         }
 
         /// <summary>
@@ -114,8 +113,15 @@ namespace S1API.Internal.Properties
 
         private static void ApplyAll()
         {
+            var productManager = S1Product.ProductManager.Instance;
+            if (productManager != null)
+                ApplyAll(productManager);
+        }
+
+        internal static void ApplyAll(S1Product.ProductManager productManager)
+        {
             foreach (var entry in Snapshot())
-                Apply(entry);
+                Apply(productManager, entry);
         }
 
         private static Entry[] Snapshot()
@@ -128,86 +134,27 @@ namespace S1API.Internal.Properties
             }
         }
 
-        private static void Apply(Entry entry)
+        private static void Apply(S1Product.ProductManager productManager, Entry entry)
         {
-            EnsureInPropertyUtility(entry);
-            EnsureInMixMaps(entry);
-        }
-
-        private static void EnsureInPropertyUtility(Entry entry)
-        {
-            if (entry?.S1Effect == null || string.IsNullOrWhiteSpace(entry.S1Effect.ID))
+            if (entry.S1Effect == null)
                 return;
 
             try
             {
-                var propertyUtility = S1Product.PropertyUtility.Instance;
-                if (propertyUtility == null)
-                    return;
-
-                var allProperties = propertyUtility.AllProperties;
-                if (allProperties == null)
-                    return;
-
-                var effect = entry.S1Effect;
-
-                // Always keep the ID lookup consistent with the list; the game's GetProperties(List<string>)
-                // reads the list to test membership and then indexes the dictionary, so both must contain the ID.
-                var inDictionary = EnsureInPropertiesDict(propertyUtility, effect);
-
-                var inList = false;
-                for (int i = 0; i < allProperties.Count; i++)
-                {
-                    var existing = allProperties[i];
-                    if (existing != null &&
-                        string.Equals(existing.ID, effect.ID, StringComparison.OrdinalIgnoreCase))
-                    {
-                        inList = true;
-                        break;
-                    }
-                }
-
-                if (!inList && inDictionary)
-                    allProperties.Add(effect);
+                ProductEffectCatalog.EnsureRegistered(productManager, entry.S1Effect);
             }
             catch (Exception ex)
             {
-                Logger.Error($"Failed to add custom effect '{entry.S1Effect?.ID}' to PropertyUtility: {ex}");
+                Logger.Error($"Failed to add custom effect '{entry.S1Effect.ID}' to ProductManager: {ex}");
             }
+
+            EnsureInMixMaps(productManager, entry);
         }
 
-        private static bool EnsureInPropertiesDict(S1Product.PropertyUtility propertyUtility, S1Properties.Effect effect)
+        private static void EnsureInMixMaps(S1Product.ProductManager productManager, Entry entry)
         {
-#if IL2CPPMELON
-            var dict = propertyUtility.PropertiesDict;
-            if (dict == null)
-                return false;
-            if (!dict.ContainsKey(effect.ID))
-                dict.Add(effect.ID, effect);
-            return true;
-#else
-            var dictObject = ReflectionUtils.TryGetFieldOrProperty(propertyUtility, "PropertiesDict");
-            if (dictObject is System.Collections.Generic.Dictionary<string, S1Properties.Effect> dict)
-            {
-                if (!dict.ContainsKey(effect.ID))
-                    dict.Add(effect.ID, effect);
-                return true;
-            }
-            return false;
-#endif
-        }
-
-        private static void EnsureInMixMaps(Entry entry)
-        {
-            if (entry?.S1Effect == null || entry.S1Drugs == null)
-                return;
-
             try
             {
-                var productManager = S1Product.ProductManager.Instance;
-                if (productManager == null)
-                    return;
-
                 foreach (var drug in entry.S1Drugs)
                 {
                     var map = productManager.GetMixerMap(drug);

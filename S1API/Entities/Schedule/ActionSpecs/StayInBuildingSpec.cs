@@ -42,7 +42,7 @@ namespace S1API.Entities.Schedule
         private static readonly SceneObjectIndex<S1Map.NPCEnterableBuilding> SceneBuildingsByName =
             new SceneObjectIndex<S1Map.NPCEnterableBuilding>(
                 () => UnityEngine.Object.FindObjectsOfType<S1Map.NPCEnterableBuilding>(true),
-                building => building.BuildingName,
+                building => Internal.Map.BuildingNames.GetKey(building),
                 building => building != null,
                 StringComparer.OrdinalIgnoreCase);
 

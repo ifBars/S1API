@@ -5,13 +5,14 @@ using S1Product = Il2CppScheduleOne.Product;
 using S1Registry = Il2CppScheduleOne.Registry;
 #elif MONOMELON
 using NativeProductPrices = System.Collections.Generic.Dictionary<ScheduleOne.Product.ProductDefinition, float>;
+using HarmonyLib;
 using S1ItemFramework = ScheduleOne.ItemFramework;
 using S1Product = ScheduleOne.Product;
 using S1Registry = ScheduleOne.Registry;
 #endif
 
 using System;
-using System.Reflection;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace S1API.Internal.Products
@@ -35,10 +36,10 @@ namespace S1API.Internal.Products
             new CustomProductDefinitionRuntimeAdapter();
 
 #if MONOMELON
-        private static readonly FieldInfo? ProductPricesField =
-            typeof(S1Product.ProductManager).GetField(
-                "ProductPrices",
-                BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly Lazy<AccessTools.FieldRef<S1Product.ProductManager, NativeProductPrices>> ProductPricesField =
+            new(() => AccessTools.FieldRefAccess<S1Product.ProductManager, NativeProductPrices>("_productPrices"));
+        private static readonly Lazy<AccessTools.FieldRef<S1Product.ProductManager, List<string>>> ProductNamesField =
+            new(() => AccessTools.FieldRefAccess<S1Product.ProductManager, List<string>>("_productNames"));
 #endif
 
         private CustomProductDefinitionRuntimeAdapter()
@@ -147,11 +148,15 @@ namespace S1API.Internal.Products
             S1Product.ProductManager productManager,
             CustomProductDefinitionRegistration registration)
         {
-            var productNames = productManager.ProductNames;
+#if IL2CPPMELON
+            var productNames = productManager._productNames;
+#elif MONOMELON
+            var productNames = ProductNamesField.Value(productManager);
+#endif
             if (productNames == null)
             {
                 throw new InvalidOperationException(
-                    "ProductManager.ProductNames is unavailable. " +
+                    "ProductManager._productNames is unavailable. " +
                     "The game update may have changed product registration internals.");
             }
 
@@ -176,21 +181,14 @@ namespace S1API.Internal.Products
             S1Product.ProductManager productManager)
         {
 #if IL2CPPMELON
-            NativeProductPrices? productPrices = productManager.ProductPrices;
+            NativeProductPrices? productPrices = productManager._productPrices;
 #elif MONOMELON
-            if (ProductPricesField == null)
-            {
-                throw new MissingFieldException(
-                    typeof(S1Product.ProductManager).FullName,
-                    "ProductPrices");
-            }
-
             NativeProductPrices? productPrices =
-                ProductPricesField.GetValue(productManager) as NativeProductPrices;
+                ProductPricesField.Value(productManager);
 #endif
 
             return productPrices ?? throw new InvalidOperationException(
-                "ProductManager.ProductPrices is unavailable. " +
+                "ProductManager._productPrices is unavailable. " +
                 "The game update may have changed product registration internals.");
         }
 

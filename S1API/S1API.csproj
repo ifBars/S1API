@@ -23,7 +23,7 @@
         <NoWarn>$(NoWarn);1591</NoWarn>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <LangVersion>latest</LangVersion>
-        <Version>3.2.5</Version>
+        <Version>3.3.0-beta.1</Version>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'MonoMelon'">
@@ -60,6 +60,8 @@
         <Reference Include="$(Il2CppAssembliesPath)\UnityEngine.PhysicsModule.dll" />
         <Reference Include="$(Il2CppAssembliesPath)\Unity.TextMeshPro.dll" />
         <Reference Include="$(Il2CppAssembliesPath)\UnityEngine.AIModule.dll" />
+        <Reference Include="$(Il2CppAssembliesPath)\Unity.Localization.dll" />
+        <Reference Include="$(Il2CppAssembliesPath)\Unity.ResourceManager.dll" />
 
         <Reference Include="$(Il2CppAssembliesPath)\Il2CppFishNet.Runtime.dll" />
         <!-- Aliased so its HashSet<T> does not collide with System.Collections.Generic. -->
@@ -121,6 +123,12 @@
         </Reference>
         <Reference Include="Unity.TextMeshPro">
             <HintPath>$(MonoAssembliesPath)/Unity.TextMeshPro.dll</HintPath>
+        </Reference>
+        <Reference Include="Unity.Localization">
+            <HintPath>$(MonoAssembliesPath)/Unity.Localization.dll</HintPath>
+        </Reference>
+        <Reference Include="Unity.ResourceManager">
+            <HintPath>$(MonoAssembliesPath)/Unity.ResourceManager.dll</HintPath>
         </Reference>
     </ItemGroup>
 

@@ -105,11 +105,12 @@ namespace S1API.Internal.Map
                 return;
             }
 
-            _nativePOI.MainTextVisibility = (S1Map.POI.TextShowMode)(int)_owner.TextVisibility;
+            PoiAccess.SetMainTextVisibility(_nativePOI, (S1Map.POI.TextShowMode)(int)_owner.TextVisibility);
             if (_nativePOI.UI != null)
             {
                 Transform labelTransform = _nativePOI.UI.Find("MainLabel");
-                Text? label = labelTransform != null ? labelTransform.GetComponent<Text>() : null;
+                // Graphic covers both the legacy Text label and the 0.4.8 TextMeshProUGUI label.
+                Graphic? label = labelTransform != null ? labelTransform.GetComponent<Graphic>() : null;
                 if (label != null)
                 {
                     label.enabled = _owner.TextVisibility == MapPOITextVisibility.Always;
@@ -124,7 +125,7 @@ namespace S1API.Internal.Map
                 return;
             }
 
-            _nativePOI.Rotate = _owner.RotateWithTarget;
+            PoiAccess.SetRotate(_nativePOI, _owner.RotateWithTarget);
             UpdatePosition();
         }
 
@@ -227,17 +228,17 @@ namespace S1API.Internal.Map
             ApplyLocation();
 
             _nativePOI = _root.AddComponent<S1Map.POI>();
-            _nativePOI.onUICreated = new UnityEvent();
+            _nativePOI.OnUICreated = new UnityEvent();
 #if IL2CPPMELON
-            _nativePOI.onUICreated.AddListener((UnityAction)ApplyUIState);
+            _nativePOI.OnUICreated.AddListener((UnityAction)ApplyUIState);
 #else
-            _nativePOI.onUICreated.AddListener(new UnityAction(ApplyUIState));
+            _nativePOI.OnUICreated.AddListener(new UnityAction(ApplyUIState));
 #endif
-            _nativePOI.AutoUpdatePosition = true;
-            _nativePOI.Rotate = _owner.RotateWithTarget;
-            _nativePOI.MainTextVisibility = (S1Map.POI.TextShowMode)(int)_owner.TextVisibility;
-            _nativePOI.DefaultMainText = _owner.Label;
-            SetNativeUIPrefab(_nativePOI, uiPrefab);
+            PoiAccess.SetAutoUpdatePosition(_nativePOI, true);
+            PoiAccess.SetRotate(_nativePOI, _owner.RotateWithTarget);
+            PoiAccess.SetMainTextVisibility(_nativePOI, (S1Map.POI.TextShowMode)(int)_owner.TextVisibility);
+            PoiAccess.SetDefaultMainText(_nativePOI, _owner.Label);
+            PoiAccess.SetUIPrefab(_nativePOI, uiPrefab);
             _nativePOI.SetMainText(_owner.Label);
 
             _root.SetActive(_owner.IsVisible);
@@ -344,19 +345,5 @@ namespace S1API.Internal.Map
             }
         }
 
-        private static void SetNativeUIPrefab(S1Map.POI poi, GameObject uiPrefab)
-        {
-#if MONOMELON
-            FieldInfo? field = AccessTools.Field(typeof(S1Map.POI), "UIPrefab");
-            if (field == null)
-            {
-                throw new MissingFieldException(typeof(S1Map.POI).FullName, "UIPrefab");
-            }
-
-            field.SetValue(poi, uiPrefab);
-#else
-            poi.UIPrefab = uiPrefab;
-#endif
-        }
     }
 }

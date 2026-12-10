@@ -104,10 +104,7 @@ namespace S1API.Map
                 {
                     var b = arr[i];
                     if (b == null) continue;
-                    var type = b.GetType();
-                    var nameField = type.GetField("BuildingName", BindingFlags.Public | BindingFlags.Instance);
-                    string? name = nameField?.GetValue(b) as string;
-                    if (!string.IsNullOrEmpty(name) && string.Equals(name, _name, StringComparison.OrdinalIgnoreCase))
+                    if (BuildingNames.Matches(b, _name))
                     {
                         _gameBuilding = b;
                         break;
@@ -148,12 +145,8 @@ namespace S1API.Map
                 return;
             try
             {
-                var type = gameBuilding.GetType();
-                var nameField = type.GetField("BuildingName", BindingFlags.Public | BindingFlags.Instance);
-                var nameProp = type.GetProperty("BuildingName", BindingFlags.Public | BindingFlags.Instance);
-                string? name = nameField?.GetValue(gameBuilding) as string;
-                if (string.IsNullOrEmpty(name))
-                    name = nameProp?.GetValue(gameBuilding) as string;
+                // Keyed by the pre-0.4.8 English building name so mod lookups keep working in every language.
+                string name = BuildingNames.GetKey(gameBuilding);
                 if (string.IsNullOrEmpty(name))
                     return;
 
