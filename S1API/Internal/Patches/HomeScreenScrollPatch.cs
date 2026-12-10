@@ -1,5 +1,6 @@
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using S1API.Internal.Phone;
 using S1API.Logging;
@@ -23,6 +24,7 @@ namespace S1API.Internal.Patches
     {
         private static readonly Log Logger = new Log("HomeScreenScroll");
         private static bool _isInitialized = false;
+        private const float MaxWheelOvershoot = 60f;
 
         /// <summary>
         /// Sets up scrolling for the AppIcons container after HomeScreen initializes.
@@ -146,6 +148,7 @@ namespace S1API.Internal.Patches
             scrollRect.decelerationRate = 0.06f;
             scrollRect.scrollSensitivity = 24f;
             scrollRect.verticalNormalizedPosition = 1f;
+            CapWheelOvershoot(scrollRect);
 
             // Compatibility stub: path-based Find("HomeScreen/AppIcons") expects AppIcons as a direct child of HomeScreen.
             // The real AppIcons is under Viewport. The stub stays as a direct child so Find returns it.
@@ -158,6 +161,24 @@ namespace S1API.Internal.Patches
 
             AppIconsRedirect redirect = stub.AddComponent<AppIconsRedirect>();
             redirect._realAppIcons = appIconsTransform;
+        }
+
+        /// <summary>
+        /// Limits how far the wheel pulls the icons past an edge. ScrollRect adds the full wheel delta to Elastic
+        /// content, so continuous scrolling would throw the grid out of the phone. Dragging has its own resistance
+        /// and is not limited. The trigger has to be added after the ScrollRect, so that it runs after the move.
+        /// </summary>
+        private static void CapWheelOvershoot(ScrollRect scrollRect)
+        {
+            var trigger = scrollRect.gameObject.AddComponent<EventTrigger>();
+            EventHelper.AddEventTrigger(trigger, EventTriggerType.Scroll, () =>
+            {
+                RectTransform content = scrollRect.content;
+                float range = Mathf.Max(0f, content.rect.height - scrollRect.viewport.rect.height);
+                Vector2 position = content.anchoredPosition;
+                position.y = Mathf.Clamp(position.y, -MaxWheelOvershoot, range + MaxWheelOvershoot);
+                content.anchoredPosition = position;
+            });
         }
 
         /// <summary>
