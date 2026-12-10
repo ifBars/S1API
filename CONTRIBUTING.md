@@ -1,65 +1,61 @@
 # Contributing
-Welcome potential contributor! 
-I appreciate your interest in this project.
-Please read over the below in full to help you get started and set expectations 😊
+Welcome, and thanks for your interest in S1API! 😊
+Please read this through before you start. It'll save both of us time in review.
 
-## Important!!!
-- Please thoroughly read over [CODING_STANDARDS.md](CODING_STANDARDS.md) before contributing.
-- Do **NOT** alter my GitHub actions unless you have a good reason. 
-  I will close your PR and ban you from the project if malicious intent is found.
+## Important
+- Read [CODING_STANDARDS.md](CODING_STANDARDS.md) before contributing.
+- Don't change the GitHub Actions workflows unless that's what the PR is about and we've discussed it.
+  PRs with malicious changes will be closed and the author banned from the project.
+- Using AI tools is fine. You're still responsible for the result: read the diff, run the
+  builds and tests, and only claim what you actually checked. [AGENTS.md](AGENTS.md)
+  (also loaded through `CLAUDE.md`) has the guidance agents should follow in this repo.
 
 ## Before Opening a Pull Request
 
-Bug fixes, feature requests, and API improvements must have a GitHub issue
-opened **before** the pull request, even if you already have a fix ready. The
-issue records the problem or request independently of the proposed implementation.
+Bug fixes, features and API improvements need a GitHub issue opened **before**
+the pull request, even if you already have a fix ready. The issue records the
+problem or request independently of the proposed implementation.
 
 1. Search [existing issues](https://github.com/ifBars/S1API/issues) and open pull
-   requests first. Reuse an issue that already tracks the same problem rather
-   than opening a duplicate.
-2. If there is no matching issue, open a
+   requests first. Reuse an issue that already tracks the same thing.
+2. If there's no matching issue, open a
    [bug report](https://github.com/ifBars/S1API/issues/new?template=bug_report.yml)
    or [feature request](https://github.com/ifBars/S1API/issues/new?template=feature_request.yml).
-   For bugs, include reproduction steps, expected and actual behavior, affected
-   versions, and the Mono or IL2CPP runtime. For requests, explain the use case
-   and what is missing today.
-3. Comment on the issue with your intended approach before starting work so
-   contributors can coordinate. Discuss substantial API or behavior changes
-   with a maintainer before implementing them.
+   For bugs, include reproduction steps, expected and actual behavior, versions,
+   and whether it happens on Mono, IL2CPP or both. For requests, explain what
+   you're trying to do and what's missing today.
+3. Comment on the issue with your intended approach so others can coordinate. For a
+   larger API or behavior change, sketch the public shape there. You don't need to
+   wait for sign-off, but early feedback can save a rework.
 4. Link the issue in the PR description. Use `Fixes #123` when the PR fully
-   resolves it, or `Refs #123` when it only addresses part of the work.
+   resolves it, or `Refs #123` when it only covers part of it.
 
-A PR description does not replace an issue. Bug-fix and feature PRs without a
-linked issue will be asked to add one before review proceeds. Keep unrelated
-bugs or requests in separate issues and focused PRs.
+A PR description doesn't replace an issue. PRs without a linked issue will be asked
+to add one before review continues. Keep unrelated bugs or requests in separate
+issues and PRs.
 
-Typo corrections, formatting, and documentation-only changes that do not alter
-API behavior may be submitted without an issue; explain that exception in the
-PR's linked issue section. Maintainers may approve other exceptions explicitly.
+Typo, formatting and documentation-only changes that don't alter API behavior can
+skip the issue; explain that in the PR's linked issue section.
 
 ## Prerequisites
-S1API is available to mod developers of all experience levels, but contributing
-game-facing changes assumes working familiarity with Schedule I mod development
-across both the public IL2CPP and alternate Mono branches. If you are new to
-Schedule I modding, start with the
-[Schedule I Modding Wiki](https://s1modding.github.io/docs/moddevs/) and build a
-mod before proposing game-facing changes to S1API.
+S1API is for mod developers of all experience levels, but contributing game-facing
+changes assumes you're comfortable modding Schedule I on both the IL2CPP (default)
+and Mono (`alternate`) branches. If you're new to Schedule I modding, start with the
+[Schedule I Modding Wiki](https://s1modding.github.io/docs/moddevs/) and build a mod
+first.
 
-Before building S1API:
+You'll need:
 
-1. Install the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
-2. Prepare working MelonLoader environments for the public IL2CPP and alternate
-   Mono branches.
-3. Configure both environments in `local.build.props` using
-   `example.build.props` as the template.
+1. The [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
+2. Working MelonLoader installs of the IL2CPP and Mono game branches.
+3. Both installs configured in `local.build.props` (see below).
 
 ## How to Build the Project
-1. Clone the project using `git clone https://github.com/ifBars/S1API.git`
-2. Copy the `example.build.props` file to a new file named `local.build.props`. This file located in the base repository directory.
-3. Update all properties in `local.build.props` to proper paths for your local system.
-   - Personally, I have two copies of Schedule I locally. This way I can test all four builds independently. 
-     You can swap between just one if you switch. It will just be a bit more of a hassle 😊.
-4. Restore, build, and test each runtime with the matching configuration:
+1. Clone the project: `git clone https://github.com/ifBars/S1API.git`
+2. Copy `example.build.props` to `local.build.props` in the repository root. It's git-ignored; don't commit it.
+3. Update the paths in `local.build.props` for your system.
+   - I keep two copies of Schedule I (one per branch) so I can test both builds without switching. One copy works too, it's just more hassle 😊
+4. Restore, build and test each runtime, **one after the other**:
 
    ```powershell
    dotnet restore S1API.sln -p:Configuration=MonoMelon
@@ -71,41 +67,103 @@ Before building S1API:
    dotnet test S1API.Tests/S1API.Tests.csproj -c Il2CppMelon --no-restore --no-build
    ```
 
-   `MonoMelon` and `Il2CppMelon` have different restore graphs. Do not reuse one
-   runtime's restore output for the other runtime's `--no-restore` build.
-
-`S1API.Tests/` is the repository's committed test suite. Keep game-facing smoke
-mods, launchers, harnesses, disposable saves or installs, logs, screenshots, and
-other runtime evidence local; do not commit anything under `tests/Smoke/`.
-Summarize the smoke scenario and results in the pull request instead.
-
-## PR Preparations
-
-The required `documentation` job checks existing consumer signatures against the Mono assembly baseline used by ApiCompat. It reports changes to nullable reference types, including generic arguments, and differences in parameter names, optional defaults, and `params` modifiers. New members are allowed. Some signature changes are safe for particular callers, so the report shows both signatures for review. Overload resolution and runtime behavior still need focused consumer tests.
-
-For an intentional source contract change, explain the impact on existing mods and their migration in the PR. The failed job summary gives an `/approve-source-break` command. Only a standalone PR comment from ifBars with that exact command accepts the reported changes. Rerun the failed job after approval. A new head commit or changed comparison report needs fresh approval. The exception applies only to this comparison. The existing binary compatibility, build, and test checks still run.
-
-Verify your changes will successfully build for all **two** build configurations prior to PR please.
-
-GitHub Actions maintains one review comment per PR after the documentation workflow finishes. It groups changes that need contributor action, minor maintainer cleanup, and questions that need a reviewer. Links point to the reviewed head. A source match is a prompt to inspect the code. Compile results, game-host results, and the contributor's evidence remain distinct.
-
-Keep ordinary MelonLoader output to one startup message where possible and three at most across an S1API run. Use default-off debug for discovery and routine successes. A warning per save load is fine. Report a continuing failure in a short retry or frame loop once. Check Unity's Player.log and the MelonLoader console separately. CI compares changed call sites under both build symbols. It blocks direct frame-by-frame console calls it recognizes and four straight-line informational calls in a recognized startup path. Runtime frequency across callbacks still needs review.
-
-New public signatures exposing native game types fail the Mono assembly check. The comment also flags relevant changes for human review of wrapper identity, compatibility, API restrictions, lifecycle ownership, fallback behavior, performance, tests, and scope. Keep stable save/network IDs and mod-author capabilities. Trivial forwarders can use existing compile gates. Match live checks to the reported behavior on each affected runtime.
-Ultimately, this just saves you time and gets your changes into the API faster.
+   Both configurations write the same `obj/project.assets.json`, so don't reuse one
+   runtime's restore for the other's `--no-restore` build. `NETSDK1005` means you
+   need to restore the configuration you're building.
 
 | Build Type    | Description                                    |
 |---------------|------------------------------------------------|
-| Il2CppMelon   | MelonLoader for Il2Cpp (base game) builds      |
-| MonoMelon     | MelonLoader for Mono (alternate branch) builds |
+| Il2CppMelon   | MelonLoader for IL2CPP (default game branch)   |
+| MonoMelon     | MelonLoader for Mono (`alternate` branch)      |
 
-## Proper Contributing Channels
-Target regular-game pull requests at `stable` and game-beta pull requests at
-`beta`. For release and hotfix preparation, follow [VERSIONING.md](VERSIONING.md).
-Game-update ports go through a `feat/game-X.Y.Z-port` branch tracked by the
-automatic *Game update X.Y.Z* issue; see [GAME_UPDATES.md](.github/GAME_UPDATES.md).
+## Testing Your Change
+`S1API.Tests/` is the only test suite committed to the repository. Add focused
+tests for the public contract you changed, including the old behavior that has to
+keep working.
+
+Some things can't be checked in the test host: Unity lifecycle, save/load, UI,
+rendering, networking and most native interaction. For those, test in game on
+**both** runtimes (and with two players for multiplayer behavior). Keep smoke mods,
+launchers, saves, logs and screenshots local (nothing under `tests/Smoke/` gets
+committed) and describe what you ran and what you saw in the PR.
+
+Common IL2CPP-only failures are listed in [AGENTS.md](AGENTS.md#dual-runtime-pitfalls).
+Mono passing doesn't mean IL2CPP works.
+
+## Writing the Pull Request
+Target `stable` for normal fixes and features. Only target `beta` for work that
+depends on a Schedule I game beta. Game-version ports go through a
+`feat/game-X.Y.Z-port` branch tracked by the automatic *Game update X.Y.Z* issue;
+see [GAME_UPDATES.md](.github/GAME_UPDATES.md).
+
+Fill in every section of the PR template:
+
+- **Linked issue** and the contributor checklist.
+- **Summary**: the modder-facing outcome and the native/runtime seam you used.
+- **Compatibility**: changed public/protected members and durable IDs, and whether
+  source, binary, behavior, save and network compatibility are unchanged. If nothing
+  changes, say so.
+- **Validation**: Mono and IL2CPP separately, with build, test and in-game results.
+  Keep "it builds", "tests pass" and "I saw it work in game" distinct.
+- **Documentation**: XML docs, DocFX pages or samples you changed.
+
+Keep the PR focused on one problem. Write commits as Conventional Commits with a
+scope, e.g. `fix(vehicles): retry a type whose add threw`.
+
+## What CI Checks
+The required `documentation` job:
+
+- runs the Mono contract test suite;
+- requires at least 80% public API documentation coverage;
+- runs Microsoft ApiCompat against the target branch's assembly;
+- compares existing consumer source contracts (nullable annotations, parameter
+  names, optional defaults, `params`), and fails new public signatures that expose
+  native game types.
+
+New members are fine. For an intentional source contract change, explain the impact
+and migration for existing mods in the PR. The failed job summary gives an
+`/approve-source-break` command; only a standalone PR comment from ifBars with that
+command accepts it. A new head commit or a changed report needs fresh approval.
+
+After the documentation workflow finishes, GitHub Actions posts one maintainer
+review comment on the PR. It groups findings into **Contributor action**,
+**Maintainer cleanup** and **Review in context**, with links to the reviewed commit.
+A flagged line is a prompt to look, not proof of a bug.
+
+For logging, the review step only **fails** on two patterns it can recognize in
+changed code: a direct console call at the top of a `MonoBehaviour`
+`Update`/`FixedUpdate`/`LateUpdate`, and more than three straight-line informational
+calls at the start of `OnInitializeMelon` or `OnApplicationEarlyStart`. Other
+ungated `Msg` calls only appear as **Maintainer cleanup** in the comment. The wider
+logging budget is review guidance rather than an automated limit: keep ordinary
+MelonLoader output to one startup line where possible and three at most across a
+run, use `Log.Debug` for routine detail, and report an ongoing failure once instead
+of every frame.
+
+## How Reviews Work
+I review against the issue and the native game code on both runtimes. Expect me to
+check:
+
+- that the public surface stays in S1API wrappers and existing mods keep working;
+- defaults, null handling, and behavior after save reloads or in co-op;
+- IL2CPP-specific problems (casts, folded or inlined native methods, delegates);
+- that the tests and in-game evidence actually cover what the PR claims;
+- that the diff stays focused, with useful comments and a quiet console.
+
+Real problems come back as **Changes requested** with the file, line and a concrete
+scenario. Small cleanup (a redundant comment, an extra log line) I may just fix
+myself with a follow-up commit on your branch, so please leave "Allow edits by
+maintainers" enabled.
+
+When you address feedback:
+
+- Push follow-up commits instead of force-pushing, so the review history stays intact.
+- Reply to each comment with what you did and the commit, or why you think it doesn't
+  apply. Disagreeing is fine; just back it up.
+- Re-run your validation for anything the change affects.
 
 ## Tracking Work & Issues
-[GitHub issues](https://github.com/ifBars/S1API/issues) are the source of truth
-for bugs and requests. Keep reproduction details, scope decisions, and related
-PR links on the issue so the work remains easy to track across releases.
+[GitHub issues](https://github.com/ifBars/S1API/issues) are the source of truth for
+bugs and requests. Keep reproduction details, scope decisions and related PR links on
+the issue so the work stays easy to follow across releases. Release and hotfix flow
+is in [VERSIONING.md](VERSIONING.md).
