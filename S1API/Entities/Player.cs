@@ -252,16 +252,18 @@ namespace S1API.Entities
         }
 
         /// <summary>
-        /// Last Property this player visted
-        /// (May only be owned properties)
+        /// Last property this player was inside, owned or not, or null when it has not entered one since it spawned.
         /// </summary>
+        /// <remarks>
+        /// Game 0.4.8f6 no longer records this, so S1API tracks it from the game's half-second property check.
+        /// </remarks>
         public PropertyWrapper? LastVisitedProperty {
             get {
-                var s1Prop = S1Player.LastVisitedProperty;
-                if(s1Prop == null)
+                var code = Internal.Patches.PlayerPatches.GetLastVisitedPropertyCode(S1Player);
+                if (code == null)
                     return null;
                 foreach (var p in PropertyManager.GetAllProperties()) {
-                    if (p.InnerProperty == s1Prop)
+                    if (p.PropertyCode == code)
                         return p;
                 }
                 return null;

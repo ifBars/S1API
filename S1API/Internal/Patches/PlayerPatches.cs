@@ -7,6 +7,7 @@ using S1PlayerScripts = ScheduleOne.PlayerScripts;
 
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -23,6 +24,9 @@ namespace S1API.Internal.Patches
     internal class PlayerPatches
     {
         private static readonly Log Logger = new Log("PlayerPatches");
+
+        /// <summary>Code of the last property each player was inside, keyed by the player's instance ID.</summary>
+        private static readonly Dictionary<int, string> LastVisitedPropertyCodes = new Dictionary<int, string>();
 
         /// <summary>
         /// INTERNAL: Static constructor to subscribe to game's player events.
@@ -253,6 +257,7 @@ namespace S1API.Internal.Patches
         {
             try
             {
+                LastVisitedPropertyCodes.Remove(__instance.GetInstanceID());
                 var apiPlayer = Player.All.FirstOrDefault(player => player.S1Player == __instance);
                 if (apiPlayer != null)
                 {
@@ -268,6 +273,25 @@ namespace S1API.Internal.Patches
                 Logger.Error($"Error in PlayerOnDestroy: {ex.Message}");
                 Logger.Error($"Stack trace: {ex.StackTrace}");
             }
+        }
+
+        /// <summary>
+        /// INTERNAL: Code of the last property <paramref name="player"/> was inside since it spawned, or null.
+        /// </summary>
+        internal static string? GetLastVisitedPropertyCode(S1PlayerScripts.Player player) =>
+            LastVisitedPropertyCodes.TryGetValue(player.GetInstanceID(), out var code) ? code : null;
+
+        /// <summary>
+        /// INTERNAL: Records the property the player is inside. Game 0.4.8f6 removed <c>Player.LastVisitedProperty</c>,
+        /// which this method used to set; the game runs it every half second.
+        /// </summary>
+        [HarmonyPatch(typeof(S1PlayerScripts.Player), "RecalculateCurrentProperty")]
+        [HarmonyPostfix]
+        private static void RecalculateCurrentPropertyPostfix(S1PlayerScripts.Player __instance)
+        {
+            var property = __instance.CurrentProperty;
+            if (property != null)
+                LastVisitedPropertyCodes[__instance.GetInstanceID()] = property.PropertyCode;
         }
 
         /// <summary>
