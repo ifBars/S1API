@@ -17,7 +17,9 @@ namespace S1API.Internal.Products
     {
         internal const int CurrentProtocolVersion = 3;
         internal const int MaximumEntryCount = 256;
-        internal const int MaximumPayloadLength = 65536;
+        // Sized for MaximumEntryCount entries plus their fallback descriptors. FishNet splits a
+        // reliable broadcast larger than the transport MTU, so the bound guards allocation only.
+        internal const int MaximumPayloadLength = 512 * 1024;
         internal const int MaximumIdentifierLength = 256;
         internal const int MaximumPackagingCount = 32;
 
@@ -30,6 +32,21 @@ namespace S1API.Internal.Products
             Array.Empty<CustomProductMixingProfileManifestEntryData>();
         public CustomProductSaveDescriptorData[] GeneratedDescriptors =
             Array.Empty<CustomProductSaveDescriptorData>();
+
+        /// <summary>
+        /// Descriptors the host restored through the asset-free fallback because their content
+        /// mod is not installed there. Clients restore the same fallback products before the
+        /// hash comparison, so a save that once used a removed content mod stays joinable.
+        /// </summary>
+        public CustomProductSaveDescriptorData[] FallbackDescriptors =
+            Array.Empty<CustomProductSaveDescriptorData>();
+
+        /// <summary>
+        /// Omits the field when empty, so hosts without fallback products keep the payload
+        /// older clients accept.
+        /// </summary>
+        public bool ShouldSerializeFallbackDescriptors() =>
+            FallbackDescriptors != null && FallbackDescriptors.Length != 0;
 
         internal static CustomProductManifestData Create(
             IEnumerable<CustomProductDefinitionRegistration> registrations)
@@ -68,18 +85,26 @@ namespace S1API.Internal.Products
             profileEntries.Sort(CustomProductMixingProfileManifestEntryData.Compare);
 
             var generatedDescriptors = new List<CustomProductSaveDescriptorData>();
+            var fallbackDescriptors = new List<CustomProductSaveDescriptorData>();
             foreach (CustomProductDefinitionRegistration registration in registrations)
             {
-                if (registration.SaveDescriptor != null && registration.SaveDescriptor.IsGeneratedMix)
-                    generatedDescriptors.Add(registration.SaveDescriptor);
+                CustomProductSaveDescriptorData? descriptor = registration.SaveDescriptor;
+                if (descriptor == null)
+                    continue;
+                if (descriptor.IsGeneratedMix)
+                    generatedDescriptors.Add(descriptor);
+                else if (descriptor.RestoredAsFallback && registration.Metadata != null)
+                    fallbackDescriptors.Add(descriptor);
             }
             generatedDescriptors.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.ProductId, right.ProductId));
+            fallbackDescriptors.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.ProductId, right.ProductId));
 
             var result = new CustomProductManifestData
             {
                 Entries = entries.ToArray(),
                 MixingProfiles = profileEntries.ToArray(),
-                GeneratedDescriptors = generatedDescriptors.ToArray()
+                GeneratedDescriptors = generatedDescriptors.ToArray(),
+                FallbackDescriptors = fallbackDescriptors.ToArray()
             };
             result.CompatibilityHash = ComputeManifestHash(result.Entries, result.MixingProfiles);
             return result;
@@ -97,7 +122,8 @@ namespace S1API.Internal.Products
                 CompatibilityHash = CompatibilityHash,
                 Entries = Entries,
                 MixingProfiles = MixingProfiles,
-                GeneratedDescriptors = GeneratedDescriptors
+                GeneratedDescriptors = GeneratedDescriptors,
+                FallbackDescriptors = FallbackDescriptors
             };
             string payload = JsonConvert.SerializeObject(snapshot, Formatting.None);
             if (payload.Length > MaximumPayloadLength ||
@@ -173,9 +199,11 @@ namespace S1API.Internal.Products
                 !IsHash(manifest.CompatibilityHash) ||
                 manifest.Entries == null || manifest.MixingProfiles == null ||
                 manifest.GeneratedDescriptors == null ||
+                manifest.FallbackDescriptors == null ||
                 manifest.Entries.Length > MaximumEntryCount ||
                 manifest.MixingProfiles.Length > MaximumEntryCount ||
-                manifest.GeneratedDescriptors.Length > MaximumEntryCount)
+                manifest.GeneratedDescriptors.Length > MaximumEntryCount ||
+                manifest.FallbackDescriptors.Length > MaximumEntryCount)
             {
                 failure = "manifest protocol, session, hash, or entry count is invalid";
                 return false;
@@ -194,14 +222,26 @@ namespace S1API.Internal.Products
                 }
             }
 
-            var generatedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var descriptorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < manifest.GeneratedDescriptors.Length; i++)
             {
                 CustomProductSaveDescriptorData descriptor = manifest.GeneratedDescriptors[i];
-                if (!descriptor.IsGeneratedMix || !generatedIds.Add(descriptor.ProductId) ||
+                if (!descriptor.IsGeneratedMix || !descriptorIds.Add(descriptor.ProductId) ||
                     !CustomProductSavePersistence.IsNetworkGeneratedDescriptorValid(descriptor))
                 {
                     failure = "manifest contains an invalid generated descriptor";
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < manifest.FallbackDescriptors.Length; i++)
+            {
+                CustomProductSaveDescriptorData descriptor = manifest.FallbackDescriptors[i];
+                if (descriptor == null ||
+                    !CustomProductSavePersistence.IsNetworkFallbackDescriptorValid(descriptor) ||
+                    !descriptorIds.Add(descriptor.ProductId))
+                {
+                    failure = "manifest contains an invalid or duplicate fallback descriptor";
                     return false;
                 }
             }

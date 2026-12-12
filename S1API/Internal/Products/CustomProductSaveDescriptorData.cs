@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json;
 
 namespace S1API.Internal.Products
 {
@@ -30,6 +31,13 @@ namespace S1API.Internal.Products
         public byte GeneratedMixColorG;
         public byte GeneratedMixColorB;
         public byte GeneratedMixColorA;
+
+        /// <summary>
+        /// True when S1API registered this descriptor through its asset-free fallback
+        /// because the owning content was not installed. Runtime-only; never saved or sent.
+        /// </summary>
+        [JsonIgnore]
+        internal bool RestoredAsFallback { get; set; }
     }
 
     [Serializable]
