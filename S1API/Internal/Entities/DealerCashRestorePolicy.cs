@@ -4,7 +4,8 @@ namespace S1API.Internal.Entities
     /// INTERNAL: Decides how saved dealer cash is restored during load.
     /// <c>Dealer.SetCash</c> is a server RPC without RunLocally, so FishNet drops it with only a warning while the
     /// dealer's NetworkObject is not client-initialized. Custom NPCs are spawned after their save data is loaded,
-    /// so their cash is written locally first and sent again once the dealer is client-initialized (SetCash is dropped before that).
+    /// so their cash is written locally first and sent through SetCash once the dealer is client-initialized.
+    /// The save format and the SetCash wire call are unchanged; dealers that are already spawned take the vanilla path.
     /// </summary>
     internal static class DealerCashRestorePolicy
     {
@@ -13,9 +14,6 @@ namespace S1API.Internal.Entities
 
         /// <summary>How long the post-spawn restore waits for the dealer to become client-initialized.</summary>
         internal const float SpawnWaitTimeoutSeconds = 60f;
-
-        /// <summary>True when the SetCash RPC can be sent now instead of being dropped by FishNet.</summary>
-        internal static bool CanSendRpcNow(bool isClientInitialized) => isClientInitialized;
 
         /// <summary>True when a post-spawn send is worth scheduling at all.</summary>
         internal static bool NeedsDeferredRestore(float savedCash) => savedCash >= EmptyCashThreshold;

@@ -5,14 +5,6 @@ namespace S1API.Tests.Entities;
 public sealed class DealerCashRestorePolicyTests
 {
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    public void RpcIsOnlySentOnceTheDealerIsClientInitialized(bool isClientInitialized, bool expected)
-    {
-        Assert.Equal(expected, DealerCashRestorePolicy.CanSendRpcNow(isClientInitialized));
-    }
-
-    [Theory]
     [InlineData(0f, false)]
     [InlineData(0.005f, false)]
     [InlineData(0.01f, true)]

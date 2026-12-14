@@ -3032,14 +3032,12 @@ namespace S1API.Internal.Patches
         }
 
         /// <summary>
-        /// Restores a dealer's saved cash during load. <c>Dealer.SetCash</c> is a server RPC without RunLocally:
-        /// before the dealer's NetworkObject is client-initialized FishNet drops it with only a warning, which is the
-        /// normal state of a custom NPC at load time because its spawn is deferred. In that case the value is written
-        /// locally through the RPC body and sent again once the dealer is client-initialized (SetCash is dropped before that).
+        /// Restores a dealer's saved cash during load. See <see cref="DealerCashRestorePolicy"/> for why a dealer that
+        /// is not client-initialized yet gets a local write now and a SetCash send after spawn.
         /// </summary>
         private static void RestoreDealerCash(S1Economy.Dealer dealer, float savedCash, string dealerId)
         {
-            if (DealerCashRestorePolicy.CanSendRpcNow(dealer.IsClientInitialized))
+            if (dealer.IsClientInitialized)
             {
                 dealer.SetCash(savedCash);
                 return;
@@ -3051,19 +3049,18 @@ namespace S1API.Internal.Patches
             }
             catch (Exception ex)
             {
-                // The RPC body sets the synced value first, then refreshes the collect-cash dialogue, which can throw
-                // before spawn. The value is checked below; the dialogue is refreshed by the send after spawn.
+                // The RPC body sets the synced value first, then refreshes the collect-cash dialogue, which throws
+                // before spawn. The send after spawn refreshes the dialogue and restores the value if this write missed.
                 float current = dealer.Cash;
-                if (DealerCashRestorePolicy.LocalWriteLanded(savedCash, current))
-                    Logger.Msg($"[NPCPatches] Dealer '{dealerId}': cash {savedCash:0.##} written before spawn; the dialogue refresh threw ({ex.GetType().Name}) and runs after spawn.");
-                else
-                    Logger.Warning($"[NPCPatches] Dealer '{dealerId}': writing cash {savedCash:0.##} before spawn failed ({ex.GetType().Name}: {ex.Message}); cash is {current:0.##} until the send after spawn.");
+                Logger.Debug(DealerCashRestorePolicy.LocalWriteLanded(savedCash, current)
+                    ? $"[NPCPatches] Dealer '{dealerId}': cash {savedCash:0.##} written before spawn; dialogue refresh deferred ({ex.GetType().Name})."
+                    : $"[NPCPatches] Dealer '{dealerId}': local cash write before spawn missed ({ex.GetType().Name}: {ex.Message}); cash is {current:0.##} until the send after spawn.");
             }
 
             if (!DealerCashRestorePolicy.NeedsDeferredRestore(savedCash))
                 return;
 
-            Logger.Msg($"[NPCPatches] Dealer '{dealerId}' is not spawned yet; cash {savedCash:0.##} written locally, sending it again after spawn.");
+            Logger.Debug($"[NPCPatches] Dealer '{dealerId}' not spawned yet; sending cash {savedCash:0.##} after spawn.");
             MelonCoroutines.Start(SendDealerCashAfterSpawn(dealer, savedCash, dealerId));
         }
 
@@ -3075,13 +3072,13 @@ namespace S1API.Internal.Patches
 
             if (dealer == null)
             {
-                Logger.Warning($"[NPCPatches] Dealer '{dealerId}' was destroyed before its cash restore after spawn.");
+                Logger.Debug($"[NPCPatches] Dealer '{dealerId}' was destroyed before its saved cash was sent; nothing to restore.");
                 yield break;
             }
 
             if (!dealer.IsClientInitialized)
             {
-                Logger.Warning($"[NPCPatches] Dealer '{dealerId}' was not client-initialized within {DealerCashRestorePolicy.SpawnWaitTimeoutSeconds:0} s; cash {savedCash:0.##} stays local only.");
+                Logger.Warning($"[NPCPatches] Restoring saved cash for dealer '{dealerId}': not spawned within {DealerCashRestorePolicy.SpawnWaitTimeoutSeconds:0} s, so cash {savedCash:0.##} is not synced to clients. Reload the save to retry.");
                 yield break;
             }
 
@@ -3090,11 +3087,11 @@ namespace S1API.Internal.Patches
             try
             {
                 dealer.SetCash(cash);
-                Logger.Msg($"[NPCPatches] Dealer '{dealerId}' spawned with cash {currentCash:0.##}; sent {cash:0.##} (saved {savedCash:0.##}).");
+                Logger.Debug($"[NPCPatches] Dealer '{dealerId}' spawned with cash {currentCash:0.##}; sent {cash:0.##} (saved {savedCash:0.##}).");
             }
             catch (Exception ex)
             {
-                Logger.Error($"[NPCPatches] Restoring cash for dealer '{dealerId}' after spawn failed: {ex.Message}");
+                Logger.Error($"[NPCPatches] Restoring saved cash for dealer '{dealerId}' after spawn failed ({ex.GetType().Name}: {ex.Message}); the dealer keeps cash {currentCash:0.##}. Reload the save to retry.");
             }
         }
 
