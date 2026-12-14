@@ -28,6 +28,7 @@ using S1API.Entities;
 using S1API.Internal.Abstraction;
 using S1API.Internal.Localization;
 using S1API.Internal.Map;
+using S1API.Internal.Quests;
 using S1API.Internal.Utils;
 using S1API.Quests.Constants;
 using S1API.Saveables;
@@ -102,7 +103,12 @@ namespace S1API.Quests
             _questData = new QuestData(GetType().Name);
 
             _gameObject = new GameObject("Quest");
+            // Game 0.4.8's Quest.Awake dereferences serialized text that AddComponent leaves null. Keep the object
+            // inactive so Awake waits until that text exists.
+            _gameObject.SetActive(false);
             S1Quest = _gameObject.AddComponent<S1Quests.Quest>();
+            QuestTextAccess.EnsureLocalizedText(S1Quest);
+            _gameObject.SetActive(true);
             S1Quest.StaticGUID = string.Empty;
 #if MONOMELON
             FieldInfo titleField = AccessTools.Field(typeof(S1Quests.Quest), "title");
