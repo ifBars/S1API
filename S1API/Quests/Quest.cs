@@ -1,10 +1,12 @@
 ﻿#if (IL2CPPMELON)
+using S1Localization = Il2CppScheduleOne.Localization;
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Dev = Il2CppScheduleOne.DevUtilities;
 using S1Map = Il2CppScheduleOne.Map;
 using S1Data = Il2CppScheduleOne.Persistence.Datas;
 using S1Contacts = Il2CppScheduleOne.UI.Phone.ContactsApp;
 #elif MONOMELON
+using S1Localization = ScheduleOne.Localization;
 using S1Quests = ScheduleOne.Quests;
 using S1Dev = ScheduleOne.DevUtilities;
 using S1Map = ScheduleOne.Map;
@@ -84,6 +86,33 @@ namespace S1API.Quests
         /// </summary>
         internal static string GetSaveFolderName(S1Quests.Quest quest) =>
             "Quest_" + quest.GUID.ToString().Substring(0, 6);
+
+        /// <summary>
+        /// INTERNAL: Creates empty localized title and description holders on <see cref="S1Quest"/> where missing.
+        /// </summary>
+        /// <remarks>
+        /// Game 0.4.8's <c>Quest.Awake</c> subscribes to the serialized <c>_localizedTitle</c> without a null check,
+        /// and <c>AddComponent</c> leaves both text fields null, so they must be filled before the quest's
+        /// GameObject is activated. The empty holders match what the game's own <c>SetTitleReplacement</c> creates.
+        /// </remarks>
+        internal void EnsureLocalizedText()
+        {
+#if IL2CPPMELON
+            if (S1Quest._localizedTitle is null)
+                S1Quest._localizedTitle = new S1Localization.SmartLocalizedString();
+            if (S1Quest._localizedDescription is null)
+                S1Quest._localizedDescription = new S1Localization.SmartLocalizedString();
+#else
+            foreach (string fieldName in new[] { "_localizedTitle", "_localizedDescription" })
+            {
+                FieldInfo field = AccessTools.Field(typeof(S1Quests.Quest), fieldName)
+                    ?? throw new MissingFieldException(typeof(S1Quests.Quest).FullName, fieldName);
+                if (field.GetValue(S1Quest) is null)
+                    field.SetValue(S1Quest, new S1Localization.SmartLocalizedString());
+            }
+#endif
+        }
+
         /// <summary>
         /// Optional icon sprite to display for the quest.
         /// Override to use a custom icon loaded at runtime (e.g., from a file).
@@ -102,7 +131,12 @@ namespace S1API.Quests
             _questData = new QuestData(GetType().Name);
 
             _gameObject = new GameObject("Quest");
+            // Game 0.4.8's Quest.Awake dereferences serialized text that AddComponent leaves null. Keep the object
+            // inactive so Awake waits until that text exists.
+            _gameObject.SetActive(false);
             S1Quest = _gameObject.AddComponent<S1Quests.Quest>();
+            EnsureLocalizedText();
+            _gameObject.SetActive(true);
             S1Quest.StaticGUID = string.Empty;
 #if MONOMELON
             FieldInfo titleField = AccessTools.Field(typeof(S1Quests.Quest), "title");
