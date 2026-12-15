@@ -212,9 +212,9 @@ namespace S1API.Property
         /// Docks added through <see cref="DeliveryRegistry.AddLoadingDock(PropertyWrapper, System.Func{Transform})"/> follow the property's
         /// own docks. A slot whose dock does not exist yet, or whose registration was disposed, holds a placeholder
         /// with <see cref="LoadingDock.IsDestroyed"/> set and an empty GUID that is never in use. Placeholders stay in
-        /// the list so a position here matches <see cref="Delivery.LoadingDockIndex"/>; skip docks
-        /// with <see cref="LoadingDock.IsDestroyed"/> set when you need only usable docks. Null entries of the native
-        /// array are left out.
+        /// the list so later docks keep their positions; skip docks with <see cref="LoadingDock.IsDestroyed"/> set when
+        /// you need only usable docks. Null entries of the native array are left out, so a position here matches
+        /// <see cref="Delivery.LoadingDockIndex"/> only while the property's dock array has no null entries.
         /// </remarks>
         public IReadOnlyList<LoadingDock> LoadingDocks
         {
