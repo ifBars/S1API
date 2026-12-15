@@ -129,43 +129,6 @@ namespace S1API.Internal.Patches
         }
 
         /// <summary>
-        /// The body of the rank RPC. It runs on the host for every rank change (save load, XP gain) and on a client
-        /// when the host sends the rank, and it runs before the game's <c>onRankUp</c>. The prefix keeps the rank
-        /// before the change, so the postfix can tell a rank crossed during play from a rank restored while loading.
-        /// </summary>
-        [HarmonyPatch(typeof(S1Levelling.LevelManager), "RpcLogic___SetData_20965027")]
-        [HarmonyPrefix]
-        private static void LevelSetDataLogic_Prefix(S1Levelling.LevelManager __instance, out int __state)
-        {
-            __state = -1;
-            if (!CustomRegionRegistry.HasEntries) return;
-            try
-            {
-                __state = (int)__instance.Rank;
-            }
-            catch (Exception ex)
-            {
-                CustomRegionRegistry.Error($"Reading the rank before a rank change failed; a custom region unlocked by this change gets no notice: {ex}");
-            }
-        }
-
-        [HarmonyPatch(typeof(S1Levelling.LevelManager), "RpcLogic___SetData_20965027")]
-        [HarmonyPostfix]
-        private static void LevelSetDataLogic_Postfix(S1Levelling.ERank rank, int __state)
-        {
-            if (!CustomRegionRegistry.HasEntries) return;
-            try
-            {
-                // An unknown old rank counts as the new one, so the unlock happens without a notice.
-                CustomRegionWorld.OnRankSet(__state < 0 ? (int)rank : __state, (int)rank);
-            }
-            catch (Exception ex)
-            {
-                CustomRegionRegistry.Error($"Unlocking custom regions by rank failed: {ex}");
-            }
-        }
-
-        /// <summary>
         /// The unlock notice keeps one region field and runs once per queued notice; a waiting custom region takes
         /// this run, and the postfix gives the field back to the region a vanilla notice set.
         /// </summary>

@@ -42,6 +42,12 @@ namespace S1API.Internal.Map
         internal S1Cartel.CartelInfluence.RegionInfluenceData? InfluenceData;
         internal S1Audio.PolygonalZone? Zone;
 
+        /// <summary>
+        /// Set when a rank change unlocked the region, so the rank up the game raises next announces it; cleared by
+        /// that rank up.
+        /// </summary>
+        internal bool UnlockedByRankChange;
+
         /// <summary>Set by Unregister while the world is built; the entry leaves the registry when that world ends.</summary>
         internal bool RemovePending;
 
@@ -156,6 +162,10 @@ namespace S1API.Internal.Map
             if (_lifecycleHooked) return;
             _lifecycleHooked = true;
             GameLifecycle.OnPreSceneChange += CustomRegionWorld.ResetWorld;
+            GameLifecycle.OnPreLoad += CustomRegionWorld.HookRankEvents;
+            GameLifecycle.OnLoadComplete += CustomRegionWorld.OnLoadComplete;
+            LevelManager.RankChangedInternal += CustomRegionWorld.OnRankChanged;
+            LevelManager.RankUpInternal += CustomRegionWorld.OnRankUp;
         }
 
         internal static void Validate(RegionDefinition def)

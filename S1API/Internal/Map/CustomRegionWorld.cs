@@ -202,6 +202,7 @@ namespace S1API.Internal.Map
                 entry.Zone = null;
                 entry.MapData = null;
                 entry.InfluenceData = null;
+                entry.UnlockedByRankChange = false;
             }
             _saved = null;
             _savedFolder = null;
@@ -350,43 +351,114 @@ namespace S1API.Internal.Map
         /// <summary>True if a player at <paramref name="rank"/> has reached the unlock rank of a region.</summary>
         internal static bool RankReached(Rank? unlockRank, int rank) => unlockRank.HasValue && rank >= (int)unlockRank.Value;
 
-        /// <summary>
-        /// True if a rank change from <paramref name="oldRank"/> to <paramref name="newRank"/> crosses the unlock rank
-        /// during play. A rank set while a save loads or a client joins restores a rank already held and is not
-        /// announced.
-        /// </summary>
-        internal static bool RankCrossed(Rank? unlockRank, int oldRank, int newRank, bool loading) =>
-            !loading && RankReached(unlockRank, newRank) && !RankReached(unlockRank, oldRank);
+        /// <summary>True if a rank up from <paramref name="before"/> to <paramref name="after"/> crosses the unlock rank.</summary>
+        internal static bool RankCrossed(Rank? unlockRank, int before, int after) =>
+            RankReached(unlockRank, after) && !RankReached(unlockRank, before);
 
-        /// <summary>True while the game loads a save or joins a session, and when the load state cannot be read.</summary>
-        private static bool IsLoading()
+        /// <summary>
+        /// True if a rank up announces a region: it crosses the unlock rank, and the region was locked before it, so
+        /// it is still locked or the rank change that comes with the rank up unlocked it. Like vanilla Westville, a
+        /// region unlocked some other way before gets no notice.
+        /// </summary>
+        internal static bool AnnouncedByRankUp(Rank? unlockRank, int before, int after, bool locked, bool unlockedByRankChange) =>
+            RankCrossed(unlockRank, before, after) && (locked || unlockedByRankChange);
+
+        /// <summary>
+        /// Hooks the game's rank events of the running world through <see cref="LevelManager"/>, which hooks each
+        /// world's level manager once. Called when a load starts, after the scene woke and before the saves load.
+        /// </summary>
+        internal static void HookRankEvents()
         {
-            S1Persistence.LoadManager? load = S1Persistence.LoadManager.Instance;
-            if (load == null)
+            if (!CustomRegionRegistry.HasEntries) return;
+            try
             {
-                Warn("The load state could not be read; a rank unlock now is treated as part of loading and is not announced.");
-                return true;
+                if (LevelManager.Exists) Debug("Rank events hooked for the custom regions.");
+                else Debug("No level manager yet; the custom regions unlock by rank once the load completes.");
             }
-            return load.IsLoading || !load.IsGameLoaded;
+            catch (Exception ex)
+            {
+                Error($"Hooking the rank events failed; custom regions unlock by rank only when a load completes: {ex}");
+            }
         }
 
         /// <summary>
-        /// Unlocks the regions whose rank the player has reached after the game set the rank. The game sets the rank
-        /// when a save loads, when the host sends it to a joining client, and on every XP gain, which runs before
-        /// <c>onRankUp</c>. A region whose rank was crossed during play gets the unlock notice.
+        /// The game's <c>onRankChanged</c>. The game raises it when it sets the rank: a save loads, the host sends the
+        /// rank to a joining client, and every XP gain (on the host after the rank already went up, so both ranks are
+        /// the new one). Unlocks the regions the rank has reached without a notice; the rank up that follows a gain
+        /// announces them.
         /// </summary>
-        internal static void OnRankSet(int oldRank, int newRank)
+        internal static void OnRankChanged(FullRank before, FullRank after)
         {
-            bool? loading = null;
+            if (!CustomRegionRegistry.HasEntries) return;
+            try
+            {
+                UnlockReached((int)after.Rank, unlockedByRankChange: true);
+            }
+            catch (Exception ex)
+            {
+                Error($"Unlocking custom regions by rank failed; they unlock when the next load completes: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// The game's <c>onRankUp</c>, raised on the host and every client after an XP gain raised the rank, never
+        /// while a save loads. Queues the notice of every region whose unlock rank it crossed.
+        /// </summary>
+        internal static void OnRankUp(FullRank before, FullRank after)
+        {
+            if (!CustomRegionRegistry.HasEntries) return;
+            try
+            {
+                foreach (CustomRegionEntry e in CustomRegionRegistry.Current())
+                {
+                    bool unlockedByRankChange = e.UnlockedByRankChange;
+                    e.UnlockedByRankChange = false;
+                    if (e.MapData == null) continue;
+                    bool locked = !e.MapData.IsUnlocked;
+                    if (!AnnouncedByRankUp(e.Definition.UnlockRank, (int)before.Rank, (int)after.Rank, locked, unlockedByRankChange))
+                        continue;
+                    if (locked) e.MapData.SetUnlocked();
+                    Debug($"Region '{e.Id}' unlocked by the rank up from {before.Rank} to {after.Rank}.");
+                    QueueNotice(e);
+                }
+            }
+            catch (Exception ex)
+            {
+                Error($"Announcing custom regions unlocked by the rank up failed; they unlock without a notice: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// Unlocks the regions the player's rank has reached once a load completes, without a notice. A joining client
+        /// can get the host's rank before the rank events are hooked.
+        /// </summary>
+        internal static void OnLoadComplete()
+        {
+            if (!CustomRegionRegistry.HasEntries) return;
+            try
+            {
+                if (!LevelManager.Exists)
+                {
+                    Warn("No level manager after the load; custom regions unlock by rank from the next rank change.");
+                    return;
+                }
+                UnlockReached((int)LevelManager.Rank, unlockedByRankChange: false);
+            }
+            catch (Exception ex)
+            {
+                Error($"Unlocking custom regions by rank after the load failed; they unlock with the next rank change: {ex}");
+            }
+        }
+
+        private static void UnlockReached(int rank, bool unlockedByRankChange)
+        {
             foreach (CustomRegionEntry e in CustomRegionRegistry.Current())
             {
-                if (e.MapData == null || e.MapData.IsUnlocked || !RankReached(e.Definition.UnlockRank, newRank))
+                if (e.MapData == null || e.MapData.IsUnlocked || !RankReached(e.Definition.UnlockRank, rank))
                     continue;
                 e.MapData.SetUnlocked();
-                loading ??= IsLoading();
-                bool announce = RankCrossed(e.Definition.UnlockRank, oldRank, newRank, loading.Value);
-                Debug($"Region '{e.Id}' unlocked by rank {newRank} (was {oldRank}, notice {announce}).");
-                if (announce) QueueNotice(e);
+                e.UnlockedByRankChange = unlockedByRankChange;
+                Debug($"Region '{e.Id}' unlocked by rank {rank}.");
             }
         }
 

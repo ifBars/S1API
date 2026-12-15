@@ -171,13 +171,29 @@ public sealed class CustomRegionTests : IDisposable
     }
 
     [Fact]
-    public void OnlyARankCrossedDuringPlayIsAnnounced()
+    public void ARankUpCrossesTheUnlockRankOnlyFromBelowIt()
     {
-        Assert.True(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Peddler, (int)Rank.Hustler, loading: false));
-        Assert.True(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Hoodlum, (int)Rank.Bagman, loading: false));
-        Assert.False(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.StreetRat, (int)Rank.Hustler, loading: true));
-        Assert.False(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Hustler, (int)Rank.Hustler, loading: false));
-        Assert.False(CustomRegionWorld.RankCrossed(null, (int)Rank.StreetRat, (int)Rank.Kingpin, loading: false));
+        Assert.True(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Peddler, (int)Rank.Hustler));
+        Assert.True(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Hoodlum, (int)Rank.Bagman));
+        Assert.False(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Hustler, (int)Rank.Hustler));
+        Assert.False(CustomRegionWorld.RankCrossed(Rank.Hustler, (int)Rank.Bagman, (int)Rank.Enforcer));
+        Assert.False(CustomRegionWorld.RankCrossed(null, (int)Rank.StreetRat, (int)Rank.Kingpin));
+    }
+
+    [Fact]
+    public void ARankUpAnnouncesOnlyARegionItUnlocked()
+    {
+        int before = (int)Rank.Peddler, after = (int)Rank.Hustler;
+
+        // Still locked when the rank up arrives (its rank change was missed): unlocked and announced.
+        Assert.True(CustomRegionWorld.AnnouncedByRankUp(Rank.Hustler, before, after, locked: true, unlockedByRankChange: false));
+        // Unlocked by the rank change the game raises just before the rank up: announced.
+        Assert.True(CustomRegionWorld.AnnouncedByRankUp(Rank.Hustler, before, after, locked: false, unlockedByRankChange: true));
+        // Unlocked earlier through the handle: no notice, like vanilla Westville.
+        Assert.False(CustomRegionWorld.AnnouncedByRankUp(Rank.Hustler, before, after, locked: false, unlockedByRankChange: false));
+        // A tier up inside the rank, or a region that never unlocks by rank: no notice.
+        Assert.False(CustomRegionWorld.AnnouncedByRankUp(Rank.Hustler, after, after, locked: true, unlockedByRankChange: true));
+        Assert.False(CustomRegionWorld.AnnouncedByRankUp(null, before, after, locked: true, unlockedByRankChange: true));
     }
 
     [Fact]
