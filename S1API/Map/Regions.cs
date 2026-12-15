@@ -45,7 +45,7 @@ namespace S1API.Map
         /// <param name="def">The region to add.</param>
         /// <returns>The handle of the region.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="def"/> is null.</exception>
-        /// <exception cref="ArgumentException">The id or name is empty, the polygon has fewer than three finite points, or the start influence is outside 0 to 1, or the stand-in is not a vanilla region.</exception>
+        /// <exception cref="ArgumentException">The id or name is empty, the polygon has fewer than three points or a point that is not finite, the start influence is outside 0 to 1, the stand-in is not a vanilla region, or the unlock rank is not a defined <see cref="global::S1API.Leveling.Rank"/>.</exception>
         public static RegionHandle Register(RegionDefinition def) => CustomRegionRegistry.Register(def);
 
         /// <summary>
