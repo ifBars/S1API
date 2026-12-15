@@ -101,7 +101,6 @@ namespace S1API.Internal.Deliveries
             AccessTools.Field(typeof(S1DeliveryUi.DeliveryShop), "loadingDockIndex");
 #endif
 
-        internal static int DestinationCount => Destinations.Count;
         internal static int DockCount => Docks.Count;
         internal static int HoldCount => Holds.Count;
         internal static bool LifecycleHookedForTesting => _lifecycleHooked;

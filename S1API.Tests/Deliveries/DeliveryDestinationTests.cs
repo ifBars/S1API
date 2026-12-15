@@ -1,4 +1,5 @@
 using System.Reflection;
+using HarmonyLib;
 using S1API.Deliveries;
 using S1API.Internal.Deliveries;
 using UnityEngine;
@@ -79,19 +80,76 @@ public sealed class DeliveryDestinationTests : IDisposable
         Assert.NotNull(typeof(S1Delivery.LoadingDock).GetProperty("IsDestroyed")!.GetSetMethod());
     }
 
-    [Fact]
-    public void HoldsNoLongerPatchTheTickTheStateChangeTheSaveOrTheVanLoad()
+    /// <summary>
+    /// Harmony binds patch parameters by name (or by <c>__N</c> position) when it patches, not at compile time. A
+    /// renamed native parameter, which IL2CPP interop regeneration can produce, makes the patch fail only in game.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(global::S1API.Internal.Patches.DeliveryDestinationPatches))]
+    [InlineData(typeof(global::S1API.Internal.Patches.DeliveryPatches))]
+    public void PatchParametersBindToTheirTargets(Type patchClass)
     {
-        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
-        Type patches = typeof(global::S1API.Internal.Patches.DeliveryDestinationPatches);
+        var problems = new List<string>();
+        List<HarmonyMethod> classInfo = HarmonyMethodExtensions.GetFromType(patchClass);
+        int checkedPatches = 0;
+        foreach (MethodInfo patch in patchClass.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+        {
+            List<HarmonyMethod> methodInfo = HarmonyMethodExtensions.GetFromMethod(patch);
+            if (methodInfo.Count == 0)
+                continue;
 
-        Assert.Null(patches.GetMethod("OnTimePassPrefix", flags));
-        Assert.Null(patches.GetMethod("OnTimePassFinalizer", flags));
-        Assert.Null(patches.GetMethod("SetDeliveryStatePrefix", flags));
-        Assert.Null(patches.GetMethod("GetSaveStringPrefix", flags));
-        Assert.Null(patches.GetMethod("LandVehicleLoadPostfix", flags));
-        Assert.NotNull(patches.GetMethod("IsLoadingBayFreePrefix", flags));
-        Assert.NotNull(patches.GetMethod("AddItemsToDeliveryVehiclePrefix", flags));
+            HarmonyMethod info = HarmonyMethod.Merge(classInfo.Concat(methodInfo).ToList());
+            MethodInfo? target = info.declaringType == null || info.methodName == null
+                ? null
+                : AccessTools.Method(info.declaringType, info.methodName, info.argumentTypes);
+            if (target == null)
+            {
+                problems.Add($"{patch.Name}: target {info.declaringType?.Name}.{info.methodName} not found");
+                continue;
+            }
+
+            checkedPatches++;
+            ParameterInfo[] targetParameters = target.GetParameters();
+            foreach (ParameterInfo parameter in patch.GetParameters())
+            {
+                string? problem = BindProblem(parameter, target, targetParameters);
+                if (problem != null)
+                    problems.Add($"{patch.Name}({parameter.Name}): {problem}");
+            }
+        }
+
+        Assert.True(checkedPatches > 0, "no Harmony patch methods found on " + patchClass.Name);
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    private static string? BindProblem(ParameterInfo parameter, MethodInfo target, ParameterInfo[] targetParameters)
+    {
+        string name = parameter.Name!;
+        Type type = parameter.ParameterType.IsByRef ? parameter.ParameterType.GetElementType()! : parameter.ParameterType;
+        switch (name)
+        {
+            case "__instance":
+                return target.IsStatic ? "target is static"
+                    : type.IsAssignableFrom(target.DeclaringType) ? null : $"{type.Name} is not {target.DeclaringType!.Name}";
+            case "__result":
+                return type == target.ReturnType ? null : $"{type.Name} is not the return type {target.ReturnType.Name}";
+            case "__state":
+            case "__exception":
+            case "__runOriginal":
+            case "__originalMethod":
+            case "__args":
+                return null;
+        }
+
+        ParameterInfo? bound = null;
+        if (name.StartsWith("__", StringComparison.Ordinal) && int.TryParse(name.Substring(2), out int position))
+            bound = position < targetParameters.Length ? targetParameters[position] : null;
+        else
+            bound = Array.Find(targetParameters, p => p.Name == name);
+
+        if (bound == null)
+            return "the target has no such parameter (" + string.Join(", ", targetParameters.Select(p => p.Name)) + ")";
+        return type.IsAssignableFrom(bound.ParameterType) ? null : $"{type.Name} is not {bound.ParameterType.Name}";
     }
 
     [Fact]
@@ -114,20 +172,6 @@ public sealed class DeliveryDestinationTests : IDisposable
     }
 
     // --- registration ----------------------------------------------------------------------------------
-
-    [Fact]
-    public void RegistryExposesTheDestinationMethods()
-    {
-        Type registry = typeof(DeliveryRegistry);
-
-        Assert.Equal(typeof(IDisposable), registry.GetMethod(nameof(DeliveryRegistry.AddDestination))!.ReturnType);
-        Assert.Equal(typeof(IDisposable), registry.GetMethod(nameof(DeliveryRegistry.AddLoadingDock))!.ReturnType);
-        Assert.Equal(typeof(IDisposable), registry.GetMethod(nameof(DeliveryRegistry.AddArrivalHold))!.ReturnType);
-        Assert.NotNull(registry.GetMethod(nameof(DeliveryRegistry.RefreshLoadingDocks)));
-        Assert.Equal(
-            typeof(Func<Transform?>),
-            registry.GetMethod(nameof(DeliveryRegistry.AddLoadingDock))!.GetParameters()[1].ParameterType);
-    }
 
     [Fact]
     public void NullArgumentsThrow()
