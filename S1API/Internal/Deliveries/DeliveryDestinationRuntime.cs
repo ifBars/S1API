@@ -292,12 +292,20 @@ namespace S1API.Internal.Deliveries
         /// state. After <see cref="FallbackMinutes"/> of waiting, holds stop applying to that delivery, and a delivery
         /// whose dock is still missing goes to the property's first own dock (<see cref="Redirect"/>); only a property
         /// without an own dock cancels and refunds it.
+        /// <para>
+        /// Vanilla calls it only on the host. When other code calls it on a client, a missing dock still counts as
+        /// busy, because vanilla would read past the array, but holds are not asked and no fallback runs: those
+        /// change deliveries and money, which only the host may do.
+        /// </para>
         /// </summary>
         internal static bool BlockBay(S1Delivery.DeliveryManager? manager, S1Property.Property? destination, int index)
         {
             string? code = destination == null ? null : destination.PropertyCode ?? string.Empty;
             if (code != null)
                 AttachDocksFor(code);
+
+            if (!IsHost())
+                return destination == null || !DockExists(destination, index);
 
             List<S1Delivery.DeliveryInstance> due = DueAt(manager, code, index);
             if (destination == null || !DockExists(destination, index))

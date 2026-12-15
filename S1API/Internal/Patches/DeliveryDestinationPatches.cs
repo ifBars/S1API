@@ -97,6 +97,7 @@ namespace S1API.Internal.Patches
         /// <summary>
         /// The host's delivery tick asks this before it fills the van and sends the arrival, on Mono and IL2CPP alike.
         /// "Busy" keeps the delivery in the vanilla waiting state, which the game syncs, saves and retries each minute.
+        /// On a client only the missing-dock guard runs.
         /// </summary>
         [HarmonyPatch(typeof(S1Delivery.DeliveryManager), nameof(S1Delivery.DeliveryManager.IsLoadingBayFree))]
         [HarmonyPrefix]
