@@ -53,8 +53,14 @@ namespace S1API.Internal.Deliveries
     {
         /// <summary>
         /// Game minutes a delivery may wait for S1API (an arrival hold or a missing dock) before the fallback runs:
-        /// holds stop applying to it, and a delivery whose dock is still missing is cancelled and refunded.
+        /// holds stop applying to it, and a delivery whose dock is still missing goes to the property's first own
+        /// dock, or is cancelled and refunded when the property has none.
         /// </summary>
+        /// <remarks>
+        /// The wait is counted in game minutes played since the delivery first waited in the loaded scene. The start
+        /// is not saved, so loading a save starts the count again: the fallback runs after one game day of play, not
+        /// one game day after the order started waiting.
+        /// </remarks>
         internal const int FallbackMinutes = 24 * 60;
 
         private static readonly Log Logger = new Log("DeliveryDestinations");
@@ -67,7 +73,8 @@ namespace S1API.Internal.Deliveries
         private static readonly Dictionary<int, DockLayout> Layouts = new Dictionary<int, DockLayout>();
         // Instance IDs of the placeholder docks S1API created in the loaded scene.
         private static readonly HashSet<int> PlaceholderIds = new HashSet<int>();
-        // Game minute at which S1API first kept a due delivery waiting, by delivery ID (host only).
+        // Game minute at which S1API first kept a due delivery waiting, by delivery ID (host only). Not saved: it is
+        // cleared with the scene, so the fallback counts one game day of play after each load.
         private static readonly Dictionary<string, int> WaitingSince = new Dictionary<string, int>(StringComparer.Ordinal);
         // Deliveries saved as arrived whose dock was missing on load: their van already holds the saved items (host).
         private static readonly HashSet<string> VanFilled = new HashSet<string>(StringComparer.Ordinal);

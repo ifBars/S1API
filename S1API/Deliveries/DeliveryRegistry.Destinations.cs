@@ -57,7 +57,9 @@ namespace S1API.Deliveries
         /// A delivery that waits for a missing dock for one game day goes to the property's first own dock and
         /// arrives there like any vanilla delivery, so its supplier can take orders again. Only on a property without
         /// an own dock is it cancelled instead, with the order refunded at the shop's current prices plus the delivery
-        /// fee. This also covers deliveries saved to a dock whose mod was removed later.
+        /// fee. This also covers deliveries saved to a dock whose mod was removed later. The day counts game time
+        /// played in the current session: the start of the wait is not saved, so after a save is loaded the delivery
+        /// waits one more full game day.
         /// </para>
         /// </remarks>
         /// <param name="property">The property that owns the dock.</param>
@@ -80,7 +82,9 @@ namespace S1API.Deliveries
         /// </para>
         /// <para>
         /// After one game day of waiting, holds no longer apply to that delivery, so a hold that never releases cannot
-        /// lock its supplier. Register once; a hold stays across scene and save changes until the handle is disposed.
+        /// lock its supplier. The day counts game time played in the current session: the start of the wait is not
+        /// saved, so after a save is loaded the delivery can be held for one more full game day. Register once; a
+        /// hold stays across scene and save changes until the handle is disposed.
         /// A hold that disposes itself while it runs does not hold.
         /// </para>
         /// </remarks>
