@@ -142,14 +142,50 @@ namespace S1API.Deliveries
         /// <summary>
         /// Raised after the assigned delivery vehicle changes.
         /// </summary>
-        public event Action<LandVehicle?, LandVehicle?>? StaticOccupantChanged;
+        /// <remarks>
+        /// On IL2CPP the change is detected once per frame, so the event can fire up to one frame after the native
+        /// write, and an assignment that is reverted within the same frame is not reported.
+        /// </remarks>
+        public event Action<LandVehicle?, LandVehicle?>? StaticOccupantChanged
+        {
+            add
+            {
+                _staticOccupantChanged += value;
+                Internal.Patches.FoldedSetterPolling.TrackDock(this);
+            }
+            remove => _staticOccupantChanged -= value;
+        }
 
-        internal bool HasStaticOccupantChangedSubscribers => StaticOccupantChanged != null;
+        private Action<LandVehicle?, LandVehicle?>? _staticOccupantChanged;
+
+        internal bool HasStaticOccupantChangedSubscribers => _staticOccupantChanged != null;
 
         /// <summary>
         /// Raised after the accepting-items state changes.
         /// </summary>
-        public event Action<bool, bool>? AcceptingItemsChanged;
+        /// <remarks>
+        /// On IL2CPP the change is detected once per frame, so the event can fire up to one frame after the native
+        /// write, and a state that is reverted within the same frame is not reported.
+        /// </remarks>
+        public event Action<bool, bool>? AcceptingItemsChanged
+        {
+            add
+            {
+                _acceptingItemsChanged += value;
+                Internal.Patches.FoldedSetterPolling.TrackDock(this);
+            }
+            remove => _acceptingItemsChanged -= value;
+        }
+
+        private Action<bool, bool>? _acceptingItemsChanged;
+
+        internal bool HasAcceptingItemsChangedSubscribers => _acceptingItemsChanged != null;
+
+        internal static void CopyCachedDocks(List<LoadingDock> destination)
+        {
+            destination.Clear();
+            destination.AddRange(Cache.Values);
+        }
 
         internal static LoadingDock Wrap(S1Delivery.LoadingDock native)
         {
@@ -178,7 +214,7 @@ namespace S1API.Deliveries
             if (ReferenceEquals(previous, current))
                 return;
 
-            Invoke(StaticOccupantChanged, previous, current, nameof(StaticOccupantChanged));
+            Invoke(_staticOccupantChanged, previous, current, nameof(StaticOccupantChanged));
         }
 
         internal void NotifyAcceptingItemsChanged(bool previous, bool current)
@@ -186,7 +222,7 @@ namespace S1API.Deliveries
             if (previous == current)
                 return;
 
-            Invoke(AcceptingItemsChanged, previous, current, nameof(AcceptingItemsChanged));
+            Invoke(_acceptingItemsChanged, previous, current, nameof(AcceptingItemsChanged));
         }
 
         private static IReadOnlyList<ItemSlotInstance> SnapshotSlots(S1ItemSlotList? nativeSlots)

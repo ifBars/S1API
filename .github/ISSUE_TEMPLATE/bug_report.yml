@@ -1,6 +1,5 @@
 name: Bug Report
 description: Report a bug or issue with S1API
-title: "[BUG] "
 labels: ["bug"]
 body:
   - type: markdown

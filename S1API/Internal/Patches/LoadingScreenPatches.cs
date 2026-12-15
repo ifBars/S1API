@@ -131,7 +131,7 @@ namespace S1API.Internal.Patches
                 // We're in the game loading close phase when:
                 // - IsLoading is true
                 // - LoadStatus is None (set just before Close is called in LoadManager)
-                // This happens at the very end of StartGame/LoadAsClient before LoadingScreen.Close()
+                // This happens at the very end of StartGame/JoinGame before LoadingScreen.Close()
                 if (!loadManager.IsLoading)
                     return false;
                 

@@ -7,7 +7,7 @@ on:
   push:
     branches: [ master, main, stable, beta, npc-prefabs ]
   pull_request:
-    branches: [ master, main, stable, beta, npc-prefabs ]
+    branches: [ master, main, stable, beta, npc-prefabs, 'feat/game-*-port' ]
   workflow_dispatch:
     inputs:
       assembly_branch:
@@ -42,7 +42,8 @@ jobs:
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]] && [[ -n "${{ inputs.assembly_branch }}" ]]; then
             echo "branch=${{ inputs.assembly_branch }}" >> $GITHUB_OUTPUT
             echo "Using ${{ inputs.assembly_branch }} assemblies (manual trigger)"
-          elif [[ "${{ github.ref_name }}" == "beta" ]] || [[ "${{ github.base_ref }}" == "beta" ]]; then
+          # Game-port branches (feat/game-0.4.8-port) build against the beta game, like beta itself.
+          elif [[ "${{ github.ref_name }}" == "beta" ]] || [[ "${{ github.base_ref }}" == "beta" ]] || [[ "${{ github.base_ref }}" =~ ^feat/game-[0-9.]+-port$ ]]; then
             echo "branch=beta" >> $GITHUB_OUTPUT
             echo "Using beta assemblies for beta branch workflow"
           elif [[ "${{ github.event_name }}" == "pull_request" ]] && [[ "${{ contains(github.event.pull_request.labels.*.name, 'beta') }}" == "true" ]]; then

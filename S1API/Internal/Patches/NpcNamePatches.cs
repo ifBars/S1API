@@ -14,21 +14,13 @@ namespace S1API.Internal.Patches
     /// </summary>
     /// <remarks>
     /// The long and two-line names otherwise gate the last name on <c>BasicInfo.HasLastName</c>, which game 0.4.8
-    /// derives from a localized reference that S1API-named NPCs don't have.
+    /// derives from a localized reference that S1API-named NPCs don't have. The short name needs no patch: it returns
+    /// the native <c>FirstName</c>, which S1API writes, and on IL2CPP its one-line body is shared with many unrelated
+    /// getters, so patching it would run this code for them too.
     /// </remarks>
     [HarmonyPatch(typeof(S1NPCs.NPC))]
     internal static class NpcNamePatches
     {
-        [HarmonyPatch("GetShortDisplayName")]
-        [HarmonyPrefix]
-        private static bool ShortDisplayNamePrefix(S1NPCs.NPC __instance, ref string __result)
-        {
-            if (NpcNames.IsEmpty || !NpcNames.TryGet(__instance, out var first, out _))
-                return true;
-            __result = first;
-            return false;
-        }
-
         [HarmonyPatch("GetLongDisplayName")]
         [HarmonyPrefix]
         private static bool LongDisplayNamePrefix(S1NPCs.NPC __instance, ref string __result)

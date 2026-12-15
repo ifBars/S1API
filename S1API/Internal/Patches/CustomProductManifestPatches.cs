@@ -21,8 +21,9 @@ namespace S1API.Internal.Patches
     {
         [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.StartGame))]
         [HarmonyPrefix]
-        private static void StartGamePrefix()
+        private static void StartGamePrefix(bool __runOriginal)
         {
+            if (!__runOriginal) return; // deferred or skipped; the prefix runs again for the real load
             CustomProductManifestRuntime.BeginHostSession();
         }
 
@@ -33,8 +34,9 @@ namespace S1API.Internal.Patches
         /// </remarks>
         [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.JoinGame))]
         [HarmonyPostfix]
-        private static void JoinGamePostfix()
+        private static void JoinGamePostfix(bool __runOriginal)
         {
+            if (!__runOriginal) return; // deferred or skipped; the patch runs again for the real join
             CustomProductManifestRuntime.BeginClientSession();
         }
 
