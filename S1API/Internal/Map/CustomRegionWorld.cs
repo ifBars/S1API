@@ -44,6 +44,7 @@ using S1API.Internal.Localization;
 using S1API.Internal.Utils;
 using S1API.Leveling;
 using UnityEngine;
+using UnityEngine.Localization.Components;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -750,6 +751,13 @@ namespace S1API.Internal.Map
                 button.onClick.RemoveAllListeners();
                 RectTransform rect = button.GetComponent<RectTransform>();
                 rect.anchoredPosition = last.Button.GetComponent<RectTransform>().anchoredPosition + step;
+                // The copied label keeps the vanilla tab's localized string, which writes the vanilla region name back
+                // over ours whenever it refreshes (enable, language change).
+                foreach (LocalizeStringEvent localized in button.GetComponentsInChildren<LocalizeStringEvent>(true))
+                {
+                    localized.enabled = false;
+                    Object.Destroy(localized);
+                }
                 int labels = 0;
                 foreach (Text t in button.GetComponentsInChildren<Text>(true)) { t.text = name; labels++; }
                 foreach (S1TMP.TMP_Text t in button.GetComponentsInChildren<S1TMP.TMP_Text>(true)) { t.text = name; labels++; }
