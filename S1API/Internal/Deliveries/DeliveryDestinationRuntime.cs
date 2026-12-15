@@ -460,9 +460,9 @@ namespace S1API.Internal.Deliveries
         /// <summary>
         /// Sends a delivery whose dock stayed missing past the fallback to the property's own dock
         /// <paramref name="dock"/>. From the next game minute it waits for that bay and arrives there exactly like a
-        /// vanilla delivery, and the save stores the new dock. Clients keep their copy of the old index until the
-        /// arrival; <see cref="DeferArrival"/> applies the same first-own-dock rule there, and a client
-        /// that joins later receives the new index with the delivery.
+        /// vanilla delivery, and the save stores the new dock. No RPC carries the new index, so connected clients keep
+        /// the old one until the arrival, where <see cref="DeferArrival"/> applies the same first-own-dock rule; a
+        /// client that joins later receives the new index with the delivery.
         /// </summary>
         private static void Redirect(S1Delivery.DeliveryManager manager, S1Delivery.DeliveryInstance delivery, int dock)
         {
@@ -482,16 +482,6 @@ namespace S1API.Internal.Deliveries
             Layouts.TryGetValue(property.GetInstanceID(), out DockLayout? layout);
             int own = layout?.NativeCount ?? DockLength(property);
             return FirstOwnDock(own, index => DockExists(property, index));
-        }
-
-        /// <summary>True when a live S1API registration holds the slot at dock index <paramref name="index"/>.</summary>
-        private static bool SlotIsRegistered(S1Property.Property property, int index)
-        {
-            if (!Layouts.TryGetValue(property.GetInstanceID(), out DockLayout? layout))
-                return false;
-            int slot = index - layout.NativeCount;
-            string code = property.PropertyCode ?? string.Empty;
-            return slot >= 0 && Docks.Exists(e => e.Slot == slot && SameCode(e.Code, code));
         }
 
         internal static int FirstOwnDock(int ownCount, Func<int, bool> exists)
@@ -612,9 +602,11 @@ namespace S1API.Internal.Deliveries
         /// arrived whose dock is missing on load, and on a client that receives an arrival before its own copy of the
         /// dock exists. The host turns the delivery into a waiting one, which the tick lets arrive once the dock
         /// exists; its van already holds the saved items, so the refill is skipped (<see cref="SkipVanFill"/>). A
-        /// client keeps the arrival and replays it when the dock is attached, as long as a registration on the client
-        /// can still provide that dock. Without one the host can only have sent the arrival after it moved the
-        /// delivery to the property's first own dock (<see cref="Redirect"/>), so the client moves its copy there too.
+        /// client moves its copy to the property's first own dock, the dock <see cref="Redirect"/> picks on the host,
+        /// because the host never sends the redirect and the van is parked by each peer for itself
+        /// (<c>DeliveryVehicle.Activate</c> parks without networking). When the dock exists only on the host, the
+        /// client parks its van at that own dock too, which beats never showing it. Only a client whose property has
+        /// no own dock keeps the arrival and replays it once the dock is attached.
         /// </summary>
         internal static bool DeferArrival(S1Delivery.DeliveryInstance? delivery, S1Delivery.EDeliveryStatus status)
         {
@@ -644,12 +636,15 @@ namespace S1API.Internal.Deliveries
                 return false;
             }
 
-            if (!IsHost() && property != null && !SlotIsRegistered(property, delivery.LoadingDockIndex))
+            // The dock providers just ran and returned nothing for this dock. The host has no RPC to sync a redirect
+            // and its wait clock is not synced either, so the client cannot tell a redirect from a dock that exists
+            // only on the host. Either way the van must be reachable: it goes to the first own dock.
+            if (!IsHost() && property != null)
             {
                 int own = FirstOwnDock(property);
                 if (own >= 0)
                 {
-                    Debug($"Delivery {id} to '{code}' arrives at the property's dock #{own + 1}, where the host sent it; dock #{delivery.LoadingDockIndex + 1} does not exist.");
+                    Debug($"Delivery {id} to '{code}' arrives at the property's dock #{own + 1} on this client; dock #{delivery.LoadingDockIndex + 1} does not exist here.");
                     delivery.LoadingDockIndex = own;
                     ClientArrivals.Remove(id);
                     return false;
