@@ -1,12 +1,11 @@
 #if MONOMELON
 using System.Reflection;
-using S1API.Internal.Quests;
 using ScheduleOne.Localization;
 using S1Quest = ScheduleOne.Quests.Quest;
 
 namespace S1API.Tests.Quests;
 
-public sealed class QuestTextAccessTests
+public sealed class QuestLocalizedTextTests
 {
     private const BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -15,7 +14,7 @@ public sealed class QuestTextAccessTests
     {
         S1Quest quest = TestObjectFactory.CreateUninitialized<S1Quest>();
 
-        QuestTextAccess.EnsureLocalizedText(quest);
+        global::S1API.Quests.Quest.EnsureLocalizedText(quest);
 
         Assert.NotNull(GetField(quest, "_localizedTitle"));
         Assert.NotNull(GetField(quest, "_localizedDescription"));
@@ -30,7 +29,7 @@ public sealed class QuestTextAccessTests
         SetField(quest, "_localizedTitle", title);
         SetField(quest, "_localizedDescription", description);
 
-        QuestTextAccess.EnsureLocalizedText(quest);
+        global::S1API.Quests.Quest.EnsureLocalizedText(quest);
 
         Assert.Same(title, GetField(quest, "_localizedTitle"));
         Assert.Same(description, GetField(quest, "_localizedDescription"));
