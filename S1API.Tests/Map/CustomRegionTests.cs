@@ -196,6 +196,50 @@ public sealed class CustomRegionTests : IDisposable
         Assert.False(CustomRegionWorld.AnnouncedByRankUp(null, before, after, locked: true, unlockedByRankChange: true));
     }
 
+    private static string CartelSave(params int[] regions) =>
+        "{\n    \"DataType\": \"CartelData\",\n    \"DataVersion\": 0,\n    \"GameVersion\": \"0.4.8f8\",\n" +
+        "    \"Status\": 2,\n    \"HoursSinceStatusChange\": 9999,\n    \"RegionInfluence\": [" +
+        string.Join(",", regions.Select(r => $"{{\"Region\": {r}, \"Influence\": 0.4000000059604645}}")) +
+        "],\n    \"HoursUntilNextGlobalActivity\": 12,\n    \"RegionalActivityData\": [{\"Region\": 1, \"HoursUntilNextActivity\": 3}],\n" +
+        "    \"ActiveCartelDeal\": {\"RequestedProductID\": \"2025-01-01\", \"DueTime\": 1.5e-7},\n    \"HoursUntilNextDealRequest\": 30\n}";
+
+    [Fact]
+    public void TheCartelSaveLosesOnlyTheCustomRegionInfluence()
+    {
+        var a = Regions.Register(Def("a.region"));
+        var b = Regions.Register(Def("b.region"));
+        CustomRegionRegistry.Freeze();
+
+        string? stripped = CustomRegionWorld.StripCartelSave(CartelSave(0, (int)a.Value, HighestVanilla(), (int)b.Value));
+
+        Assert.NotNull(stripped);
+        var expected = Newtonsoft.Json.Linq.JObject.Parse(CartelSave(0, HighestVanilla()));
+        var actual = Newtonsoft.Json.Linq.JObject.Parse(stripped!);
+        Assert.True(Newtonsoft.Json.Linq.JToken.DeepEquals(expected, actual), stripped);
+        // Strings that look like dates and float digits stay exactly as the game wrote them.
+        Assert.Contains("\"2025-01-01\"", stripped);
+        Assert.Contains("0.4000000059604645", stripped);
+    }
+
+    [Fact]
+    public void ACartelSaveWithoutCustomRegionsIsLeftAsItIs()
+    {
+        Regions.Register(Def("a.region"));
+        CustomRegionRegistry.Freeze();
+
+        Assert.Null(CustomRegionWorld.StripCartelSave(CartelSave(0, 1, HighestVanilla())));
+        Assert.Null(CustomRegionWorld.StripCartelSave("{\"Status\": 1}"));
+        Assert.Null(CustomRegionWorld.StripCartelSave(""));
+        Assert.Throws<JsonReaderException>(() => CustomRegionWorld.StripCartelSave("not json"));
+    }
+
+    [Fact]
+    public void TheCartelSaveIsNotParsedWithoutCustomRegions()
+    {
+        Assert.Null(CustomRegionWorld.StripCartelSave("not json"));
+    }
+
+
     [Fact]
     public void PlacementFollowsTheNumberOfEachWorld()
     {

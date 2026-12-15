@@ -36,7 +36,10 @@ using RegionList = System.Collections.Generic.List<ScheduleOne.Map.EMapRegion>;
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using S1API.Internal.Localization;
 using S1API.Internal.Utils;
 using S1API.Leveling;
@@ -644,18 +647,35 @@ namespace S1API.Internal.Map
             Debug($"Saved {states.Count} custom region states ({written} in the file) to '{CustomRegionState.PathIn(saveFolder)}'.");
         }
 
-        /// <summary>Removes the custom regions from the influence list the cartel saves.</summary>
-#if IL2CPPMELON
-        internal static Il2CppReferenceArray<S1Cartel.CartelInfluence.RegionInfluenceData> StripInfluence(Il2CppReferenceArray<S1Cartel.CartelInfluence.RegionInfluenceData> all)
-#else
-        internal static S1Cartel.CartelInfluence.RegionInfluenceData[] StripInfluence(S1Cartel.CartelInfluence.RegionInfluenceData[] all)
-#endif
+        /// <summary>
+        /// Rewrites the cartel save without the custom regions in its <c>RegionInfluence</c> list. The game writes the
+        /// save with Unity's JsonUtility, regions as numbers; every other value is kept as written.
+        /// </summary>
+        /// <returns>The save string without the custom regions, or null if it holds none.</returns>
+        /// <exception cref="JsonException">The save string is not JSON.</exception>
+        internal static string? StripCartelSave(string? json)
         {
-            if (all == null || !CustomRegionRegistry.HasEntries) return all!;
-            var kept = new List<S1Cartel.CartelInfluence.RegionInfluenceData>();
-            foreach (S1Cartel.CartelInfluence.RegionInfluenceData d in all)
-                if (d == null || !CustomRegionRegistry.IsCustom(d.Region)) kept.Add(d);
-            return kept.Count == all.Length ? all : MakeArray(kept);
+            if (string.IsNullOrEmpty(json) || !CustomRegionRegistry.HasEntries) return null;
+            JObject save;
+            using (var reader = new JsonTextReader(new StringReader(json!)) { DateParseHandling = DateParseHandling.None })
+                save = JObject.Load(reader);
+            if (!(save["RegionInfluence"] is JArray influence)) return null;
+            int dropped = 0;
+            for (int i = influence.Count - 1; i >= 0; i--)
+            {
+                if (influence[i] is JObject item && item["Region"] is JValue region && region.Type == JTokenType.Integer &&
+                    CustomRegionRegistry.Find(region.Value<int>()) != null)
+                {
+                    influence.RemoveAt(i);
+                    dropped++;
+                }
+            }
+            if (dropped == 0) return null;
+            using var text = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+            using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented, Indentation = 4 })
+                save.WriteTo(writer);
+            Debug($"Cartel save written without {dropped} custom regions.");
+            return text.ToString();
         }
 
         /// <summary>

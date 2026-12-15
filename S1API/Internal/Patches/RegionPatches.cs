@@ -5,7 +5,6 @@ using S1Levelling = Il2CppScheduleOne.Levelling;
 using S1ContactsApp = Il2CppScheduleOne.UI.Phone.ContactsApp;
 using S1Persistence = Il2CppScheduleOne.Persistence;
 using S1UI = Il2CppScheduleOne.UI;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using RegionList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Map.EMapRegion>;
 #elif MONOMELON
 using S1Map = ScheduleOne.Map;
@@ -78,22 +77,24 @@ namespace S1API.Internal.Patches
             return false;
         }
 
-        [HarmonyPatch(typeof(S1Cartel.CartelInfluence), "GetAllRegionInfluence")]
+        /// <summary>
+        /// Keeps the custom regions out of <c>Cartel.json</c>, which the game applies by region number when it loads.
+        /// The influence list comes from <c>CartelInfluence.GetAllRegionInfluence</c>, which IL2CPP inlines into this
+        /// method, so the save string itself is filtered, the same way on both runtimes.
+        /// </summary>
+        [HarmonyPatch(typeof(S1Cartel.Cartel), "GetSaveString")]
         [HarmonyPostfix]
-#if (IL2CPPMELON)
-        private static void GetAllRegionInfluence_Postfix(ref Il2CppReferenceArray<S1Cartel.CartelInfluence.RegionInfluenceData> __result)
-#else
-        private static void GetAllRegionInfluence_Postfix(ref S1Cartel.CartelInfluence.RegionInfluenceData[] __result)
-#endif
+        private static void CartelGetSaveString_Postfix(ref string __result)
         {
             if (!CustomRegionRegistry.HasEntries) return;
             try
             {
-                __result = CustomRegionWorld.StripInfluence(__result);
+                string? stripped = CustomRegionWorld.StripCartelSave(__result);
+                if (stripped != null) __result = stripped;
             }
             catch (Exception ex)
             {
-                CustomRegionRegistry.Error($"Filtering the cartel save failed; it holds the custom regions: {ex}");
+                CustomRegionRegistry.Error($"Removing the custom regions from the cartel save failed; Cartel.json holds their influence, which the game applies by region number on load: {ex}");
             }
         }
 
