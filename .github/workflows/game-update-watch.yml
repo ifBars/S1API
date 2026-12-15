@@ -1,0 +1,60 @@
+name: Track Game Updates
+
+# One issue per Schedule I version (for example 0.4.8). New builds of that version
+# (0.4.8f4, f5, ...) refresh the issue and add a comment instead of opening new
+# issues. The watcher itself lives in ifBars/s1-game-update-watcher; this repo only
+# keeps its config. See .github/GAME_UPDATES.md.
+
+on:
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report without creating, updating or commenting on issues'
+        type: boolean
+        default: true
+      branch:
+        description: 'Only inspect this archive branch (blank for all configured branches)'
+        type: string
+        default: ''
+      from_revision:
+        description: 'Dry runs only: replay from this archive revision, inclusive (requires branch)'
+        type: string
+        default: ''
+      mod_ref:
+        description: 'Dry runs only: analyse this S1API branch instead of the configured ones'
+        type: string
+        default: ''
+      refresh:
+        description: 'Re-render existing version issues against current S1API source'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-update-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.repository == 'ifBars/S1API'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ifBars/s1-game-update-watcher@v1
+        with:
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          branch: ${{ inputs.branch }}
+          from-revision: ${{ inputs.from_revision }}
+          mod-ref: ${{ inputs.mod_ref }}
+          refresh: ${{ inputs.refresh && 'true' || 'false' }}

@@ -505,9 +505,9 @@ namespace S1API.Entities
             if (sourceNpc == null)
                 sourceNpc = prefabRoot.GetComponent<S1NPCs.NPC>();
 
-            if (sourceNpc == null)
-                return;
-
+            // Game 0.4.8's BaseEmployee is a bare skeleton: its employee variants add the NPC subclass, and NPC.Awake
+            // resolves its own child references. With no source component, the replacement is added as-is and the
+            // template's data object is assigned after normalization like any other donor without data.
             try
             {
                 LogBaseEmployeeComponentState("before plain NPC AddComponent", prefabRoot);
@@ -539,7 +539,7 @@ namespace S1API.Entities
                     LogBaseEmployeeComponentState("after plain NPC AddComponent", prefabRoot);
                 }
 
-                if (sourceNpc != replacementNpc)
+                if (sourceNpc != null && sourceNpc != replacementNpc)
                 {
                     CopyBaseNpcState(sourceNpc, replacementNpc);
                     NPCDataAccess.AssignNewData(replacementNpc, rootRole, sourceNpc);

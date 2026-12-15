@@ -102,6 +102,8 @@ Ultimately, this just saves you time and gets your changes into the API faster.
 ## Proper Contributing Channels
 Target regular-game pull requests at `stable` and game-beta pull requests at
 `beta`. For release and hotfix preparation, follow [VERSIONING.md](VERSIONING.md).
+Game-update ports go through a `feat/game-X.Y.Z-port` branch tracked by the
+automatic *Game update X.Y.Z* issue; see [GAME_UPDATES.md](.github/GAME_UPDATES.md).
 
 ## Tracking Work & Issues
 [GitHub issues](https://github.com/ifBars/S1API/issues) are the source of truth

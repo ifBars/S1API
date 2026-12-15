@@ -1929,6 +1929,10 @@ namespace S1API.Internal.Patches
             }
         }
 
+#if MONOMELON
+        // Not patched on IL2CPP: NPC.ShouldSave is `return true`, and IL2CPP shares that native body with hundreds of
+        // unrelated methods across the game and engine, so a detour there runs this prefix for all of them and crashes
+        // the game. The only native caller, NPCManager.GetSaveString, is replaced below and already skips templates.
         /// <summary>
         /// Guard: Template prefabs created by S1API should never be saved.
         /// If the object name starts with "S1API_" treat it as a non-saveable template.
@@ -1955,6 +1959,7 @@ namespace S1API.Internal.Patches
 
             return true;
         }
+#endif
 
         /// <summary>
         /// Replace NPCManager.GetSaveString with a sanitized implementation that ignores

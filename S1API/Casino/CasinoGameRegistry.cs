@@ -18,8 +18,15 @@ namespace S1API.Casino
     /// Discovers native casino games and publishes their synchronized lifecycle transitions.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// This first-version API is intentionally read-only. It does not expose native RPCs, payout
     /// replacement, game authoring, or methods that mutate bets and round state.
+    /// </para>
+    /// <para>
+    /// On IL2CPP, blackjack and Ride the Bus stage changes are detected once per frame, so stage and round
+    /// events can fire up to one frame after the native write. Tables are discovered every two seconds while
+    /// a registry-level stage or round event has subscribers.
+    /// </para>
     /// </remarks>
     public static class CasinoGameRegistry
     {
@@ -123,6 +130,9 @@ namespace S1API.Casino
             {
                 game = new BlackjackGame(native);
                 BlackjackGames[key] = game;
+#if IL2CPPMELON
+                Internal.Patches.FoldedSetterPolling.TrackStage(key, (int)native.CurrentStage);
+#endif
             }
             return game;
         }
@@ -135,6 +145,9 @@ namespace S1API.Casino
             {
                 game = new RideTheBusGame(native);
                 RideTheBusGames[key] = game;
+#if IL2CPPMELON
+                Internal.Patches.FoldedSetterPolling.TrackStage(key, (int)native.CurrentStage);
+#endif
             }
             return game;
         }
@@ -149,6 +162,22 @@ namespace S1API.Casino
                 SlotMachines[key] = machine;
             }
             return machine;
+        }
+
+        internal static bool HasRegistryStageSubscribers =>
+            BlackjackStageChanged != null
+            || BlackjackRoundStarted != null
+            || BlackjackRoundEnded != null
+            || RideTheBusStageChanged != null
+            || RideTheBusRoundStarted != null
+            || RideTheBusRoundEnded != null;
+
+        internal static void CopyKnownTables(List<BlackjackGame> blackjack, List<RideTheBusGame> rideTheBus)
+        {
+            blackjack.Clear();
+            blackjack.AddRange(BlackjackGames.Values);
+            rideTheBus.Clear();
+            rideTheBus.AddRange(RideTheBusGames.Values);
         }
 
         internal static void NotifyBlackjackStageChanged(

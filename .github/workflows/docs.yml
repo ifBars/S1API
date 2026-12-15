@@ -64,7 +64,8 @@ jobs:
           HAS_BETA_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'beta') }}
         run: |
           is_beta_branch() {
-            [[ "$1" == "beta" || "$1" =~ ^releases/[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+            # Game-port branches (feat/game-0.4.8-port) build against the beta game, like beta itself.
+            [[ "$1" == "beta" || "$1" =~ ^releases/[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ || "$1" =~ ^feat/game-[0-9.]+-port$ ]]
           }
 
           # Manual workflow dispatch takes precedence
