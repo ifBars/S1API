@@ -5,6 +5,8 @@ using S1Dev = Il2CppScheduleOne.DevUtilities;
 using S1Map = Il2CppScheduleOne.Map;
 using S1Data = Il2CppScheduleOne.Persistence.Datas;
 using S1Contacts = Il2CppScheduleOne.UI.Phone.ContactsApp;
+using S1UI = Il2CppScheduleOne;
+using S1TMP = Il2CppTMPro;
 #elif MONOMELON
 using S1Localization = ScheduleOne.Localization;
 using S1Quests = ScheduleOne.Quests;
@@ -12,6 +14,8 @@ using S1Dev = ScheduleOne.DevUtilities;
 using S1Map = ScheduleOne.Map;
 using S1Data = ScheduleOne.Persistence.Datas;
 using S1Contacts = ScheduleOne.UI.Phone.ContactsApp;
+using S1UI = ScheduleOne;
+using S1TMP = TMPro;
 #endif
 
 #if MONOMELON
@@ -105,13 +109,53 @@ namespace S1API.Quests
 #else
             foreach (string fieldName in new[] { "_localizedTitle", "_localizedDescription" })
             {
-                FieldInfo field = AccessTools.Field(typeof(S1Quests.Quest), fieldName)
-                    ?? throw new MissingFieldException(typeof(S1Quests.Quest).FullName, fieldName);
+                FieldInfo field = GetLocalizedTextField(fieldName);
                 if (field.GetValue(S1Quest) is null)
                     field.SetValue(S1Quest, new S1Localization.SmartLocalizedString());
             }
 #endif
         }
+
+        /// <summary>
+        /// INTERNAL: Stores the plain title and description in <see cref="S1Quest"/>'s localized text holders.
+        /// </summary>
+        /// <remarks>
+        /// The display getter patches do not cover IL2CPP: game 0.4.8 inlines <c>Quest.DisplayTitle</c> into the quest
+        /// HUD and journal, so they read the holder directly. Call after <see cref="EnsureLocalizedText"/>.
+        /// </remarks>
+        internal void WritePlainText(string title, string description)
+        {
+#if IL2CPPMELON
+            PlainLocalizedText.Write(S1Quest._localizedTitle, title);
+            PlainLocalizedText.Write(S1Quest._localizedDescription, description);
+#else
+            PlainLocalizedText.Write(
+                GetLocalizedTextField("_localizedTitle").GetValue(S1Quest) as S1Localization.SmartLocalizedString, title);
+            PlainLocalizedText.Write(
+                GetLocalizedTextField("_localizedDescription").GetValue(S1Quest) as S1Localization.SmartLocalizedString, description);
+#endif
+        }
+
+#if MONOMELON
+        private static FieldInfo GetLocalizedTextField(string fieldName) =>
+            AccessTools.Field(typeof(S1Quests.Quest), fieldName)
+            ?? throw new MissingFieldException(typeof(S1Quests.Quest).FullName, fieldName);
+#endif
+
+        /// <summary>
+        /// INTERNAL: Whether state changes of <paramref name="quest"/> can be sent to other players.
+        /// </summary>
+        /// <remarks>
+        /// Quest RPCs identify the quest by GUID, which <c>InitializeQuest</c> assigns in the native <c>Quest.Start</c>,
+        /// the frame after an S1API quest is created. A state change made before that (a quest begun right after
+        /// <see cref="QuestManager.CreateQuest{T}(string?)"/>, or entry states set in a quest constructor) would send
+        /// the empty GUID, which no peer can resolve; the host's own RPC handler then logs
+        /// <c>Failed to find quest with GUID: 00000000-...</c>. Local state is applied either way.
+        /// </remarks>
+        internal static bool HasNetworkGuid(S1Quests.Quest? quest) =>
+            !(quest is null) && quest.GUID.ToString() != EmptyGuid;
+
+        private static readonly string EmptyGuid = Guid.Empty.ToString();
 
         /// <summary>
         /// Optional icon sprite to display for the quest.
@@ -147,6 +191,7 @@ namespace S1API.Quests
             // Game 0.4.8 resolves quest text through Unity Localization; S1API quests supply plain strings.
             TextOverrides.Set(S1Quest, TextOverrides.Slot.Name, Title);
             TextOverrides.Set(S1Quest, TextOverrides.Slot.Description, Description);
+            WritePlainText(Title, Description);
             S1Quest.onActiveState = new UnityEvent();
             S1Quest.onComplete = new UnityEvent();
             S1Quest.onInitialComplete = new UnityEvent();
@@ -173,43 +218,99 @@ namespace S1API.Quests
             iconImage.sprite = QuestIcon ?? S1Dev.PlayerSingleton<S1Contacts.ContactsApp>.Instance.AppIcon;
             S1Quest.IconPrefab = iconPrefabObject.GetComponent<RectTransform>();
 
-            // Setup UI for POI prefab
+            // Setup UI for POI prefab. The layout follows the game's quest marker UI: the native QuestEntry puts the
+            // quest's IconPrefab into IconContainer once POI.InitializeUI has run, and the transparent image gives the
+            // hover and click handlers InitializeUI wires a raycast target.
             var uiPrefabObject = new GameObject("PoIUIPrefab",
                 CrossType.Of<RectTransform>(),
                 CrossType.Of<CanvasRenderer>(),
+                CrossType.Of<Image>(),
                 CrossType.Of<EventTrigger>(),
                 CrossType.Of<Button>()
             );
             uiPrefabObject.transform.SetParent(_gameObject.transform);
+            uiPrefabObject.GetComponent<RectTransform>().sizeDelta = new Vector2(50f, 50f);
+            uiPrefabObject.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+            // POI.InitializeUI registers the UI's UIMapItem with the map panel, whose gamepad snapping dereferences it.
+            S1UI.UIMapItem mapItem = uiPrefabObject.AddComponent<S1UI.UIMapItem>();
+            PoiAccess.SetMapItemButton(mapItem, uiPrefabObject.GetComponent<Button>());
 
+            var iconContainerObject = new GameObject("IconContainer", CrossType.Of<RectTransform>());
+            iconContainerObject.transform.SetParent(uiPrefabObject.transform, false);
+            iconContainerObject.GetComponent<RectTransform>().sizeDelta = Vector2.zero;
+
+            // Game 0.4.8's POI.InitializeUI reads MainLabel as a TextMeshProUGUI and dereferences it without a check.
             var labelObject = new GameObject("MainLabel",
                 CrossType.Of<RectTransform>(),
                 CrossType.Of<CanvasRenderer>(),
-                CrossType.Of<Text>()
+                CrossType.Of<S1TMP.TextMeshProUGUI>()
             );
-            labelObject.transform.SetParent(uiPrefabObject.transform);
-
-            var iconContainerObject = new GameObject("IconContainer",
-                CrossType.Of<RectTransform>(),
-                CrossType.Of<CanvasRenderer>(),
-                CrossType.Of<Image>()
-            );
-            iconContainerObject.transform.SetParent(uiPrefabObject.transform);
-            Image poiIconImage = iconContainerObject.GetComponent<Image>();
-            poiIconImage.sprite = QuestIcon ?? S1Dev.PlayerSingleton<S1Contacts.ContactsApp>.Instance.AppIcon;
-            RectTransform iconRectTransform = poiIconImage.GetComponent<RectTransform>();
-            iconRectTransform.sizeDelta = new Vector2(20, 20);
+            labelObject.transform.SetParent(uiPrefabObject.transform, false);
+            ConfigurePoiLabel(labelObject.GetComponent<S1TMP.TextMeshProUGUI>());
 
             // Setup POI prefab
             GameObject poiPrefabObject = new GameObject("POIPrefab");
             poiPrefabObject.SetActive(false);
             poiPrefabObject.transform.SetParent(_gameObject.transform);
             S1Map.POI poi = poiPrefabObject.AddComponent<S1Map.POI>();
+            // QuestEntry.CreatePoI subscribes to OnUICreated when the map UI is created later.
+            if (poi.OnUICreated is null)
+                poi.OnUICreated = new UnityEvent();
             PoiAccess.SetDefaultMainText(poi, "Did it work?");
             PoiAccess.SetUIPrefab(poi, uiPrefabObject);
             S1Quest.PoIPrefab = poiPrefabObject;
 
             S1Quest.onQuestEnd.AddListener((UnityAction<S1Quests.EQuestState>)OnQuestEnded);
+        }
+
+        /// <summary>
+        /// Font of the game's quest marker labels; resolved once, null when the game no longer ships it.
+        /// </summary>
+        private static S1TMP.TMP_FontAsset? _poiLabelFont;
+        private static bool _poiLabelFontResolved;
+
+        /// <summary>
+        /// Styles a quest marker label like the game's own quest marker label: smaller text below the icon.
+        /// </summary>
+        private static void ConfigurePoiLabel(S1TMP.TextMeshProUGUI label)
+        {
+            S1TMP.TMP_FontAsset? font = GetPoiLabelFont();
+            if (!(font is null))
+                label.font = font;
+            label.fontSize = 32f;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 18f;
+            label.fontSizeMax = 32f;
+            label.alignment = S1TMP.TextAlignmentOptions.Top;
+            label.overflowMode = S1TMP.TextOverflowModes.Truncate;
+            label.color = Color.white;
+            label.raycastTarget = false;
+
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(500f, 120f);
+            rect.anchoredPosition = new Vector2(0f, -46f);
+            rect.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+        }
+
+        private static S1TMP.TMP_FontAsset? GetPoiLabelFont()
+        {
+            if (_poiLabelFontResolved)
+                return _poiLabelFont;
+
+            _poiLabelFontResolved = true;
+            foreach (S1TMP.TMP_FontAsset font in Resources.FindObjectsOfTypeAll<S1TMP.TMP_FontAsset>())
+            {
+                if (!(font is null) && font.name == "OpenSans-SemiBold SDF")
+                {
+                    _poiLabelFont = font;
+                    break;
+                }
+            }
+
+            return _poiLabelFont;
         }
 
         /// <summary>
@@ -323,27 +424,32 @@ namespace S1API.Quests
         /// <summary>
         /// Starts the quest for the save file.
         /// </summary>
-        public void Begin() => S1Quest?.Begin();
+        /// <remarks>
+        /// A quest begun before it is initialized (right after <see cref="QuestManager.CreateQuest{T}(string?)"/>)
+        /// starts locally and is not sent to other players, since it has no network GUID yet. The same applies to
+        /// <see cref="Cancel"/>, <see cref="Expire"/>, <see cref="Fail"/> and <see cref="Complete"/>.
+        /// </remarks>
+        public void Begin() => S1Quest?.Begin(HasNetworkGuid(S1Quest));
 
         /// <summary>
         /// Cancels the quest for the save file.
         /// </summary>
-        public void Cancel() => S1Quest?.Cancel();
+        public void Cancel() => S1Quest?.Cancel(HasNetworkGuid(S1Quest));
 
         /// <summary>
         /// Expires the quest for the save file.
         /// </summary>
-        public void Expire() => S1Quest?.Expire();
+        public void Expire() => S1Quest?.Expire(HasNetworkGuid(S1Quest));
 
         /// <summary>
         /// Fails the quest for the save file.
         /// </summary>
-        public void Fail() => S1Quest?.Fail();
+        public void Fail() => S1Quest?.Fail(HasNetworkGuid(S1Quest));
 
         /// <summary>
         /// Completes the quest for the save file.
         /// </summary>
-        public void Complete() => S1Quest?.Complete();
+        public void Complete() => S1Quest?.Complete(HasNetworkGuid(S1Quest));
 
         /// <summary>
         /// Ends the quest for the save file.

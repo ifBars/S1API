@@ -12,7 +12,8 @@ namespace S1API.Internal.Localization
     /// a plain string. S1API builders still accept plain strings, so the text is stored here by
     /// <see cref="Object.GetInstanceID"/> and returned by the getter postfixes in
     /// <c>S1API.Internal.Patches.TextOverridePatches</c>. Instance IDs are stable on both runtimes, unlike IL2CPP
-    /// wrapper references. All writes happen on the Unity main thread.
+    /// wrapper references. All writes happen on the Unity main thread. Native code that inlines a quest text getter
+    /// on IL2CPP never reaches those getter patches; <see cref="PlainLocalizedText"/> covers those readers.
     /// </remarks>
     internal static class TextOverrides
     {
