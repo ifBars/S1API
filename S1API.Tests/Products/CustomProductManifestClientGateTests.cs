@@ -92,6 +92,24 @@ public sealed class CustomProductManifestClientGateTests
     }
 
     [Fact]
+    public void ClientWithoutLocalProductsStillAcknowledgesTheFirstManifest()
+    {
+        // The host holds this client's player data until the acknowledgement, even when the
+        // client itself had nothing to validate (host fallback products restored over the network).
+        var gate = new CustomProductManifestClientGate();
+        gate.Begin(requiresValidation: false);
+        Assert.True(gate.AuthorizePlayerDataRequest(() => { }));
+
+        Assert.Equal(
+            CustomProductManifestAcceptance.Accepted,
+            gate.Accept("hash", "hash", out Action? deferred));
+        Assert.Null(deferred);
+        Assert.Equal(
+            CustomProductManifestAcceptance.AlreadyAccepted,
+            gate.Accept("hash", "hash", out _));
+    }
+
+    [Fact]
     public void RepeatedNativeRequestRetainsOnlyTheFirstDeferredCall()
     {
         var gate = new CustomProductManifestClientGate();

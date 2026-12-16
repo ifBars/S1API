@@ -26,6 +26,8 @@ namespace S1API.Internal.Products
     /// <summary>INTERNAL: Owns the host-authoritative manifest handshake.</summary>
     internal static class CustomProductManifestRuntime
     {
+        private static readonly global::S1API.Logging.Log DebugLog =
+            new global::S1API.Logging.Log("CustomProductManifest");
         private const int ClientManifestTimeoutSeconds = 15;
         internal const int HostAcknowledgementTimeoutSeconds = 60;
         private static readonly object Gate = new object();
@@ -802,6 +804,25 @@ namespace S1API.Internal.Products
                     return;
                 }
                 localManifest = _localClientManifest;
+            }
+
+            // Fallback products come first: they stand in for content the host no longer has,
+            // and generated mixes may be derived from them.
+            for (int i = 0; i < manifest.FallbackDescriptors.Length; i++)
+            {
+                if (!CustomProductSavePersistence.TryRestoreFallbackDescriptorFromNetwork(
+                        manifest.FallbackDescriptors[i]))
+                {
+                    RejectClient("host fallback product '" +
+                                 manifest.FallbackDescriptors[i].ProductId +
+                                 "' could not be restored safely");
+                    return;
+                }
+            }
+            if (manifest.FallbackDescriptors.Length != 0)
+            {
+                DebugLog.Debug("restored " + manifest.FallbackDescriptors.Length +
+                               " host fallback product(s) whose content mod is not installed on the host");
             }
 
             for (int i = 0; i < manifest.GeneratedDescriptors.Length; i++)

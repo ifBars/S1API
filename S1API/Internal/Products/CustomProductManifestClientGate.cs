@@ -8,12 +8,14 @@ namespace S1API.Internal.Products
     internal sealed class CustomProductManifestClientGate
     {
         private Action? _deferredPlayerDataRequest;
+        private bool _acknowledged;
 
         internal bool IsWaiting { get; private set; }
 
         internal void Begin(bool requiresValidation)
         {
             IsWaiting = requiresValidation;
+            _acknowledged = false;
             _deferredPlayerDataRequest = null;
         }
 
@@ -44,9 +46,13 @@ namespace S1API.Internal.Products
                 return CustomProductManifestAcceptance.Incompatible;
             }
 
-            if (!IsWaiting)
+            // A client without local custom products does not wait for the manifest, but the host
+            // still holds its player data until the acknowledgement. The first matching manifest
+            // of a session is therefore always acknowledged, waiting or not.
+            if (_acknowledged)
                 return CustomProductManifestAcceptance.AlreadyAccepted;
 
+            _acknowledged = true;
             IsWaiting = false;
             deferredPlayerDataRequest = _deferredPlayerDataRequest;
             _deferredPlayerDataRequest = null;
@@ -56,6 +62,7 @@ namespace S1API.Internal.Products
         internal void End()
         {
             IsWaiting = false;
+            _acknowledged = false;
             _deferredPlayerDataRequest = null;
         }
     }

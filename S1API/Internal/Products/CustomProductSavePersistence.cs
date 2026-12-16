@@ -170,7 +170,9 @@ namespace S1API.Internal.Products
             }
         }
 
-        private static void RestoreFallback(CustomProductSaveDescriptor descriptor)
+        private static void RestoreFallback(
+            CustomProductSaveDescriptor descriptor,
+            bool announce = true)
         {
             try
             {
@@ -215,8 +217,10 @@ namespace S1API.Internal.Products
                     generatedMixColor);
                 try
                 {
+                    data.RestoredAsFallback = true;
                     CustomProductDefinitionRegistry.Register(data.OwnerId, data.ProductId, data.ProductName, data.InitialPrice, native, metadata, data);
-                    Warn($"custom product '{data.ProductId}' used S1API's asset-free fallback; reinstall '{descriptor.ProviderId ?? data.OwnerId}' to restore provider presentation and content");
+                    if (announce)
+                        Warn($"custom product '{data.ProductId}' used S1API's asset-free fallback; reinstall '{descriptor.ProviderId ?? data.OwnerId}' to restore provider presentation and content");
                 }
                 catch
                 {
@@ -280,6 +284,31 @@ namespace S1API.Internal.Products
             if (!CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId))
                 RestoreFallback(descriptor);
             return CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId);
+        }
+
+        /// <summary>
+        /// Registers a host fallback product on a joining client, so the client knows every
+        /// item ID the host can replicate. The host is authoritative here: the descriptor is
+        /// always restored through the asset-free fallback, as it is on the host.
+        /// </summary>
+        internal static bool TryRestoreFallbackDescriptorFromNetwork(
+            CustomProductSaveDescriptorData data)
+        {
+            if (data == null || data.IsGeneratedMix ||
+                !TryValidate(data, out CustomProductSaveDescriptor descriptor))
+            {
+                return false;
+            }
+
+            if (!CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId))
+                RestoreFallback(descriptor, announce: false);
+            return CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId);
+        }
+
+        internal static bool IsNetworkFallbackDescriptorValid(
+            CustomProductSaveDescriptorData data)
+        {
+            return data != null && !data.IsGeneratedMix && TryValidate(data, out _);
         }
 
         internal static bool IsNetworkGeneratedDescriptorValid(
