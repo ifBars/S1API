@@ -33,7 +33,7 @@ namespace S1API.Internal.Deliveries
             S1Delivery.DeliveryInstance delivery,
             S1Delivery.EDeliveryStatus status)
         {
-            if (delivery == null || !SupplierRuntimeIds.IsOwnedShopName(delivery.ShopCode))
+            if (delivery == null || !SupplierRuntimeIds.IsOwnedShopCode(delivery.ShopCode))
                 return false;
 
             if (status != S1Delivery.EDeliveryStatus.Arrived)

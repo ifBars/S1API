@@ -93,11 +93,11 @@ namespace S1API.Internal.Deliveries
             Button button = InactiveObjectCloner.CloneComponent(donor.Button, donor.Button.transform.parent);
             ResetShopState(deliveryShop);
             button.onClick.RemoveAllListeners();
-            deliveryShop.gameObject.name = $"S1API_{SupplierRuntimeIds.Sanitize(shop.ShopName)}_DeliveryShop";
+            deliveryShop.gameObject.name = $"S1API_{SupplierRuntimeIds.Sanitize(shop.ShopCode)}_DeliveryShop";
             // Set before Initialize: DeliveryShop resolves MatchingShop by ShopCode.
             deliveryShop.MatchingShopInterfaceCode = shop.ShopCode;
             deliveryShop.AvailableByDefault = available;
-            button.gameObject.name = $"S1API_{SupplierRuntimeIds.Sanitize(shop.ShopName)}_DeliveryButton";
+            button.gameObject.name = $"S1API_{SupplierRuntimeIds.Sanitize(shop.ShopCode)}_DeliveryButton";
             SetButtonLabels(button, shop);
 
             var element = new S1Delivery.DeliveryApp.DeliveryShopElement
