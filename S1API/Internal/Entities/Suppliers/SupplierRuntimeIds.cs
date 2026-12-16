@@ -81,15 +81,22 @@ namespace S1API.Internal.Entities.Suppliers
             return CreateStableGuid($"S1API.SupplierDeliveryVehicle:v1:{Normalize(stableId)}");
         }
 
+        /// <summary>
+        /// Returns whether a native shop is one that S1API generated for a custom supplier.
+        /// </summary>
+        /// <remarks>
+        /// Ownership is decided by <c>ShopCode</c>, never by <c>ShopName</c>: native <c>Supplier.Start</c> runs after
+        /// S1API prepares the shop and replaces its name with the supplier's display name.
+        /// </remarks>
         internal static bool IsOwnedShop(S1Shop.ShopInterface? shop)
         {
-            return shop != null && IsOwnedShopName(shop.ShopName);
+            return shop != null && IsOwnedShopCode(shop.ShopCode);
         }
 
-        internal static bool IsOwnedShopName(string? shopName)
+        internal static bool IsOwnedShopCode(string? shopCode)
         {
-            return !string.IsNullOrWhiteSpace(shopName)
-                   && shopName.StartsWith(ShopNamePrefix, StringComparison.OrdinalIgnoreCase);
+            return !string.IsNullOrWhiteSpace(shopCode)
+                   && shopCode.StartsWith(ShopNamePrefix, StringComparison.OrdinalIgnoreCase);
         }
 
         internal static string Sanitize(string value)

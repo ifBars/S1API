@@ -32,7 +32,7 @@ namespace S1API.Internal.Deliveries
         {
             if (app == null
                 || delivery == null
-                || !SupplierRuntimeIds.IsOwnedShopName(delivery.ShopCode))
+                || !SupplierRuntimeIds.IsOwnedShopCode(delivery.ShopCode))
             {
                 return false;
             }
