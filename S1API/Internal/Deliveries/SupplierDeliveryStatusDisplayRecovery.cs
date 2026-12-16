@@ -58,15 +58,15 @@ namespace S1API.Internal.Deliveries
             return true;
         }
 
-        internal static void OnShopReady(S1DeliveryUi.DeliveryApp app, string shopName)
+        internal static void OnShopReady(S1DeliveryUi.DeliveryApp app, string shopCode)
         {
-            Replay(app, shopName);
+            Replay(app, shopCode);
             RefreshPastDeliveries(app);
         }
 
-        internal static void CleanupShop(string? shopName)
+        internal static void CleanupShop(string? shopCode)
         {
-            if (string.IsNullOrEmpty(shopName))
+            if (string.IsNullOrEmpty(shopCode))
                 return;
 
             foreach (int appKey in Pending.Keys.ToArray())
@@ -75,7 +75,7 @@ namespace S1API.Internal.Deliveries
                 foreach (string deliveryKey in pendingForApp
                              .Where(pair => string.Equals(
                                  pair.Value.Delivery.ShopCode,
-                                 shopName,
+                                 shopCode,
                                  StringComparison.Ordinal))
                              .Select(pair => pair.Key)
                              .ToArray())
@@ -93,7 +93,7 @@ namespace S1API.Internal.Deliveries
             Pending.Clear();
         }
 
-        private static bool HasReadyShop(S1DeliveryUi.DeliveryApp app, string shopName)
+        private static bool HasReadyShop(S1DeliveryUi.DeliveryApp app, string shopCode)
         {
             DeliveryShopList? deliveryShops =
                 ReflectionUtils.TryGetFieldOrProperty(app, "deliveryShops") as DeliveryShopList;
@@ -107,7 +107,7 @@ namespace S1API.Internal.Deliveries
                     && deliveryShop.MatchingShop != null
                     && string.Equals(
                         deliveryShop.MatchingShopInterfaceCode,
-                        shopName,
+                        shopCode,
                         StringComparison.Ordinal))
                 {
                     return true;
@@ -117,9 +117,9 @@ namespace S1API.Internal.Deliveries
             return false;
         }
 
-        private static void Replay(S1DeliveryUi.DeliveryApp app, string shopName)
+        private static void Replay(S1DeliveryUi.DeliveryApp app, string shopCode)
         {
-            if (!HasReadyShop(app, shopName)
+            if (!HasReadyShop(app, shopCode)
                 || !Pending.TryGetValue(
                     app.GetInstanceID(),
                     out Dictionary<string, PendingStatusDisplay>? pendingForApp)
@@ -131,7 +131,7 @@ namespace S1API.Internal.Deliveries
             PendingStatusDisplay[] ready = pendingForApp.Values
                 .Where(pending => string.Equals(
                     pending.Delivery.ShopCode,
-                    shopName,
+                    shopCode,
                     StringComparison.Ordinal))
                 .ToArray();
             if (ready.Length == 0)

@@ -180,7 +180,7 @@ namespace S1API.Internal.Entities
             if (supplier == null)
                 return;
 
-            SupplierDeliveryStatusDisplayRecovery.CleanupShop(supplier.Shop?.ShopName);
+            SupplierDeliveryStatusDisplayRecovery.CleanupShop(supplier.Shop?.ShopCode);
             SupplierDeliveryUiBridge.CleanupShop(supplier.Shop);
             SupplierDeliveryVehicleRuntime.CleanupSupplier(supplier);
             SupplierShopRuntime.CleanupSupplier(supplier);
