@@ -4527,6 +4527,7 @@ namespace S1API.Entities
         private NPCRelationship? _relationship;
         private NPCMessaging? _messaging;
         private S1MessageConversationData? _conversationBeforeNetworkSpawn;
+        private S1MessageConversationData? _savedConversationAwaitingNativeAwake;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
             _noticedDrugDealingRegistrations;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
@@ -4619,6 +4620,29 @@ namespace S1API.Entities
             }
         }
 
+        /// <summary>
+        /// Restores a saved conversation now, or keeps it for <see cref="FinalizeNetworkSpawn"/> while native
+        /// <c>Awake</c> has not yet given the NPC the dialogue handler its saved messages resolve through.
+        /// </summary>
+        internal void RestoreSavedConversation(S1MessageConversationData data)
+        {
+            EnsureMessageConversationReady(resetDefaults: false);
+            if (NPCSavedConversationPolicy.MustWaitForNativeAwake(hasDialogueHandler: S1NPC.DialogueHandler != null))
+            {
+                _savedConversationAwaitingNativeAwake = data;
+                return;
+            }
+
+            _savedConversationAwaitingNativeAwake = null;
+            if (S1NPC.MSGConversation == null)
+            {
+                Logger.Warning($"Could not restore the saved conversation for '{GetSafeNpcId()}': MSGConversation is null.");
+                return;
+            }
+
+            S1NPC.MSGConversation.Load(data);
+        }
+
         internal void PreserveConversationBeforeNativeAwake()
         {
             var conversation = S1NPC.MSGConversation;
@@ -4632,6 +4656,46 @@ namespace S1API.Entities
             catch (Exception ex)
             {
                 Logger.Warning($"[NPC] Could not preserve conversation before spawning '{GetSafeNpcId()}': {ex.Message}");
+            }
+        }
+
+        private void RestoreConversationAfterSpawn()
+        {
+            var preSpawnSnapshot = _conversationBeforeNetworkSpawn;
+            var savedConversation = _savedConversationAwaitingNativeAwake;
+            _conversationBeforeNetworkSpawn = null;
+            _savedConversationAwaitingNativeAwake = null;
+
+            var conversation = S1NPC.MSGConversation;
+            if (conversation == null)
+            {
+                if (savedConversation != null)
+                    Logger.Warning($"[NPC] Could not restore the saved conversation for '{GetSafeNpcId()}': MSGConversation is null after spawn.");
+                return;
+            }
+
+            int liveHistoryCount = conversation.MessageHistoryCount;
+            try
+            {
+                switch (NPCSavedConversationPolicy.SelectRestoreSource(
+                    savedConversation != null,
+                    preSpawnSnapshot != null,
+                    liveHistoryCount))
+                {
+                    case NPCSavedConversationPolicy.RestoreSource.SavedConversation:
+                        // Keep messages sent after the save was read, whether they are still live or only in
+                        // the snapshot taken before native Awake.
+                        var later = liveHistoryCount > 0 ? conversation.GetSaveData() : preSpawnSnapshot;
+                        conversation.Load(NPCConversationLifecycle.AppendLaterMessages(savedConversation!, later));
+                        break;
+                    case NPCSavedConversationPolicy.RestoreSource.PreSpawnSnapshot:
+                        conversation.Load(preSpawnSnapshot!);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"[NPC] Could not restore conversation after spawning '{GetSafeNpcId()}': {ex.Message}");
             }
         }
 
@@ -4748,19 +4812,7 @@ namespace S1API.Entities
                 {
                     Logger.Warning($"[NPC] Could not rebind conversation after spawning '{GetSafeNpcId()}': {ex.Message}");
                 }
-                var savedConversation = _conversationBeforeNetworkSpawn;
-                _conversationBeforeNetworkSpawn = null;
-                if (savedConversation != null && S1NPC.MSGConversation != null && S1NPC.MSGConversation.MessageHistoryCount == 0)
-                {
-                    try
-                    {
-                        S1NPC.MSGConversation.Load(savedConversation);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warning($"[NPC] Could not restore conversation after spawning '{GetSafeNpcId()}': {ex.Message}");
-                    }
-                }
+                RestoreConversationAfterSpawn();
                 
                 // If we're the server, also broadcast to clients via RPC after a delay
                 // This ensures the NPC is fully spawned before the RPC is sent

@@ -1564,16 +1564,9 @@ namespace S1API.Internal.Patches
                 
                 if (saveData.TryGetData("MessageConversation", out S1Datas.MSGConversationData convo))
                 {
-                    apiNpc?.EnsureMessageConversationReady(resetDefaults: false);
-
-                    if (s1BaseNpc.MSGConversation == null)
-                    {
-                        Logger.Warning($"NPCLoader_Load_Prefix: MSGConversation is null for '{baseData.ID}'");
-                    }
-                    else
-                    {
-                        s1BaseNpc.MSGConversation.Load(convo);
-                    }
+                    // Saved messages can resolve through the NPC's dialogue handler, which native Awake
+                    // assigns during network spawn. The wrapper defers the load until then when needed.
+                    apiNpc.RestoreSavedConversation(convo);
                 }
 
                 if (saveData.TryGetData("CustomerData", out S1Datas.CustomerData cust))
