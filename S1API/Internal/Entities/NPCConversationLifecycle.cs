@@ -2,11 +2,14 @@
 using S1DevUtilities = Il2CppScheduleOne.DevUtilities;
 using S1Messaging = Il2CppScheduleOne.Messaging;
 using S1NPCs = Il2CppScheduleOne.NPCs;
+using S1Datas = Il2CppScheduleOne.Persistence.Datas;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using ConversationRegistry = Il2CppSystem.Collections.Generic.Dictionary<string, Il2CppScheduleOne.Messaging.MSGConversation>;
 #else
 using S1DevUtilities = ScheduleOne.DevUtilities;
 using S1Messaging = ScheduleOne.Messaging;
 using S1NPCs = ScheduleOne.NPCs;
+using S1Datas = ScheduleOne.Persistence.Datas;
 using ConversationRegistry = System.Collections.Generic.Dictionary<string, ScheduleOne.Messaging.MSGConversation>;
 #endif
 using System;
@@ -61,6 +64,50 @@ namespace S1API.Internal.Entities
 
             RebindConversation(conversation, registry, spawnedId);
         }
+
+        /// <summary>
+        /// Returns <paramref name="saved"/> with the messages of <paramref name="later"/> appended, keeping the
+        /// saved order and position. The newer conversation decides read state, visibility and responses.
+        /// </summary>
+        internal static S1Datas.MSGConversationData AppendLaterMessages(
+            S1Datas.MSGConversationData saved,
+            S1Datas.MSGConversationData? later)
+        {
+            if (later?.MessageHistory == null || later.MessageHistory.Length == 0)
+                return saved;
+
+#if IL2CPPMELON
+            var merged = NPCSavedConversationPolicy.AppendLaterMessages(
+                ToManaged(saved.MessageHistory),
+                ToManaged(later.MessageHistory));
+            var history = new Il2CppReferenceArray<S1Datas.TextMessageData>(merged);
+#else
+            var history = NPCSavedConversationPolicy.AppendLaterMessages(saved.MessageHistory, later.MessageHistory);
+#endif
+            var responses = later.ActiveResponses != null && later.ActiveResponses.Length > 0
+                ? later.ActiveResponses
+                : saved.ActiveResponses;
+
+            return new S1Datas.MSGConversationData(
+                saved.ConversationIndex,
+                saved.Read && later.Read,
+                history,
+                responses,
+                saved.IsHidden && later.IsHidden);
+        }
+
+#if IL2CPPMELON
+        private static S1Datas.TextMessageData[] ToManaged(Il2CppReferenceArray<S1Datas.TextMessageData>? source)
+        {
+            if (source == null)
+                return Array.Empty<S1Datas.TextMessageData>();
+
+            var result = new S1Datas.TextMessageData[source.Length];
+            for (int i = 0; i < source.Length; i++)
+                result[i] = source[i];
+            return result;
+        }
+#endif
 
         internal static void RebindConversation(
             S1Messaging.MSGConversation conversation,
