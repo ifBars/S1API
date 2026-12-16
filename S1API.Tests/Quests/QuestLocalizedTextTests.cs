@@ -1,5 +1,6 @@
 #if MONOMELON
 using System.Reflection;
+using S1API.Internal.Localization;
 using ScheduleOne.Localization;
 using ApiQuest = S1API.Quests.Quest;
 using S1Quest = ScheduleOne.Quests.Quest;
@@ -34,6 +35,41 @@ public sealed class QuestLocalizedTextTests
 
         Assert.Same(title, GetField(native, "_localizedTitle"));
         Assert.Same(description, GetField(native, "_localizedDescription"));
+    }
+
+    [Fact]
+    public void WritePlainTextIsWhatTheUnpatchedNativeGettersReturn()
+    {
+        (ApiQuest quest, S1Quest native) = CreateQuest();
+        quest.EnsureLocalizedText();
+
+        quest.WritePlainText("Return to Sender", "A suspicious bag.");
+
+        // No Harmony patches run in the test host, so these are the native getters the IL2CPP HUD inlines.
+        Assert.Equal("Return to Sender", native.DisplayTitle);
+        Assert.Equal("A suspicious bag.", native.DisplayDescription);
+    }
+
+    [Fact]
+    public void PlainLocalizedTextSurvivesARepeatedRead()
+    {
+        var holder = new SmartLocalizedString();
+
+        Assert.True(PlainLocalizedText.Write(holder, "Inspect the stash"));
+
+        Assert.Equal("Inspect the stash", holder.Output);
+        Assert.Equal("Inspect the stash", holder.Output);
+    }
+
+    [Fact]
+    public void PlainLocalizedTextStoresNullAsEmptyAndIgnoresAMissingHolder()
+    {
+        var holder = new SmartLocalizedString();
+        PlainLocalizedText.Write(holder, "old");
+
+        Assert.True(PlainLocalizedText.Write(holder, null));
+        Assert.Equal(string.Empty, holder.Output);
+        Assert.False(PlainLocalizedText.Write(null, "text"));
     }
 
     // The real constructor needs a running game, so the S1API quest is created without it and given its native quest.

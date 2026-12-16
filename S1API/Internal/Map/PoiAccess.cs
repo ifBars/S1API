@@ -1,11 +1,15 @@
 #if IL2CPPMELON
 using S1Map = Il2CppScheduleOne.Map;
+using S1UI = Il2CppScheduleOne;
 #elif MONOMELON
+using System.Reflection;
 using HarmonyLib;
 using S1Map = ScheduleOne.Map;
+using S1UI = ScheduleOne;
 #endif
 
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace S1API.Internal.Map
 {
@@ -30,6 +34,7 @@ namespace S1API.Internal.Map
             AccessTools.FieldRefAccess<S1Map.POI, bool>("Rotate");
         private static readonly AccessTools.FieldRef<S1Map.POI, GameObject> UIPrefabField =
             AccessTools.FieldRefAccess<S1Map.POI, GameObject>("UIPrefab");
+        private static readonly FieldInfo? MapItemButtonField = AccessTools.Field(typeof(S1UI.UIMapItem), "button");
 #endif
 
         internal static void SetMainTextVisibility(S1Map.POI poi, S1Map.POI.TextShowMode mode)
@@ -74,6 +79,19 @@ namespace S1API.Internal.Map
             poi.UIPrefab = uiPrefab;
 #else
             UIPrefabField(poi) = uiPrefab;
+#endif
+        }
+
+        /// <summary>
+        /// Sets the button a map item forwards gamepad hover and click events to (the private serialized
+        /// <c>UIMapItem.button</c>).
+        /// </summary>
+        internal static void SetMapItemButton(S1UI.UIMapItem mapItem, Button button)
+        {
+#if IL2CPPMELON
+            mapItem.button = button;
+#else
+            MapItemButtonField?.SetValue(mapItem, button);
 #endif
         }
     }
