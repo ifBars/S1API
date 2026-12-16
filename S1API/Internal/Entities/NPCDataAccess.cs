@@ -328,20 +328,6 @@ namespace S1API.Internal.Entities
             // Game 0.4.8 removed DealerNPCData.HomeName; S1API resolves the home building itself (NPCPrefabIdentity).
         }
 
-#if MONOMELON
-        private static readonly HarmonyLib.AccessTools.FieldRef<S1NPCFramework.SupplierNPCData, S1Localization.LocalizableString> SupplierUnlockHintField =
-            HarmonyLib.AccessTools.FieldRefAccess<S1NPCFramework.SupplierNPCData, S1Localization.LocalizableString>("_unlockHint");
-#endif
-
-        private static void SetSupplierUnlockHint(S1NPCFramework.SupplierNPCData supplierData, string hint)
-        {
-#if IL2CPPMELON
-            supplierData._unlockHint = LocalizableStrings.SetPlainText(supplierData._unlockHint, hint);
-#else
-            SupplierUnlockHintField(supplierData) = LocalizableStrings.SetPlainText(SupplierUnlockHintField(supplierData), hint);
-#endif
-        }
-
         internal static string ConvertLegacyHintPlaceholders(string? hint) =>
             (hint ?? string.Empty).Replace("<NAME>", "{Name}").Replace("<PRODUCT>", "{DrugType}");
 
@@ -353,7 +339,7 @@ namespace S1API.Internal.Entities
             supplierData.MaximumDeaddropOrderLimit = data.MaximumDeaddropOrderLimit;
             // Game 0.4.8: the unlock hint is a LocalizableString read by Supplier.GetUnlockHint; the recommendation
             // message has no native successor (customers speak their own dialogue line).
-            SetSupplierUnlockHint(supplierData, ConvertLegacyHintPlaceholders(data.SupplierUnlockHint));
+            NpcUnlockHints.SetSupplierText(supplierData, ConvertLegacyHintPlaceholders(data.SupplierUnlockHint));
 
 #if IL2CPPMELON
             IReadOnlyList<S1ItemFramework.StorableItemDefinition> deliveryItems =
@@ -449,6 +435,7 @@ namespace S1API.Internal.Entities
                 supplierData.DeliveryShopListings ??= Array.Empty<ScheduleOne.UI.Phone.PhoneShopInterface.Listing>();
 #endif
 
+            NpcUnlockHints.EnsurePresent(data);
             EnsureMovementDefaults(data);
         }
 
