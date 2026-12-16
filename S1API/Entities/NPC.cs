@@ -447,7 +447,7 @@ namespace S1API.Entities
             if (employeeInstanceIds != null && employeeInstanceIds.Contains(component.GetInstanceID()))
                 return false;
 
-            return component.GetType().FullName == typeof(S1NPCs.NPC).FullName;
+            return IsExactNpcType(component);
         }
 
         private static bool IsEmployeeNpcComponent(S1NPCs.NPC? component)
@@ -455,13 +455,16 @@ namespace S1API.Entities
             if (component == null)
                 return false;
 
-            if (component is S1Employees.Employee)
-                return true;
-
-            string? fullName = component.GetType().FullName;
-            return fullName == "ScheduleOne.Employees.Employee"
-                   || fullName == "Il2CppScheduleOne.Employees.Employee";
+            return IsEmployeeType(component);
         }
+
+        // On IL2CPP, GetComponents<NPC>() returns NPC wrappers whatever the native class, so managed GetType() and
+        // `is` checks cannot tell a plain NPC from a subclass such as SpecialCustomer. CrossType reads the native type.
+        internal static bool IsExactNpcType(object component) =>
+            CrossType.IsExact<S1NPCs.NPC>(component);
+
+        internal static bool IsEmployeeType(object component) =>
+            CrossType.Is(component, out S1Employees.Employee _);
 
         private static S1NPCs.NPC? GetPreferredNpcComponent(GameObject prefabRoot)
         {
