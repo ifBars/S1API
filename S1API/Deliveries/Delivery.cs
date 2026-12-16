@@ -65,6 +65,10 @@ namespace S1API.Deliveries
         /// <summary>
         /// Gets the selected destination loading dock, or <see langword="null"/> while it is unavailable.
         /// </summary>
+        /// <remarks>
+        /// For a dock slot of <see cref="DeliveryRegistry.AddLoadingDock"/> whose dock does not exist, this is the
+        /// slot's placeholder, with <see cref="global::S1API.Deliveries.LoadingDock.IsDestroyed"/> set.
+        /// </remarks>
         public LoadingDock? LoadingDock
         {
             get
