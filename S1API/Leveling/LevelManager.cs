@@ -36,6 +36,18 @@ namespace S1API.Leveling
         public static event Action<FullRank, FullRank>? OnRankUp;
 
         /// <summary>
+        /// INTERNAL: S1API's own handler of the game's <c>onRankChanged</c>. It runs before <see cref="OnXPChanged"/>,
+        /// so a mod handler that throws cannot skip it. Handlers must not throw.
+        /// </summary>
+        internal static event Action<FullRank, FullRank>? RankChangedInternal;
+
+        /// <summary>
+        /// INTERNAL: S1API's own handler of the game's <c>onRankUp</c>. It runs before <see cref="OnRankUp"/>, so a mod
+        /// handler that throws cannot skip it. Handlers must not throw.
+        /// </summary>
+        internal static event Action<FullRank, FullRank>? RankUpInternal;
+
+        /// <summary>
         /// Returns true when the underlying levelling manager has been instantiated.
         /// </summary>
         public static bool Exists => Internal != null;
@@ -182,12 +194,18 @@ namespace S1API.Leveling
 
         private static void HandleRankChanged(S1Levelling.FullRank before, S1Levelling.FullRank after)
         {
-            OnXPChanged?.Invoke(FullRank.FromNative(before), FullRank.FromNative(after));
+            FullRank from = FullRank.FromNative(before);
+            FullRank to = FullRank.FromNative(after);
+            RankChangedInternal?.Invoke(from, to);
+            OnXPChanged?.Invoke(from, to);
         }
 
         private static void HandleRankUp(S1Levelling.FullRank before, S1Levelling.FullRank after)
         {
-            OnRankUp?.Invoke(FullRank.FromNative(before), FullRank.FromNative(after));
+            FullRank from = FullRank.FromNative(before);
+            FullRank to = FullRank.FromNative(after);
+            RankUpInternal?.Invoke(from, to);
+            OnRankUp?.Invoke(from, to);
         }
     }
 }

@@ -57,6 +57,10 @@ namespace S1API.Cartel
         /// Parameters: region, old influence, new influence.
         /// Note: This event is only available in Mono builds.
         /// </summary>
+        /// <remarks>
+        /// For a region registered through <see cref="global::S1API.Map.Regions.Register"/> the region is a value outside the
+        /// named <see cref="Region"/> members; see <see cref="global::S1API.Map.RegionHandle.Value"/>.
+        /// </remarks>
         public event Action<Region, float, float> OnInfluenceChanged
         {
             add
