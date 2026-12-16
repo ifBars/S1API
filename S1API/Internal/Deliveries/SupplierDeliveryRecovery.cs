@@ -80,7 +80,7 @@ namespace S1API.Internal.Deliveries
                 return;
 
             ApplyPendingVehicleLoad(deliveryVehicle);
-            ReplayArrivals(shop.ShopName);
+            ReplayArrivals(shop.ShopCode);
         }
 
         internal static void Reset()
@@ -110,10 +110,10 @@ namespace S1API.Internal.Deliveries
             }
         }
 
-        private static void ReplayArrivals(string shopName)
+        private static void ReplayArrivals(string shopCode)
         {
             var pending = PendingArrivals
-                .Where(entry => string.Equals(entry.Key?.ShopCode, shopName, StringComparison.Ordinal))
+                .Where(entry => string.Equals(entry.Key?.ShopCode, shopCode, StringComparison.Ordinal))
                 .ToArray();
 
             foreach (var entry in pending)
@@ -141,14 +141,16 @@ namespace S1API.Internal.Deliveries
             }
         }
 
-        private static S1Shop.ShopInterface? FindShop(string shopName)
+        // Deliveries name their shop by code. Native Supplier.Start renames an S1API supplier shop, so its
+        // display name never matches a delivery.
+        private static S1Shop.ShopInterface? FindShop(string shopCode)
         {
             if (S1Shop.ShopInterface.AllShops == null)
                 return null;
 
             foreach (S1Shop.ShopInterface shop in S1Shop.ShopInterface.AllShops)
             {
-                if (shop != null && string.Equals(shop.ShopName, shopName, StringComparison.Ordinal))
+                if (shop != null && string.Equals(shop.ShopCode, shopCode, StringComparison.Ordinal))
                     return shop;
             }
 
