@@ -2803,6 +2803,15 @@ namespace S1API.Entities
                 return;
             }
 
+            try
+            {
+                NPCConversationLifecycle.ReserveUnspawnedId(S1NPC);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"Could not give the conversation of unspawned NPC '{GetSafeNpcId()}' its own ID; saved responses may show on another contact: {ex.Message}");
+            }
+
             if (categories == null)
             {
                 Logger.Warning($"EnsureMessageConversationInstance: categories null for '{GetSafeNpcId()}'.");
