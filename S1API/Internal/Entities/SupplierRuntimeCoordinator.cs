@@ -14,6 +14,7 @@ using System;
 using S1API.Entities.Supplier;
 using S1API.Internal.Deliveries;
 using S1API.Internal.Entities.Suppliers;
+using S1API.Internal.Patches;
 using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
@@ -132,24 +133,36 @@ namespace S1API.Internal.Entities
 
         internal static void ReconcileDeliveryUnlock(S1Economy.Supplier supplier)
         {
-            if (supplier == null
-                || !supplier.IsServerInitialized
-                || supplier.RelationData == null
-                || supplier.RelationData.RelationDelta < 5f
-                || supplier.DeliveriesEnabled)
-            {
+            if (supplier == null || supplier.RelationData == null)
                 return;
-            }
+
+            SupplierDeliveryUnlockAction action = SupplierDeliveryUnlockPolicy.Resolve(
+                supplier.IsServerInitialized,
+                supplier.RelationData.RelationDelta,
+                supplier.DeliveriesEnabled,
+                NPCPatches.FindWrapperForS1Npc(supplier)?.RelationshipLoadedFromSave == true);
+            if (action == SupplierDeliveryUnlockAction.None)
+                return;
 
             try
             {
-                var method = ReflectionUtils.GetMethod(
-                    supplier.GetType(),
-                    "RelationshipChange",
+                const System.Reflection.BindingFlags flags =
                     System.Reflection.BindingFlags.Public
                     | System.Reflection.BindingFlags.NonPublic
-                    | System.Reflection.BindingFlags.Instance);
-                method?.Invoke(supplier, new object[] { 0f });
+                    | System.Reflection.BindingFlags.Instance;
+
+                // EnableDeliveries(null) is what the native load path runs; RelationshipChange also
+                // sends the "deliveries unlocked" message when the game is not loading.
+                if (action == SupplierDeliveryUnlockAction.RestoreSilently)
+                {
+                    var method = ReflectionUtils.GetMethod(supplier.GetType(), "EnableDeliveries", flags);
+                    method?.Invoke(supplier, new object?[] { null });
+                }
+                else
+                {
+                    var method = ReflectionUtils.GetMethod(supplier.GetType(), "RelationshipChange", flags);
+                    method?.Invoke(supplier, new object[] { 0f });
+                }
             }
             catch (Exception ex)
             {
