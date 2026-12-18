@@ -16,8 +16,10 @@ namespace S1API.Entities
         private Action<Player?>? _attackedByPlayerHandlers;
         private Action? _knockedOutHandlers;
         private Action? _knockedOutRelay;
-        private Action<NpcImpact>? _impactHandlers;
-        private static Action<NPC, Player?>? _anyAttackedByPlayerHandlers;
+        private bool _knockedOutRelayAttached;
+        private bool _knockedOutRelayWarned;
+        private Action<NPCImpact>? _impactHandlers;
+        private static Action<NPCAttackedByPlayerArgs>? _anyAttackedByPlayerHandlers;
         private static Action<NPC>? _anyKnockedOutHandlers;
 
         /// <summary>
@@ -48,9 +50,9 @@ namespace S1API.Entities
             {
                 if (value == null)
                     return;
-                var first = _knockedOutHandlers == null;
                 _knockedOutHandlers += value;
-                if (first)
+                // Retried on every subscribe until it succeeds, so an early subscriber does not leave it detached.
+                if (!_knockedOutRelayAttached)
                     SubscribeKnockedOutRelay();
             }
             remove
@@ -70,7 +72,7 @@ namespace S1API.Entities
         /// Raised only for hits the game acts on: not for an NPC that ignores combat impacts and not for a hit
         /// it already processed. A handler that throws is logged and the other handlers still run.
         /// </remarks>
-        public event Action<NpcImpact> OnImpact
+        public event Action<NPCImpact> OnImpact
         {
             add => _impactHandlers += value;
             remove => _impactHandlers -= value;
@@ -87,14 +89,14 @@ namespace S1API.Entities
         public Player? LastAttacker { get; private set; }
 
         /// <summary>
-        /// Called when a player hits any NPC, with the NPC and the player (null without a wrapper).
+        /// Called when a player hits any NPC. The arguments carry the NPC and the player (null without a wrapper).
         /// </summary>
         /// <remarks>
         /// For mods that watch every NPC; raised on every peer that runs the hit, before <see cref="OnAnyKnockedOut"/>
         /// of the same hit. A base-game NPC without a wrapper gets one built for this event. A handler that throws is
         /// logged and the other handlers still run.
         /// </remarks>
-        public static event Action<NPC, Player?>? OnAnyAttackedByPlayer
+        public static event Action<NPCAttackedByPlayerArgs>? OnAnyAttackedByPlayer
         {
             add => _anyAttackedByPlayerHandlers += value;
             remove => _anyAttackedByPlayerHandlers -= value;
@@ -140,7 +142,7 @@ namespace S1API.Entities
             var handlers = _anyAttackedByPlayerHandlers;
             if (handlers == null)
                 return;
-            EntityEventInvoker.Invoke(handlers, npc, player, nameof(OnAnyAttackedByPlayer), npc.ID);
+            EntityEventInvoker.Invoke(handlers, new NPCAttackedByPlayerArgs(npc, player), nameof(OnAnyAttackedByPlayer), npc.ID);
         }
 
         internal static void RaiseAnyKnockedOut(NPC npc)
@@ -161,7 +163,7 @@ namespace S1API.Entities
             Player? attacker = null;
             if (native.IsPlayerImpact(out var nativePlayer))
                 attacker = ResolveAttacker(nativePlayer);
-            var impact = new NpcImpact(native, attacker);
+            var impact = new NPCImpact(native, attacker);
             if (EntityEventInvoker.DebugEnabled)
                 EntityEventInvoker.Debug($"{ID} impact {impact.Type} damage {impact.Damage}.");
             EntityEventInvoker.Invoke(handlers, impact, nameof(OnImpact), ID);
@@ -180,22 +182,43 @@ namespace S1API.Entities
 
         private void SubscribeKnockedOutRelay()
         {
-            var nativeEvent = S1NPC != null && S1NPC.Health != null ? S1NPC.Health.onKnockedOut : null;
+            var nativeEvent = GetNativeKnockedOutEvent();
             if (nativeEvent == null)
             {
-                EntityEventInvoker.Warn($"{ID} has no native knockout event yet; OnKnockedOut is not raised for it.");
+                if (_knockedOutRelayWarned)
+                {
+                    EntityEventInvoker.Debug($"{ID} still has no native knockout event; OnKnockedOut stays detached.");
+                    return;
+                }
+                _knockedOutRelayWarned = true;
+                EntityEventInvoker.Warn($"{ID} has no native knockout event yet; OnKnockedOut is attached when a later handler subscribes.");
                 return;
             }
             _knockedOutRelay ??= RaiseKnockedOut;
             global::S1API.Utils.EventHelper.AddListener(_knockedOutRelay, nativeEvent);
+            _knockedOutRelayAttached = true;
         }
 
         private void UnsubscribeKnockedOutRelay()
         {
-            var nativeEvent = S1NPC != null && S1NPC.Health != null ? S1NPC.Health.onKnockedOut : null;
+            if (!_knockedOutRelayAttached)
+                return;
+            _knockedOutRelayAttached = false;
+            var nativeEvent = GetNativeKnockedOutEvent();
             if (_knockedOutRelay == null || nativeEvent == null)
                 return;
             global::S1API.Utils.EventHelper.RemoveListener(_knockedOutRelay, nativeEvent);
+        }
+
+        /// <summary>The game's knockout event of this NPC, or null while the NPC or its health component is missing.</summary>
+        private UnityEngine.Events.UnityEvent? GetNativeKnockedOutEvent()
+        {
+            // The managed null check comes first so an unbound wrapper never reaches Unity's native null check.
+            var native = S1NPC;
+            if (native is null || native == null)
+                return null;
+            var health = native.Health;
+            return health is null || health == null ? null : health.onKnockedOut;
         }
     }
 }

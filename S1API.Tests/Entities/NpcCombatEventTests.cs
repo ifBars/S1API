@@ -97,7 +97,7 @@ public sealed class NpcCombatEventTests : IDisposable
     [Fact]
     public void AnyEventsReportHandlersOnlyWhileSubscribed()
     {
-        Action<ApiNpc, ApiPlayer?> attacked = (_, _) => { };
+        Action<global::S1API.Entities.NPCAttackedByPlayerArgs> attacked = _ => { };
         Action<ApiNpc> knockedOut = _ => { };
         Assert.False(ApiNpc.HasAnyAttackedByPlayerHandlers);
         Assert.False(ApiNpc.HasAnyKnockedOutHandlers);
@@ -141,7 +141,7 @@ public sealed class NpcCombatEventTests : IDisposable
     {
         var npc = (ApiNpc)TestObjectFactory.CreateUninitialized(typeof(global::S1API.Entities.NPCs.DanSamwell));
         var other = (ApiNpc)TestObjectFactory.CreateUninitialized(typeof(global::S1API.Entities.NPCs.DanSamwell));
-        Action<global::S1API.Entities.NpcImpact> handler = _ => { };
+        Action<global::S1API.Entities.NPCImpact> handler = _ => { };
 
         npc.OnImpact += handler;
         Assert.True(npc.HasImpactHandlers);
@@ -156,10 +156,77 @@ public sealed class NpcCombatEventTests : IDisposable
         var npc = typeof(ApiNpc);
         Assert.Equal(typeof(Action<ApiPlayer>), npc.GetEvent("OnAttackedByPlayer")!.EventHandlerType);
         Assert.Equal(typeof(Action), npc.GetEvent("OnKnockedOut")!.EventHandlerType);
-        Assert.Equal(typeof(Action<global::S1API.Entities.NpcImpact>), npc.GetEvent("OnImpact")!.EventHandlerType);
-        Assert.Equal(typeof(Action<ApiNpc, ApiPlayer>), npc.GetEvent("OnAnyAttackedByPlayer", BindingFlags.Public | BindingFlags.Static)!.EventHandlerType);
+        Assert.Equal(typeof(Action<global::S1API.Entities.NPCImpact>), npc.GetEvent("OnImpact")!.EventHandlerType);
+        Assert.Equal(typeof(Action<global::S1API.Entities.NPCAttackedByPlayerArgs>), npc.GetEvent("OnAnyAttackedByPlayer", BindingFlags.Public | BindingFlags.Static)!.EventHandlerType);
         Assert.Equal(typeof(Action<ApiNpc>), npc.GetEvent("OnAnyKnockedOut", BindingFlags.Public | BindingFlags.Static)!.EventHandlerType);
         Assert.Equal(typeof(ApiPlayer), npc.GetProperty("LastAttacker")!.PropertyType);
         Assert.False(npc.GetProperty("LastAttacker")!.SetMethod?.IsPublic ?? false);
     }
+
+    [Fact]
+    public void NewPublicTypesUseTheNpcPrefix()
+    {
+        var assembly = typeof(ApiNpc).Assembly;
+        Assert.NotNull(assembly.GetType("S1API.Entities.NPCImpact"));
+        Assert.NotNull(assembly.GetType("S1API.Entities.NPCImpactType"));
+        Assert.NotNull(assembly.GetType("S1API.Entities.NPCAttackedByPlayerArgs"));
+        Assert.Null(assembly.GetType("S1API.Entities.NpcImpact"));
+        Assert.Null(assembly.GetType("S1API.Entities.NpcImpactType"));
+    }
+
+    [Fact]
+    public void AttackedByPlayerArgsAreReadOnly()
+    {
+        var type = typeof(global::S1API.Entities.NPCAttackedByPlayerArgs);
+        Assert.True(type.IsSealed);
+        Assert.Empty(type.GetConstructors(BindingFlags.Instance | BindingFlags.Public));
+        Assert.Empty(type.GetFields(BindingFlags.Instance | BindingFlags.Public));
+        Assert.Null(type.GetProperty("NPC")!.SetMethod);
+        Assert.Null(type.GetProperty("Attacker")!.SetMethod);
+    }
+
+    // NPC.ID reaches Unity's native null check, which the IL2CPP test host cannot run, so the raise paths that log
+    // or pass the id are covered on Mono only.
+#if MONOMELON
+    [Fact]
+    public void AnyAttackedByPlayerPassesTheNpcAndAttacker()
+    {
+        var npc = (ApiNpc)TestObjectFactory.CreateUninitialized(typeof(global::S1API.Entities.NPCs.DanSamwell));
+        var player = TestObjectFactory.CreateUninitialized<ApiPlayer>();
+        global::S1API.Entities.NPCAttackedByPlayerArgs? received = null;
+        Action<global::S1API.Entities.NPCAttackedByPlayerArgs> handler = args => received = args;
+        ApiNpc.OnAnyAttackedByPlayer += handler;
+        try
+        {
+            ApiNpc.RaiseAnyAttackedByPlayer(npc, player);
+        }
+        finally
+        {
+            ApiNpc.OnAnyAttackedByPlayer -= handler;
+        }
+
+        Assert.NotNull(received);
+        Assert.Same(npc, received!.NPC);
+        Assert.Same(player, received.Attacker);
+    }
+
+    [Fact]
+    public void KnockedOutRelayRetriesOnLaterSubscribesAndWarnsOnce()
+    {
+        // An unbound wrapper has no native NPC, so the relay cannot attach yet.
+        var npc = (ApiNpc)TestObjectFactory.CreateUninitialized(typeof(global::S1API.Entities.NPCs.DanSamwell));
+        Action first = () => { };
+        Action second = () => { };
+
+        npc.OnKnockedOut += first;
+        npc.OnKnockedOut += second;
+        npc.OnKnockedOut -= first;
+        npc.OnKnockedOut -= second;
+
+        var warning = Assert.Single(_log, entry => entry.Level == "warn");
+        Assert.Contains("attached when a later handler subscribes", warning.Message);
+        Assert.Contains(_log, entry => entry.Level == "debug" && entry.Message.Contains("still has no native knockout event"));
+        Assert.DoesNotContain(_log, entry => entry.Level == "error");
+    }
+#endif
 }

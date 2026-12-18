@@ -11,7 +11,7 @@ namespace S1API.Entities
     /// <summary>
     /// The kind of hit an NPC received.
     /// </summary>
-    public enum NpcImpactType
+    public enum NPCImpactType
     {
         /// <summary>A punch.</summary>
         Punch = 0,
@@ -30,16 +30,16 @@ namespace S1API.Entities
     /// <summary>
     /// A hit an NPC received, as passed to <see cref="NPC.OnImpact"/>.
     /// </summary>
-    public sealed class NpcImpact
+    public sealed class NPCImpact
     {
-        internal NpcImpact(S1Combat.Impact native, Player? attacker)
+        internal NPCImpact(S1Combat.Impact native, Player? attacker)
         {
             ImpactId = native.ImpactID;
             HitPoint = native.HitPoint;
             ForceDirection = native.ImpactForceDirection;
             Force = native.ImpactForce;
             Damage = native.ImpactDamage;
-            Type = (NpcImpactType)(int)native.ImpactType;
+            Type = (NPCImpactType)(int)native.ImpactType;
             IsLightning = native.ImpactType == S1Combat.EImpactType.Explosion
                           && native.ExplosionType == S1Combat.EExplosionType.Lightning;
             Attacker = attacker;
@@ -61,7 +61,7 @@ namespace S1API.Entities
         public float Damage { get; }
 
         /// <summary>The kind of hit.</summary>
-        public NpcImpactType Type { get; }
+        public NPCImpactType Type { get; }
 
         /// <summary>Whether the hit is a lightning strike.</summary>
         public bool IsLightning { get; }
