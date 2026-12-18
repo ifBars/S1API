@@ -28,6 +28,7 @@ public sealed class PlayerEventTests : IDisposable
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         var player = typeof(S1PlayerScripts.Player);
         Assert.NotNull(player.GetMethod("ConsumeProduct", flags));
+        Assert.NotNull(player.GetMethod("ConsumeProductInternal", flags));
         Assert.NotNull(player.GetMethod("EnterVehicle", flags));
         Assert.NotNull(player.GetMethod("ExitVehicle", flags));
         Assert.NotNull(player.GetMethod("CurrentVehicleChanged", flags));
@@ -39,12 +40,26 @@ public sealed class PlayerEventTests : IDisposable
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var patches = typeof(PlayerEventPatches);
+        Assert.NotNull(patches.GetMethod("ConsumeProductPrefix", flags)!.GetCustomAttribute<HarmonyPrefix>());
         Assert.NotNull(patches.GetMethod("ConsumeProductPostfix", flags)!.GetCustomAttribute<HarmonyPostfix>());
+        var internalPostfix = patches.GetMethod("ConsumeProductInternalPostfix", flags)!;
+        Assert.NotNull(internalPostfix.GetCustomAttribute<HarmonyPostfix>());
+        Assert.Equal("ConsumeProductInternal", internalPostfix.GetCustomAttribute<HarmonyPatch>()!.info.methodName);
         Assert.NotNull(patches.GetMethod("EnterVehiclePostfix", flags)!.GetCustomAttribute<HarmonyPostfix>());
         Assert.NotNull(patches.GetMethod("ExitVehiclePrefix", flags)!.GetCustomAttribute<HarmonyPrefix>());
         Assert.NotNull(patches.GetMethod("ExitVehiclePostfix", flags)!.GetCustomAttribute<HarmonyPostfix>());
         Assert.NotNull(patches.GetMethod("CurrentVehicleChangedPostfix", flags)!.GetCustomAttribute<HarmonyPostfix>());
-        Assert.NotNull(patches.GetMethod("PlayerOnDestroyPostfix", flags)!.GetCustomAttribute<HarmonyPostfix>());
+    }
+
+    [Fact]
+    public void DestroyIsHandledByTheExistingPlayerPatchOnly()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        Assert.DoesNotContain(
+            typeof(PlayerEventPatches).GetMethods(flags).SelectMany(m => m.GetCustomAttributes<HarmonyPatch>()),
+            attribute => attribute.info.methodName == "OnDestroy");
+        var destroy = typeof(PlayerPatches).GetMethod("PlayerOnDestroy", flags)!;
+        Assert.Equal("OnDestroy", destroy.GetCustomAttribute<HarmonyPatch>()!.info.methodName);
     }
 
     [Fact]
@@ -58,7 +73,18 @@ public sealed class PlayerEventTests : IDisposable
         Assert.Null(first.Left);
         Assert.Equal("van", first.Entered);
         Assert.False(repeat.Changed);
-        Assert.Equal(1, tracker.Count);
+    }
+
+    [Fact]
+    public void TrackerRaisesALateJoinEntryOnceInEitherOrderAndTheLaterExit()
+    {
+        // A joining client gets a seated remote player's vehicle from the spawn-time enter call and from the synced
+        // value; both report the same vehicle.
+        var tracker = new RemoteVehicleTracker<string>();
+
+        Assert.Equal("van", tracker.Apply(1, "van", 10).Entered);
+        Assert.False(tracker.Apply(1, "van", 10).Changed);
+        Assert.Equal("van", tracker.Apply(1, null, 0).Left);
     }
 
     [Fact]
@@ -73,7 +99,7 @@ public sealed class PlayerEventTests : IDisposable
         Assert.Equal("van", exit.Left);
         Assert.Null(exit.Entered);
         Assert.False(repeat.Changed);
-        Assert.Equal(0, tracker.Count);
+        Assert.False(tracker.Forget(1));
     }
 
     [Fact]
@@ -82,7 +108,7 @@ public sealed class PlayerEventTests : IDisposable
         var tracker = new RemoteVehicleTracker<string>();
 
         Assert.False(tracker.Apply(1, null, 0).Changed);
-        Assert.Equal(0, tracker.Count);
+        Assert.False(tracker.Forget(1));
     }
 
     [Fact]
@@ -115,11 +141,12 @@ public sealed class PlayerEventTests : IDisposable
 
         Assert.True(tracker.Apply(1, "van", 10).Changed);
         Assert.True(tracker.Apply(2, "van", 10).Changed);
-        Assert.Equal(2, tracker.Count);
+        Assert.True(tracker.Forget(1));
+        Assert.True(tracker.Forget(2));
     }
 
     [Fact]
-    public void ForgetAndClearDropTheRecordSoTheNextReportIsNew()
+    public void ForgetDropsTheRecordSoTheNextReportIsNew()
     {
         var tracker = new RemoteVehicleTracker<string>();
         tracker.Apply(1, "van", 10);
@@ -128,10 +155,7 @@ public sealed class PlayerEventTests : IDisposable
         Assert.True(tracker.Forget(1));
         Assert.False(tracker.Forget(1));
         Assert.Equal("van", tracker.Apply(1, "van", 10).Entered);
-
-        tracker.Clear();
-        Assert.Equal(0, tracker.Count);
-        Assert.False(tracker.Apply(2, null, 0).Changed);
+        Assert.Equal("truck", tracker.Apply(2, null, 0).Left);
     }
 
     [Fact]
@@ -155,7 +179,38 @@ public sealed class PlayerEventTests : IDisposable
         Assert.False(player.HasEnterVehicleHandlers);
         Assert.False(player.HasExitingVehicleHandlers);
         Assert.True(player.HasExitVehicleHandlers);
+        player.OnExitVehicle -= handler;
         Assert.Empty(_log);
+    }
+
+    [Fact]
+    public void StaticGatesCountPlayersWithHandlers()
+    {
+        var player = TestObjectFactory.CreateUninitialized<ApiPlayer>();
+        var other = TestObjectFactory.CreateUninitialized<ApiPlayer>();
+        Action<ApiVehicle> first = _ => { };
+        Action<ApiVehicle> second = _ => { };
+        Action<global::S1API.Products.ProductInstance> consumed = _ => { };
+        Assert.False(ApiPlayer.AnyEnterVehicleHandlers);
+        Assert.False(ApiPlayer.AnyProductConsumedHandlers);
+
+        player.OnEnterVehicle += first;
+        player.OnEnterVehicle += second;
+        other.OnEnterVehicle += first;
+        player.OnProductConsumed += consumed;
+        Assert.True(ApiPlayer.AnyEnterVehicleHandlers);
+        Assert.True(ApiPlayer.AnyProductConsumedHandlers);
+        Assert.False(ApiPlayer.AnyExitVehicleHandlers);
+        Assert.False(ApiPlayer.AnyExitingVehicleHandlers);
+
+        player.OnEnterVehicle -= first;
+        player.OnEnterVehicle -= second;
+        Assert.True(ApiPlayer.AnyEnterVehicleHandlers);
+        other.OnEnterVehicle -= first;
+        other.OnEnterVehicle -= first;
+        player.OnProductConsumed -= consumed;
+        Assert.False(ApiPlayer.AnyEnterVehicleHandlers);
+        Assert.False(ApiPlayer.AnyProductConsumedHandlers);
     }
 
     [Fact]

@@ -12,6 +12,13 @@ namespace S1API.Entities
         private Action<LandVehicle>? _exitingVehicleHandlers;
         private Action<LandVehicle>? _exitVehicleHandlers;
 
+        // Number of players with at least one handler per event, so the patches can skip the player lookup while
+        // nobody listens. A wrapper dropped with handlers still attached keeps its count, which only costs a lookup.
+        private static int _playersWithProductConsumedHandlers;
+        private static int _playersWithEnterVehicleHandlers;
+        private static int _playersWithExitingVehicleHandlers;
+        private static int _playersWithExitVehicleHandlers;
+
         /// <summary>
         /// Called when this player consumes a product.
         /// </summary>
@@ -21,8 +28,8 @@ namespace S1API.Entities
         /// </remarks>
         public event Action<ProductInstance> OnProductConsumed
         {
-            add => _productConsumedHandlers += value;
-            remove => _productConsumedHandlers -= value;
+            add => AddHandler(ref _productConsumedHandlers, value, ref _playersWithProductConsumedHandlers);
+            remove => RemoveHandler(ref _productConsumedHandlers, value, ref _playersWithProductConsumedHandlers);
         }
 
         /// <summary>
@@ -35,8 +42,8 @@ namespace S1API.Entities
         /// </remarks>
         public event Action<LandVehicle> OnEnterVehicle
         {
-            add => _enterVehicleHandlers += value;
-            remove => _enterVehicleHandlers -= value;
+            add => AddHandler(ref _enterVehicleHandlers, value, ref _playersWithEnterVehicleHandlers);
+            remove => RemoveHandler(ref _enterVehicleHandlers, value, ref _playersWithEnterVehicleHandlers);
         }
 
         /// <summary>
@@ -49,8 +56,8 @@ namespace S1API.Entities
         /// </remarks>
         public event Action<LandVehicle> OnExitVehicle
         {
-            add => _exitVehicleHandlers += value;
-            remove => _exitVehicleHandlers -= value;
+            add => AddHandler(ref _exitVehicleHandlers, value, ref _playersWithExitVehicleHandlers);
+            remove => RemoveHandler(ref _exitVehicleHandlers, value, ref _playersWithExitVehicleHandlers);
         }
 
         /// <summary>
@@ -63,9 +70,17 @@ namespace S1API.Entities
         /// </remarks>
         public event Action<LandVehicle> OnExitingVehicle
         {
-            add => _exitingVehicleHandlers += value;
-            remove => _exitingVehicleHandlers -= value;
+            add => AddHandler(ref _exitingVehicleHandlers, value, ref _playersWithExitingVehicleHandlers);
+            remove => RemoveHandler(ref _exitingVehicleHandlers, value, ref _playersWithExitingVehicleHandlers);
         }
+
+        internal static bool AnyProductConsumedHandlers => _playersWithProductConsumedHandlers > 0;
+
+        internal static bool AnyEnterVehicleHandlers => _playersWithEnterVehicleHandlers > 0;
+
+        internal static bool AnyExitingVehicleHandlers => _playersWithExitingVehicleHandlers > 0;
+
+        internal static bool AnyExitVehicleHandlers => _playersWithExitVehicleHandlers > 0;
 
         internal bool HasProductConsumedHandlers => _productConsumedHandlers != null;
 
@@ -93,6 +108,25 @@ namespace S1API.Entities
 
         internal void RaiseExitVehicle(LandVehicle vehicle) =>
             RaiseVehicleEvent(_exitVehicleHandlers, vehicle, nameof(OnExitVehicle));
+
+        private static void AddHandler<T>(ref Action<T>? handlers, Action<T>? value, ref int playersWithHandlers)
+        {
+            if (value == null)
+                return;
+            var had = handlers != null;
+            handlers += value;
+            if (!had)
+                playersWithHandlers++;
+        }
+
+        private static void RemoveHandler<T>(ref Action<T>? handlers, Action<T>? value, ref int playersWithHandlers)
+        {
+            if (value == null || handlers == null)
+                return;
+            handlers -= value;
+            if (handlers == null)
+                playersWithHandlers--;
+        }
 
         private void RaiseVehicleEvent(Action<LandVehicle>? handlers, LandVehicle vehicle, string eventName)
         {
