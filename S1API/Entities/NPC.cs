@@ -3562,9 +3562,12 @@ namespace S1API.Entities
                     return (NPC?)ctor.Invoke(null);
 #endif
             }
-            catch
+            catch (System.Exception ex)
             {
-                // Swallow exceptions to avoid breaking prefab configuration when base NPCs are not yet available.
+                // Not rethrown, so prefab configuration keeps working when base NPCs are not yet available.
+                // Failing is normal before the scene loads, so this stays at debug level.
+                var cause = ex is TargetInvocationException { InnerException: { } inner } ? inner : ex;
+                Logger.Debug($"Creating the built-in NPC wrapper {npcType.Name} failed; no wrapper returned: {cause.GetType().Name}: {cause.Message}");
             }
 
             return null;
