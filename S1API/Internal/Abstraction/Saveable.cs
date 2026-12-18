@@ -127,7 +127,7 @@ namespace S1API.Internal.Abstraction
         /// <param name="folderPath">The folder path containing the save files to load from.</param>
         internal virtual void LoadInternal(string folderPath)
         {
-            FieldInfo[] saveableFields = GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            FieldInfo[] saveableFields = ReflectionUtils.GetAllFields(GetType(), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             foreach (FieldInfo saveableField in saveableFields)
             {
                 SaveableField? saveableFieldAttribute = saveableField.GetCustomAttribute<SaveableField>();
@@ -171,6 +171,19 @@ namespace S1API.Internal.Abstraction
         /// <param name="extraSaveables">Reference to a list of extra saveable files that should not be deleted during cleanup.</param>
         internal virtual void SaveInternal(string folderPath, ref List<string> extraSaveables)
         {
+            List<string> keptFiles = extraSaveables;
+            WriteSaveableFields(folderPath, fileName => keptFiles.Add(fileName));
+            OnSaved();
+        }
+
+        /// <summary>
+        /// INTERNAL: Writes every <see cref="SaveableField"/> to its JSON file in <paramref name="folderPath"/>,
+        /// or deletes the file when the field is null. Enumerates the same fields as <see cref="LoadInternal"/>.
+        /// </summary>
+        /// <param name="folderPath">The folder path where save files should be written.</param>
+        /// <param name="onFileKept">Receives the file name of each file that is written, before it is written.</param>
+        internal void WriteSaveableFields(string folderPath, Action<string> onFileKept)
+        {
             FieldInfo[] saveableFields = ReflectionUtils.GetAllFields(GetType(), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             foreach (FieldInfo saveableField in saveableFields)
             {
@@ -192,15 +205,13 @@ namespace S1API.Internal.Abstraction
                 {
                     // We add this to the extra saveables to prevent the game from deleting it
                     // Otherwise, it'll delete it after it finishes saving and does clean up
-                    extraSaveables.Add(saveFileName);
+                    onFileKept(saveFileName);
 
                     // Write our data
                     string data = JsonConvert.SerializeObject(value, Formatting.Indented, ISaveable.SerializerSettings);
                     File.WriteAllText(saveDataPath, data);
                 }
             }
-
-            OnSaved();
         }
 
         /// <summary>
