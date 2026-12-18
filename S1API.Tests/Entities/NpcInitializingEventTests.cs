@@ -3,7 +3,7 @@ using HarmonyLib;
 using S1API.Internal.Entities;
 using S1API.Internal.Patches;
 using ApiNpc = S1API.Entities.NPC;
-using NpcInitializingArgs = S1API.Entities.NpcInitializingArgs;
+using NPCInitializingArgs = S1API.Entities.NPCInitializingArgs;
 
 #if IL2CPPMELON
 using S1NPCs = Il2CppScheduleOne.NPCs;
@@ -34,7 +34,7 @@ public sealed class NpcInitializingEventTests : IDisposable
     [Fact]
     public void HandlersRunInOrderAndShareTheMutableArgs()
     {
-        var args = new NpcInitializingArgs("npc_a", null);
+        var args = new NPCInitializingArgs("npc_a", null);
         var order = new List<int>();
         ApiNpc.OnInitializing += First;
         ApiNpc.OnInitializing += Second;
@@ -54,8 +54,8 @@ public sealed class NpcInitializingEventTests : IDisposable
         Assert.Contains(_log, l => l.Level == "debug" && l.Message == "npc_a initializing.");
         Assert.DoesNotContain(_log, l => l.Level != "debug");
 
-        void First(NpcInitializingArgs a) => order.Add(1);
-        void Second(NpcInitializingArgs a) => order.Add(a.Id == "npc_a" ? 2 : -1);
+        void First(NPCInitializingArgs a) => order.Add(1);
+        void Second(NPCInitializingArgs a) => order.Add(a.Id == "npc_a" ? 2 : -1);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class NpcInitializingEventTests : IDisposable
         ApiNpc.OnInitializing += Good;
         try
         {
-            ApiNpc.RaiseInitializing(new NpcInitializingArgs("npc_b", null));
+            ApiNpc.RaiseInitializing(new NPCInitializingArgs("npc_b", null));
         }
         finally
         {
@@ -77,8 +77,8 @@ public sealed class NpcInitializingEventTests : IDisposable
         Assert.Equal(1, calls);
         Assert.Single(_log, l => l.Level == "error" && l.Message.Contains("A handler of OnInitializing of npc_b threw"));
 
-        void Bad(NpcInitializingArgs a) => throw new InvalidOperationException("boom");
-        void Good(NpcInitializingArgs a) => calls++;
+        void Bad(NPCInitializingArgs a) => throw new InvalidOperationException("boom");
+        void Good(NPCInitializingArgs a) => calls++;
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class NpcInitializingEventTests : IDisposable
     {
         Assert.False(ApiNpc.HasInitializingHandlers);
 
-        ApiNpc.RaiseInitializing(new NpcInitializingArgs("npc_c", null));
+        ApiNpc.RaiseInitializing(new NPCInitializingArgs("npc_c", null));
 
         Assert.Empty(_log);
     }
@@ -95,9 +95,41 @@ public sealed class NpcInitializingEventTests : IDisposable
     public void PublicSurfaceExists()
     {
         var initializing = typeof(ApiNpc).GetEvent("OnInitializing", BindingFlags.Public | BindingFlags.Static);
-        Assert.Equal(typeof(Action<NpcInitializingArgs>), initializing!.EventHandlerType);
-        Assert.True(typeof(NpcInitializingArgs).GetProperty("Mugshot")!.SetMethod!.IsPublic);
-        Assert.Null(typeof(NpcInitializingArgs).GetProperty("Id")!.SetMethod);
-        Assert.Empty(typeof(NpcInitializingArgs).GetFields(BindingFlags.Public | BindingFlags.Instance));
+        Assert.Equal(typeof(Action<NPCInitializingArgs>), initializing!.EventHandlerType);
+        Assert.True(typeof(NPCInitializingArgs).GetProperty("Mugshot")!.SetMethod!.IsPublic);
+        Assert.Null(typeof(NPCInitializingArgs).GetProperty("Id")!.SetMethod);
+        Assert.Empty(typeof(NPCInitializingArgs).GetFields(BindingFlags.Public | BindingFlags.Instance));
+        Assert.Null(typeof(ApiNpc).Assembly.GetType("S1API.Entities.NpcInitializingArgs"));
     }
+
+    [Fact]
+    public void UntouchedOrNullMugshotIsNotWrittenBack()
+    {
+        var untouched = new NPCInitializingArgs("npc_a", null);
+        Assert.False(untouched.TryGetReplacement(out _));
+
+        var cleared = new NPCInitializingArgs("npc_a", null) { Mugshot = null };
+        Assert.False(cleared.TryGetReplacement(out _));
+    }
+
+    // Sprites are created uninitialized, which the IL2CPP test host cannot do for Unity objects.
+#if MONOMELON
+    [Fact]
+    public void OnlyANewNonNullMugshotIsWrittenBack()
+    {
+        var original = TestObjectFactory.CreateUninitialized<UnityEngine.Sprite>();
+        var replacement = TestObjectFactory.CreateUninitialized<UnityEngine.Sprite>();
+
+        var replaced = new NPCInitializingArgs("npc_a", original) { Mugshot = replacement };
+        Assert.True(replaced.TryGetReplacement(out var written));
+        Assert.Same(replacement, written);
+
+        var cleared = new NPCInitializingArgs("npc_a", original) { Mugshot = null };
+        Assert.False(cleared.TryGetReplacement(out _));
+
+        var restored = new NPCInitializingArgs("npc_a", original) { Mugshot = replacement };
+        restored.Mugshot = original;
+        Assert.False(restored.TryGetReplacement(out _));
+    }
+#endif
 }
