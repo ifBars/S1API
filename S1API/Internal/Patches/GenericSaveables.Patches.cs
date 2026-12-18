@@ -165,12 +165,13 @@ namespace S1API.Internal.Patches
 		{
 			foreach (var saveable in saveables)
 			{
-				if (saveable.LoadOrder != loadOrder)
-					continue;
-
 				string path = Path.Combine(basePath, saveable.GetType().Name);
 				try
 				{
+					// LoadOrder is virtual and mod-overridable, so a throwing getter must stay inside the per-saveable guard
+					if (saveable.LoadOrder != loadOrder)
+						continue;
+
 					if (Directory.Exists(path))
 						saveable.LoadInternal(path);
 					else

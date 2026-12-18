@@ -113,6 +113,27 @@ public sealed class SaveableLoadIsolationTests : IDisposable
     }
 
     [Fact]
+    public void ThrowingLoadOrderDoesNotStopLaterSaveables()
+    {
+        string healthyFolder = Directory.CreateDirectory(Path.Combine(_root, nameof(HealthyData))).FullName;
+        File.WriteAllText(Path.Combine(healthyFolder, "value.json"), "{\"Count\": 8, \"Name\": \"c\"}");
+
+        var healthy = new HealthyData();
+        var created = new List<Saveable>();
+
+        GenericSaveablesPatches.LoadSaveables(
+            new Saveable[] { new ThrowingLoadOrderData(), healthy },
+            SaveableLoadOrder.AfterBaseGame,
+            _root,
+            created.Add);
+
+        Assert.Equal(8, healthy.Value.Count);
+        Assert.Empty(created);
+        string error = Assert.Single(_errors);
+        Assert.Contains(typeof(ThrowingLoadOrderData).FullName!, error);
+    }
+
+    [Fact]
     public void LoadSaveablesSkipsOtherLoadOrder()
     {
         Directory.CreateDirectory(Path.Combine(_root, nameof(HealthyData)));
@@ -182,6 +203,11 @@ public sealed class SaveableLoadIsolationTests : IDisposable
             LoadedCalls++;
             throw new InvalidOperationException("OnLoaded failure from a mod.");
         }
+    }
+
+    private sealed class ThrowingLoadOrderData : Saveable
+    {
+        public override SaveableLoadOrder LoadOrder => throw new InvalidOperationException("LoadOrder failure from a mod.");
     }
 
     private sealed class MissingFolderData : Saveable
