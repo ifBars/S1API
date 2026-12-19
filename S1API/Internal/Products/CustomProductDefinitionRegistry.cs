@@ -12,11 +12,14 @@ using S1API.Products;
 namespace S1API.Internal.Products
 {
     /// <summary>
-    /// INTERNAL: Retains mod-owned product definitions for the process lifetime
-    /// and restores their scene-scoped native registrations around save loading.
+    /// INTERNAL: Retains mod-owned product definitions for the process lifetime,
+    /// keeps save- and session-restored definitions until the game leaves that save
+    /// or session, and restores their scene-scoped native registrations around save loading.
     /// </summary>
     internal static class CustomProductDefinitionRegistry
     {
+        private static readonly Logging.Log Logger =
+            new Logging.Log("CustomProductDefinitionRegistry");
         private static readonly object Gate = new object();
         private static readonly object ApplyGate = new object();
         private static readonly Dictionary<string, CustomProductDefinitionRegistration>
@@ -73,6 +76,31 @@ namespace S1API.Internal.Products
             CustomProductDefinitionMetadata? metadata,
             CustomProductSaveDescriptorData? saveDescriptor)
         {
+            return Register(
+                ownerId,
+                productId,
+                productName,
+                initialPrice,
+                definition,
+                metadata,
+                saveDescriptor,
+                CustomProductRegistrationScope.Process);
+        }
+
+        /// <summary>
+        /// Records a registration with an explicit lifetime. The scope applies only when this call
+        /// adds the registration; a repeated same-owner call keeps the existing scope.
+        /// </summary>
+        internal static S1Product.ProductDefinition Register(
+            string ownerId,
+            string productId,
+            string productName,
+            float initialPrice,
+            S1Product.ProductDefinition definition,
+            CustomProductDefinitionMetadata? metadata,
+            CustomProductSaveDescriptorData? saveDescriptor,
+            CustomProductRegistrationScope scope)
+        {
             string normalizedOwnerId = NormalizeRequired(ownerId, nameof(ownerId));
             string normalizedProductId = NormalizeRequired(productId, nameof(productId));
             string normalizedProductName = NormalizeRequired(productName, nameof(productName));
@@ -121,7 +149,10 @@ namespace S1API.Internal.Products
                             initialPrice,
                             definition,
                             metadata,
-                            saveDescriptor);
+                            saveDescriptor)
+                        {
+                            Scope = scope
+                        };
                         Registrations.Add(normalizedProductId, registration);
                         added = true;
                     }
@@ -276,7 +307,57 @@ namespace S1API.Internal.Products
 
             GameLifecycle.OnPreLoad += OnPreLoad;
             GameLifecycle.OnLoadComplete += OnLoadComplete;
+            GameLifecycle.OnPreSceneChange += OnPreSceneChange;
             _hooked = true;
+        }
+
+        /// <summary>
+        /// Drops save- and session-scoped registrations when the game leaves the current save or
+        /// network session (exit to menu, loading a save, joining a host). The native Registry
+        /// removes runtime items on the same event, and the next pre-load re-applies only what
+        /// remains, so the next save never sees the previous one's products.
+        /// </summary>
+        private static void OnPreSceneChange()
+        {
+            var dropped = new List<CustomProductDefinitionRegistration>();
+            lock (ApplyGate)
+            {
+                lock (Gate)
+                {
+                    foreach (CustomProductDefinitionRegistration registration in Registrations.Values)
+                    {
+                        if (registration.Scope != CustomProductRegistrationScope.Process)
+                            dropped.Add(registration);
+                    }
+
+                    foreach (CustomProductDefinitionRegistration registration in dropped)
+                        Registrations.Remove(registration.ProductId);
+                }
+
+                foreach (CustomProductDefinitionRegistration registration in dropped)
+                {
+                    if (registration.PresentationState == null)
+                        continue;
+
+                    try
+                    {
+                        _presentationRuntime.Apply(registration, null);
+                    }
+                    catch (Exception exception)
+                    {
+                        MelonLoader.MelonLogger.Error(
+                            "[CustomProductDefinitionRegistry] Failed to restore presentation " +
+                            $"fallbacks while dropping '{registration.ProductId}': {exception}");
+                    }
+                }
+            }
+
+            if (dropped.Count != 0)
+            {
+                Logger.Debug(
+                    $"Dropped {dropped.Count} save- or session-scoped custom product " +
+                    "registration(s) before the scene change.");
+            }
         }
 
         private static void OnPreLoad()
@@ -337,6 +418,7 @@ namespace S1API.Internal.Products
                     {
                         GameLifecycle.OnPreLoad -= OnPreLoad;
                         GameLifecycle.OnLoadComplete -= OnLoadComplete;
+                        GameLifecycle.OnPreSceneChange -= OnPreSceneChange;
                     }
 
                     Registrations.Clear();
@@ -376,10 +458,35 @@ namespace S1API.Internal.Products
             OnLoadComplete();
         }
 
+        internal static void InvokePreSceneChangeForTesting()
+        {
+            OnPreSceneChange();
+        }
+
         internal static bool IsRegistered(string productId)
         {
             lock (Gate)
                 return Registrations.ContainsKey(productId);
+        }
+
+        /// <summary>
+        /// Re-scopes a registration that a save provider just rebuilt through the public builder,
+        /// which always registers with <see cref="CustomProductRegistrationScope.Process"/>.
+        /// </summary>
+        internal static bool TrySetScope(string productId, CustomProductRegistrationScope scope)
+        {
+            lock (Gate)
+            {
+                if (!Registrations.TryGetValue(
+                        productId,
+                        out CustomProductDefinitionRegistration? registration))
+                {
+                    return false;
+                }
+
+                registration.Scope = scope;
+                return true;
+            }
         }
 
         internal static CustomProductSaveDescriptorData[] GetSaveDescriptors()
@@ -389,8 +496,13 @@ namespace S1API.Internal.Products
                 var descriptors = new List<CustomProductSaveDescriptorData>();
                 foreach (CustomProductDefinitionRegistration registration in Registrations.Values)
                 {
-                    if (registration.SaveDescriptor == null)
+                    // A client must not copy the host's products into its own saves.
+                    if (registration.SaveDescriptor == null ||
+                        registration.Scope == CustomProductRegistrationScope.NetworkSession)
+                    {
                         continue;
+                    }
+
                     descriptors.Add(registration.SaveDescriptor);
                 }
                 descriptors.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.ProductId, right.ProductId));

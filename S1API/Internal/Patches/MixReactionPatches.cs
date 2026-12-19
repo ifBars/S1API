@@ -4,12 +4,14 @@ using S1Product = Il2CppScheduleOne.Product;
 using S1Registry = Il2CppScheduleOne.Registry;
 using S1Packaging = Il2CppScheduleOne.Product.Packaging;
 using EffectList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Effects.Effect>;
+using FishNetInstanceFinder = Il2CppFishNet.InstanceFinder;
 #elif MONOMELON
 using S1Effects = ScheduleOne.Effects;
 using S1Product = ScheduleOne.Product;
 using S1Registry = ScheduleOne.Registry;
 using S1Packaging = ScheduleOne.Product.Packaging;
 using EffectList = System.Collections.Generic.List<ScheduleOne.Effects.Effect>;
+using FishNetInstanceFinder = FishNet.InstanceFinder;
 #endif
 using System;
 using System.Linq;
@@ -314,7 +316,12 @@ namespace S1API.Internal.Patches
                         output.Price,
                         generated,
                         generatedMetadata,
-                        saveDescriptor);
+                        saveDescriptor,
+                        // The observer RPC also runs on clients. Their copy of the host's mix
+                        // must not reach the client's own saves.
+                        FishNetInstanceFinder.IsServer
+                            ? CustomProductRegistrationScope.Save
+                            : CustomProductRegistrationScope.NetworkSession);
 
                     CompleteGeneratedMixCreation(generated);
                 }

@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using S1API.Lifecycle;
 using S1API.Products;
 using S1API.Internal.Properties;
 using UnityEngine;
@@ -31,6 +32,7 @@ namespace S1API.Internal.Products
         private static readonly Dictionary<string, ICustomProductSaveProvider> Providers =
             new Dictionary<string, ICustomProductSaveProvider>(StringComparer.OrdinalIgnoreCase);
         private static string? _restoredSaveFolder;
+        private static bool _hooked;
 
         internal static ICustomProductSaveProvider RegisterProvider(ICustomProductSaveProvider provider)
         {
@@ -98,6 +100,13 @@ namespace S1API.Internal.Products
                 }
 
                 _restoredSaveFolder = saveFolder;
+                if (!_hooked)
+                {
+                    // Reloading the same save after exiting to the menu must restore its
+                    // descriptors again: the registry drops them on the same event.
+                    GameLifecycle.OnPreSceneChange += OnPreSceneChange;
+                    _hooked = true;
+                }
             }
             try
             {
@@ -126,13 +135,27 @@ namespace S1API.Internal.Products
             }
         }
 
+        private static void OnPreSceneChange()
+        {
+            lock (Gate)
+                _restoredSaveFolder = null;
+        }
+
+        internal static void InvokePreSceneChangeForTesting() => OnPreSceneChange();
+
+        internal static string? RestoredSaveFolderForTesting
+        {
+            get { lock (Gate) return _restoredSaveFolder; }
+            set { lock (Gate) _restoredSaveFolder = value; }
+        }
+
         private static void RestoreOne(CustomProductSaveDescriptor descriptor)
         {
             if (CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId))
                 return;
             if (string.IsNullOrEmpty(descriptor.ProviderId))
             {
-                RestoreFallback(descriptor);
+                RestoreFallback(descriptor, CustomProductRegistrationScope.Save);
                 return;
             }
             ICustomProductSaveProvider? provider;
@@ -140,13 +163,13 @@ namespace S1API.Internal.Products
             if (provider == null)
             {
                 Warn($"custom product '{descriptor.ProductId}' requires provider '{descriptor.ProviderId}', which is not installed; it was skipped safely");
-                RestoreFallback(descriptor);
+                RestoreFallback(descriptor, CustomProductRegistrationScope.Save);
                 return;
             }
             if (descriptor.ProviderVersion > provider.MaximumDescriptorVersion)
             {
                 Warn($"custom product '{descriptor.ProductId}' needs a newer '{descriptor.ProviderId}' provider; it was skipped safely");
-                RestoreFallback(descriptor);
+                RestoreFallback(descriptor, CustomProductRegistrationScope.Save);
                 return;
             }
             try
@@ -157,20 +180,30 @@ namespace S1API.Internal.Products
                     if (!string.Equals(builder.ProductId, descriptor.ProductId, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("provider returned a different product ID; automatic renamed-ID migration is not supported");
                     builder.Build();
+                    // The provider rebuilt this product from the loaded save's data, so it belongs
+                    // to that save rather than to the process.
+                    if (!CustomProductDefinitionRegistry.TrySetScope(
+                            descriptor.ProductId,
+                            CustomProductRegistrationScope.Save))
+                    {
+                        RestoreFallback(descriptor, CustomProductRegistrationScope.Save);
+                    }
                 }
                 else
                 {
-                    RestoreFallback(descriptor);
+                    RestoreFallback(descriptor, CustomProductRegistrationScope.Save);
                 }
             }
             catch (Exception exception)
             {
                 Warn($"custom product '{descriptor.ProductId}' could not be reconstructed by '{descriptor.ProviderId}'; it was skipped safely: {exception.Message}");
-                RestoreFallback(descriptor);
+                RestoreFallback(descriptor, CustomProductRegistrationScope.Save);
             }
         }
 
-        private static void RestoreFallback(CustomProductSaveDescriptor descriptor)
+        private static void RestoreFallback(
+            CustomProductSaveDescriptor descriptor,
+            CustomProductRegistrationScope scope)
         {
             try
             {
@@ -215,7 +248,7 @@ namespace S1API.Internal.Products
                     generatedMixColor);
                 try
                 {
-                    CustomProductDefinitionRegistry.Register(data.OwnerId, data.ProductId, data.ProductName, data.InitialPrice, native, metadata, data);
+                    CustomProductDefinitionRegistry.Register(data.OwnerId, data.ProductId, data.ProductName, data.InitialPrice, native, metadata, data, scope);
                     Warn($"custom product '{data.ProductId}' used S1API's asset-free fallback; reinstall '{descriptor.ProviderId ?? data.OwnerId}' to restore provider presentation and content");
                 }
                 catch
@@ -278,7 +311,7 @@ namespace S1API.Internal.Products
             }
 
             if (!CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId))
-                RestoreFallback(descriptor);
+                RestoreFallback(descriptor, CustomProductRegistrationScope.NetworkSession);
             return CustomProductDefinitionRegistry.IsRegistered(descriptor.ProductId);
         }
 
