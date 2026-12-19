@@ -319,9 +319,21 @@ namespace S1API.Internal.Entities.Suppliers
                 .FirstOrDefault(candidate => candidate != null && candidate.gameObject.name == StashObjectName);
         }
 
-        private static void BindDeadDrop(
+        /// <summary>
+        /// Checks that a configured stash dead drop can be bound, without changing any state.
+        /// </summary>
+        internal static void ValidateBinding(
             S1Economy.Supplier supplier,
-            string deadDropGuid)
+            string? stashDeadDropGuid)
+        {
+            if (!string.IsNullOrWhiteSpace(stashDeadDropGuid))
+                ResolveDeadDrop(supplier, stashDeadDropGuid!);
+        }
+
+        private static (DeadDropInstance DeadDrop, S1Storage.StorageEntityInteractable Interactable)
+            ResolveDeadDrop(
+                S1Economy.Supplier supplier,
+                string deadDropGuid)
         {
             DeadDropInstance deadDrop =
                 DeadDropManager.GetByGUID(deadDropGuid) ??
@@ -348,6 +360,17 @@ namespace S1API.Internal.Entities.Suppliers
                 nativeDeadDrop.Storage.GetComponentInChildren<S1Storage.StorageEntityInteractable>(true) ??
                 throw new InvalidOperationException(
                     $"Dead drop '{deadDrop.Name}' has no storage interaction component.");
+            return (deadDrop, interactable);
+        }
+
+        private static void BindDeadDrop(
+            S1Economy.Supplier supplier,
+            string deadDropGuid)
+        {
+            (DeadDropInstance deadDrop, S1Storage.StorageEntityInteractable interactable) =
+                ResolveDeadDrop(supplier, deadDropGuid);
+            S1Economy.DeadDrop nativeDeadDrop = deadDrop.S1DeadDrop;
+            int supplierKey = supplier.GetInstanceID();
 
             RemoveGeneratedPrefabStash(supplier);
 

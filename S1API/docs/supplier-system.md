@@ -52,6 +52,7 @@ storable to appear in the supplier shop. You can also pass an already registered
 - A custom NPC cannot be both a supplier and a dealer. Choose one native root role per NPC type.
 - `WithOrderLimits(minimum, maximum)` requires finite values, `minimum >= 0`, `maximum > 0`, and `maximum >= minimum`.
 - Every delivery listing must reference a storable item. Register custom items before S1API configures the NPC prefab.
+- `WithStashDeadDrop(...)` reserves that dead drop for one supplier. S1API doesn't pick a different dead drop for you: if another supplier (possibly from another mod) already uses it, the later supplier isn't started. S1API logs one error naming the supplier and the dead drop, and that supplier's meeting, stash, shop and deliveries stay disabled for the session.
 - Use a permanent, unique ID in `WithIdentity(...)`. S1API derives persistent supplier infrastructure from that ID, so changing it breaks continuity with existing saves. When a released supplier must adopt a new runtime NPC ID, opt in to `WithPersistentId("old_supplier_id")` in the supplier defaults. The runtime NPC ID changes while the generated shop, delivery vehicle, and stash keep their former persistent identities. New suppliers should omit this migration-only option.
 - Configure supplier defaults in `ConfigurePrefab`, not in `OnCreated`. This keeps host, client, and saved-game prefab data consistent.
 
