@@ -1,8 +1,16 @@
 using System.Reflection;
+using S1API.Internal.Networking;
 using S1API.Networking;
 
 namespace S1API.Tests.Networking;
 
+[CollectionDefinition(ModChannelCollection.Name, DisableParallelization = true)]
+public sealed class ModChannelCollection
+{
+    public const string Name = "ModChannel";
+}
+
+[Collection(ModChannelCollection.Name)]
 public sealed class ModChannelTests : IDisposable
 {
     private readonly List<string> _log = new();
@@ -52,15 +60,96 @@ public sealed class ModChannelTests : IDisposable
         Assert.Equal(60000, ModChannel.MaxPayloadChars);
     }
 
-    [Theory]
-    [InlineData("S1API.Internal.Networking.ModChannelFrame")]
-    [InlineData("S1API.Internal.Patches.ModChannelPatches")]
-    [InlineData("S1API.Internal.Patches.ModChannelServerReaderPatch")]
-    [InlineData("S1API.Internal.Patches.ModChannelSendLogicPatch")]
-    [InlineData("S1API.Internal.Patches.ModChannelReceiveLogicPatch")]
-    public void TheQuestStateTransportIsGone(string typeName)
+    [Fact]
+    public void BroadcastTypeNameIsPinnedBecauseFishNetKeysBroadcastsByIt()
     {
-        Assert.Null(typeof(ModChannel).Assembly.GetType(typeName));
+        // FishNet derives the broadcast key from typeof(T).FullName. Renaming or moving the type changes the key,
+        // so peers on different S1API versions would silently stop understanding each other.
+        Assert.Equal("S1API.Internal.Networking.ModChannelBroadcast", typeof(ModChannelBroadcast).FullName);
+    }
+
+    [Fact]
+    public void GetAcceptsIdsUpToTheLimitAndRejectsLongerOnes()
+    {
+        string longest = new string('a', ModChannel.MaxChannelIdChars);
+
+        Assert.Equal(128, ModChannel.MaxChannelIdChars);
+        Assert.Equal(longest, ModChannel.Get(longest).Id);
+        Assert.Throws<ArgumentException>(() => ModChannel.Get(longest + "a"));
+    }
+
+    [Fact]
+    public void ReceivedMessageWithAnOverlongChannelIdIsDroppedWithOneWarning()
+    {
+        string tooLong = new string('a', ModChannel.MaxChannelIdChars + 1);
+
+        ModChannel.ReceiveFromClient(tooLong, "x", null, "client 4");
+        ModChannel.ReceiveFromClient(tooLong + "b", "x", null, "client 4");
+        ModChannel.ReceiveFromServer(tooLong, "x");
+
+        Assert.Single(_log, line => line.StartsWith("warn: "));
+        Assert.Contains(_log, line => line.StartsWith("warn: A ModChannel message from client 4 has a channel id of 129 characters"));
+        Assert.DoesNotContain(_log, line => line.Contains(tooLong));
+    }
+
+    [Fact]
+    public void UnknownChannelWarningsAreBoundedPerSession()
+    {
+        for (int i = 0; i < 100; i++)
+            ModChannel.ReceiveFromClient("mod.unknown." + i, "x", null, "client 5");
+
+        Assert.Equal(8, _log.Count(line => line.StartsWith("warn: Channel 'mod.unknown.")));
+        Assert.Single(_log, line => line.StartsWith("warn: More than 8 unknown channel ids received this session"));
+        Assert.Equal(9, _log.Count(line => line.StartsWith("warn: ")));
+    }
+
+    [Fact]
+    public void ClearReportsLetsTheNextSessionWarnAgain()
+    {
+        ModChannel.WarnOnce("mod.a", "SendToServer.not-connected", "first");
+        ModChannel.WarnOnce("mod.a", "SendToServer.not-connected", "repeat");
+        ModChannel.ReceiveFromServer("mod.missing", "1");
+
+        ModChannel.ClearReports();
+        ModChannel.WarnOnce("mod.a", "SendToServer.not-connected", "next session");
+        ModChannel.ReceiveFromServer("mod.missing", "2");
+
+        Assert.Contains("warn: next session Repeats are logged at debug level only.", _log);
+        Assert.Equal(2, _log.Count(line => line.StartsWith("warn: Channel 'mod.missing' received a message")));
+    }
+
+    [Fact]
+    public void ClearReportsKeepsChannelsAndHandlers()
+    {
+        var got = new List<string>();
+        ModChannel.Get("mod.a").OnClientReceive += message => got.Add(message.Payload);
+
+        ModChannel.ClearReports();
+        ModChannel.ReceiveFromServer("mod.a", "still here");
+
+        Assert.Equal(new[] { "still here" }, got);
+    }
+
+    [Fact]
+    public void HandlersGetTheChannelPayloadAndSender()
+    {
+        ModChannel channel = ModChannel.Get("mod.args");
+        ModChannelMessageArgs? server = null;
+        ModChannelMessageArgs? client = null;
+        channel.OnServerReceive += message => server = message;
+        channel.OnClientReceive += message => client = message;
+
+        ModChannel.ReceiveFromClient("mod.args", "up", null, "client 6");
+        ModChannel.ReceiveFromServer("mod.args", "down");
+
+        Assert.NotNull(server);
+        Assert.Same(channel, server!.Channel);
+        Assert.Equal("up", server.Payload);
+        Assert.Null(server.Sender);
+        Assert.NotNull(client);
+        Assert.Same(channel, client!.Channel);
+        Assert.Equal("down", client.Payload);
+        Assert.Null(client.Sender);
     }
 
     [Fact]
@@ -69,9 +158,9 @@ public sealed class ModChannelTests : IDisposable
         ModChannel channel = ModChannel.Get("mod.a");
         var got = new List<string>();
         channel.OnClientReceive += _ => throw new InvalidOperationException("boom");
-        channel.OnClientReceive += payload => got.Add(payload);
-        channel.OnServerReceive += (_, _) => throw new InvalidOperationException("boom");
-        channel.OnServerReceive += (sender, payload) => got.Add("server:" + payload + ":" + (sender == null));
+        channel.OnClientReceive += message => got.Add(message.Payload);
+        channel.OnServerReceive += _ => throw new InvalidOperationException("boom");
+        channel.OnServerReceive += message => got.Add("server:" + message.Payload + ":" + (message.Sender == null));
 
         channel.DeliverToClient("hello");
         channel.DeliverToServer(null, "hi");
@@ -86,8 +175,8 @@ public sealed class ModChannelTests : IDisposable
     {
         var a = new List<string>();
         var b = new List<string>();
-        ModChannel.Get("mod.a").OnClientReceive += a.Add;
-        ModChannel.Get("mod.b").OnClientReceive += b.Add;
+        ModChannel.Get("mod.a").OnClientReceive += message => a.Add(message.Payload);
+        ModChannel.Get("mod.b").OnClientReceive += message => b.Add(message.Payload);
 
         ModChannel.ReceiveFromServer("mod.a", "for a");
 
@@ -99,7 +188,7 @@ public sealed class ModChannelTests : IDisposable
     public void ReceivedNullPayloadIsDeliveredAsEmpty()
     {
         var got = new List<string>();
-        ModChannel.Get("mod.a").OnClientReceive += got.Add;
+        ModChannel.Get("mod.a").OnClientReceive += message => got.Add(message.Payload);
 
         ModChannel.ReceiveFromServer("mod.a", null);
 
@@ -146,7 +235,7 @@ public sealed class ModChannelTests : IDisposable
     public void ClientMessageWithUnresolvedSenderIsDeliveredWithNullAndWarnedOnce()
     {
         var senders = new List<bool>();
-        ModChannel.Get("mod.a").OnServerReceive += (sender, _) => senders.Add(sender == null);
+        ModChannel.Get("mod.a").OnServerReceive += message => senders.Add(message.Sender == null);
 
         ModChannel.ReceiveFromClient("mod.a", "1", null, "client 7");
         ModChannel.ReceiveFromClient("mod.a", "2", null, "client 7");
@@ -175,8 +264,8 @@ public sealed class ModChannelTests : IDisposable
     {
         var got = new List<string>();
         ModChannel channel = ModChannel.Get("mod.big");
-        channel.OnClientReceive += got.Add;
-        channel.OnServerReceive += (_, payload) => got.Add(payload);
+        channel.OnClientReceive += message => got.Add(message.Payload);
+        channel.OnServerReceive += message => got.Add(message.Payload);
         string tooLong = new string('x', ModChannel.MaxPayloadChars + 1);
 
         ModChannel.ReceiveFromServer("mod.big", tooLong);
@@ -209,11 +298,11 @@ public sealed class ModChannelTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "warn: a1 Repeats on this channel are logged at debug level only.",
+                "warn: a1 Repeats are logged at debug level only.",
                 "debug: a2",
-                "warn: b1 Repeats on this channel are logged at debug level only.",
-                "warn: a3 Repeats on this channel are logged at debug level only.",
-                "error: a4 Repeats on this channel are logged at debug level only.",
+                "warn: b1 Repeats are logged at debug level only.",
+                "warn: a3 Repeats are logged at debug level only.",
+                "error: a4 Repeats are logged at debug level only.",
                 "debug: a5",
             },
             _log);

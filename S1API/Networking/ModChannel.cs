@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using S1API.Entities;
 using S1API.Internal.Networking;
+using S1API.Lifecycle;
 using S1API.Logging;
 
 namespace S1API.Networking
@@ -14,18 +15,19 @@ namespace S1API.Networking
     /// <para>
     /// Messages are strings. Serialize your own data into the payload, for example as JSON or as fields joined by a
     /// separator. Use a channel id that names your mod, such as <c>"author.modname"</c>, so channels of different
-    /// mods never meet. Messages travel as a FishNet broadcast on the reliable channel.
+    /// mods never meet. Messages travel as a FishNet broadcast on the reliable channel, in the order they were sent.
     /// </para>
     /// <para>
     /// There is no queue and no retry. A message is dropped when the receiving side has not loaded into the session
     /// yet, has not called <see cref="Get"/> for this channel, has no handler subscribed, or runs an S1API version
-    /// without <see cref="ModChannel"/>. Mods that talk right after a join need their own ready handshake: the client
-    /// sends a hello with <see cref="SendToServer"/> once it is loaded, and the server answers that player with
-    /// <see cref="SendTo"/>.
+    /// without <see cref="ModChannel"/>. A client that has not finished joining cannot send yet either. Mods that
+    /// talk right after a join need their own ready handshake: the client sends a hello with
+    /// <see cref="SendToServer"/> once it is loaded (for example from <see cref="GameLifecycle.OnLoadComplete"/>),
+    /// and the server answers that player with <see cref="SendTo"/>.
     /// </para>
     /// <para>
-    /// The sender of <see cref="OnServerReceive"/> comes from the network connection the message arrived on, never
-    /// from the payload. <see cref="OnClientReceive"/> only fires for messages the server sent; clients cannot send
+    /// The <see cref="ModChannelMessageArgs.Sender"/> of <see cref="OnServerReceive"/> comes from the network
+    /// connection the message arrived on, never from the payload. <see cref="OnClientReceive"/> only fires for messages the server sent; clients cannot send
     /// to each other.
     /// </para>
     /// <para>
@@ -46,12 +48,25 @@ namespace S1API.Networking
         /// </summary>
         public static readonly int MaxPayloadChars = 60000;
 
+        /// <summary>
+        /// The longest channel id <see cref="Get"/> accepts, counted in UTF-16 characters (<see cref="string.Length"/>).
+        /// Messages that arrive with a longer id are dropped.
+        /// </summary>
+        public static readonly int MaxChannelIdChars = 128;
+
         private const string ConditionSeparator = "\n";
+        private const string UnknownChannelCondition = "receive.unknown-channel";
+
+        // A peer can send any number of distinct unknown channel ids. Only the first few get their own warning, so
+        // a misbehaving peer cannot grow Reported or flood the log.
+        private const int MaxUnknownChannelReports = 8;
 
         private static readonly Log Logger = new Log("ModChannel");
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, ModChannel> Channels = new Dictionary<string, ModChannel>(StringComparer.Ordinal);
         private static readonly HashSet<string> Reported = new HashSet<string>(StringComparer.Ordinal);
+        private static int _unknownChannelReports;
+        private static bool _lifecycleHooked;
 
         private ModChannel(string id)
         {
@@ -65,16 +80,16 @@ namespace S1API.Networking
 
         /// <summary>
         /// Raised on the server when a client (or the host itself) sent a message with <see cref="SendToServer"/>.
-        /// The first argument is the sending player, taken from the connection the message arrived on, or null when
-        /// that connection has no player yet.
+        /// <see cref="ModChannelMessageArgs.Sender"/> is the sending player, taken from the connection the message
+        /// arrived on, or null when that connection has no player yet.
         /// </summary>
-        public event Action<Player?, string>? OnServerReceive;
+        public event Action<ModChannelMessageArgs>? OnServerReceive;
 
         /// <summary>
         /// Raised on a client (the host included) when the server sent a message with <see cref="SendToClients"/>
-        /// or <see cref="SendTo"/>.
+        /// or <see cref="SendTo"/>. <see cref="ModChannelMessageArgs.Sender"/> is always null here.
         /// </summary>
-        public event Action<string>? OnClientReceive;
+        public event Action<ModChannelMessageArgs>? OnClientReceive;
 
         /// <summary>
         /// Returns the channel with this id, created on first use. Every call with the same id returns the same channel.
@@ -82,23 +97,30 @@ namespace S1API.Networking
         /// <remarks>
         /// Call it when the mod starts, before a session is joined, so messages that arrive early find the channel.
         /// </remarks>
-        /// <param name="id">A non-empty id, for example <c>"author.modname"</c>.</param>
-        /// <exception cref="ArgumentException">The id is null or empty.</exception>
+        /// <param name="id">
+        /// A non-empty id of at most <see cref="MaxChannelIdChars"/> characters, for example <c>"author.modname"</c>.
+        /// Ids are compared case-sensitively.
+        /// </param>
+        /// <exception cref="ArgumentException">The id is null, empty or longer than <see cref="MaxChannelIdChars"/>.</exception>
         public static ModChannel Get(string id)
         {
             if (string.IsNullOrEmpty(id))
                 throw new ArgumentException("A channel id must not be empty.", nameof(id));
+            if (id.Length > MaxChannelIdChars)
+                throw new ArgumentException($"A channel id must not be longer than {MaxChannelIdChars} characters.", nameof(id));
 
+            ModChannel? channel;
             lock (Gate)
             {
-                if (!Channels.TryGetValue(id, out ModChannel? channel))
+                if (!Channels.TryGetValue(id, out channel))
                 {
                     channel = new ModChannel(id);
                     Channels[id] = channel;
                 }
-
-                return channel;
             }
+
+            EnsureLifecycleHook();
+            return channel;
         }
 
         /// <summary>
@@ -190,20 +212,43 @@ namespace S1API.Networking
 
         internal static bool TryFind(string id, out ModChannel? channel)
         {
+            bool first = false;
+            bool limitReached = false;
             lock (Gate)
             {
                 if (Channels.TryGetValue(id, out channel))
                     return true;
+
+                string key = id + ConditionSeparator + UnknownChannelCondition;
+                if (Reported.Contains(key))
+                {
+                    // Already warned for this id; the repeat goes to debug.
+                }
+                else if (_unknownChannelReports < MaxUnknownChannelReports)
+                {
+                    Reported.Add(key);
+                    _unknownChannelReports++;
+                    first = true;
+                }
+                else
+                {
+                    limitReached = Reported.Add(ConditionSeparator + UnknownChannelCondition + ".limit");
+                }
             }
 
-            WarnOnce(id, "receive.unknown-channel",
-                $"Channel '{id}' received a message, but no mod here uses it. Is a mod missing on this side?");
+            string message = $"Channel '{id}' received a message, but no mod here uses it. Is a mod missing on this side?";
+            if (first)
+                Warn(message + " Repeats on this channel are logged at debug level only.");
+            else if (limitReached)
+                Warn($"More than {MaxUnknownChannelReports} unknown channel ids received this session; further unknown ids are logged at debug level only.");
+            else
+                Debug(message);
             return false;
         }
 
         internal void DeliverToServer(Player? sender, string payload)
         {
-            Action<Player?, string>? handlers = OnServerReceive;
+            Action<ModChannelMessageArgs>? handlers = OnServerReceive;
             if (handlers == null)
             {
                 DebugOnce(Id, "deliver.no-server-handler",
@@ -211,11 +256,12 @@ namespace S1API.Networking
                 return;
             }
 
+            var args = new ModChannelMessageArgs(this, payload, sender);
             foreach (Delegate handler in handlers.GetInvocationList())
             {
                 try
                 {
-                    ((Action<Player?, string>)handler)(sender, payload);
+                    ((Action<ModChannelMessageArgs>)handler)(args);
                 }
                 catch (Exception ex)
                 {
@@ -226,7 +272,7 @@ namespace S1API.Networking
 
         internal void DeliverToClient(string payload)
         {
-            Action<string>? handlers = OnClientReceive;
+            Action<ModChannelMessageArgs>? handlers = OnClientReceive;
             if (handlers == null)
             {
                 DebugOnce(Id, "deliver.no-client-handler",
@@ -234,11 +280,12 @@ namespace S1API.Networking
                 return;
             }
 
+            var args = new ModChannelMessageArgs(this, payload, null);
             foreach (Delegate handler in handlers.GetInvocationList())
             {
                 try
                 {
-                    ((Action<string>)handler)(payload);
+                    ((Action<ModChannelMessageArgs>)handler)(args);
                 }
                 catch (Exception ex)
                 {
@@ -253,9 +300,20 @@ namespace S1API.Networking
         internal static void ResetForTesting()
         {
             lock (Gate)
-            {
                 Channels.Clear();
+            ClearReports();
+        }
+
+        /// <summary>
+        /// Forgets every once-only report, so each session warns again. Channels and their handlers stay, since
+        /// mods register them once at startup.
+        /// </summary>
+        internal static void ClearReports()
+        {
+            lock (Gate)
+            {
                 Reported.Clear();
+                _unknownChannelReports = 0;
             }
         }
 
@@ -270,7 +328,7 @@ namespace S1API.Networking
         internal static void WarnOnce(string channelId, string condition, string message)
         {
             if (FirstReport(channelId, condition))
-                Warn(message + " Repeats on this channel are logged at debug level only.");
+                Warn(message + " Repeats are logged at debug level only.");
             else
                 Debug(message);
         }
@@ -281,7 +339,7 @@ namespace S1API.Networking
         internal static void FailOnce(string channelId, string condition, string message)
         {
             if (FirstReport(channelId, condition))
-                Fail(message + " Repeats on this channel are logged at debug level only.");
+                Fail(message + " Repeats are logged at debug level only.");
             else
                 Debug(message);
         }
@@ -326,14 +384,45 @@ namespace S1API.Networking
                 return false;
             }
 
-            if (text.Length > MaxPayloadChars)
+            // The id comes from the peer, so it is checked before it is logged or used as a report key.
+            if (channelId!.Length > MaxChannelIdChars)
             {
-                WarnOnce(channelId!, "receive.too-long",
-                    $"Channel '{channelId}': a message {origin} has {text.Length} characters, more than {MaxPayloadChars}; it is dropped.");
+                WarnOnce(string.Empty, "receive.id-too-long",
+                    $"A ModChannel message {origin} has a channel id of {channelId.Length} characters, more than {MaxChannelIdChars}; it is dropped.");
                 return false;
             }
 
-            return TryFind(channelId!, out channel) && channel != null;
+            if (!TryFind(channelId, out channel) || channel == null)
+                return false;
+
+            if (text.Length > MaxPayloadChars)
+            {
+                WarnOnce(channel.Id, "receive.too-long",
+                    $"Channel '{channel.Id}': a message {origin} has {text.Length} characters, more than {MaxPayloadChars}; it is dropped.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void EnsureLifecycleHook()
+        {
+            lock (Gate)
+            {
+                if (_lifecycleHooked)
+                    return;
+                _lifecycleHooked = true;
+            }
+
+            // S1DedicatedServers never calls LoadManager.StartGame or LoadAsClient, but raises onPreLoad on both
+            // sides, so registration and the report reset also run here.
+            GameLifecycle.OnPreLoad += OnPreLoad;
+        }
+
+        private static void OnPreLoad()
+        {
+            ClearReports();
+            ModChannelTransport.RegisterForSession("OnPreLoad");
         }
 
         private static bool FirstReport(string channelId, string condition)

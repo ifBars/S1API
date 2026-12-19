@@ -4,16 +4,15 @@ using S1Persistence = Il2CppScheduleOne.Persistence;
 using S1Persistence = ScheduleOne.Persistence;
 #endif
 
-using System;
 using HarmonyLib;
 using S1API.Internal.Networking;
-using S1API.Networking;
 
 namespace S1API.Internal.Patches
 {
     /// <summary>
     /// INTERNAL: Registers the <c>ModChannel</c> broadcast handlers when a save starts or a client joins, so
-    /// messages from the other side find a handler before the first local send.
+    /// messages from the other side find a handler before the first local send. S1DedicatedServers skips both
+    /// methods; <c>ModChannel</c> also registers from <c>GameLifecycle.OnPreLoad</c> for that path.
     /// </summary>
     [HarmonyPatch]
     internal static class ModChannelLoadPatches
@@ -28,17 +27,7 @@ namespace S1API.Internal.Patches
         private static void LoadAsClientPrefix() =>
             Register("LoadAsClient");
 
-        private static void Register(string trigger)
-        {
-            try
-            {
-                if (!ModChannelTransport.EnsureRegistered())
-                    ModChannel.Warn($"ModChannel handlers not registered at {trigger}: no FishNet NetworkManager. Incoming messages are dropped until the next send registers them.");
-            }
-            catch (Exception ex)
-            {
-                ModChannel.Fail($"ModChannel handlers could not be registered at {trigger}. {ex}");
-            }
-        }
+        private static void Register(string trigger) =>
+            ModChannelTransport.RegisterForSession(trigger);
     }
 }

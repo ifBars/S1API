@@ -78,18 +78,28 @@ namespace S1API.Internal.Networking
 
         /// <summary>
         /// Registers the broadcast handlers on the current NetworkManager, once per NetworkManager instance.
-        /// Called when a save starts or a client joins, and before every send.
+        /// Called when a save starts or a client joins (<c>LoadManager.StartGame</c>, <c>LoadAsClient</c> and
+        /// <c>onPreLoad</c>, which S1DedicatedServers raises on both sides), and before every send.
         /// </summary>
-        internal static bool EnsureRegistered()
+        /// <param name="trigger">Names the caller in the warning when no NetworkManager exists yet.</param>
+        internal static void RegisterForSession(string trigger)
         {
-            FishNetManaging.NetworkManager? manager = FishNetInstanceFinder.NetworkManager;
-            if (manager == null)
+            try
             {
-                ModChannel.Debug("No FishNet NetworkManager yet; ModChannel handlers are registered later.");
-                return false;
-            }
+                FishNetManaging.NetworkManager? manager = FishNetInstanceFinder.NetworkManager;
+                if (manager == null)
+                {
+                    ModChannel.WarnOnce(Transport, "register.no-manager." + trigger,
+                        $"ModChannel handlers not registered at {trigger}: no FishNet NetworkManager. Incoming messages are dropped until a later load or send registers them.");
+                    return;
+                }
 
-            return EnsureRegistered(manager);
+                EnsureRegistered(manager);
+            }
+            catch (Exception ex)
+            {
+                ModChannel.FailOnce(Transport, "register.failed." + trigger, $"ModChannel handlers could not be registered at {trigger}. {ex}");
+            }
         }
 
         internal static void SendToServer(ModChannel channel, string payload)
@@ -105,6 +115,16 @@ namespace S1API.Internal.Networking
             {
                 ModChannel.WarnOnce(channel.Id, "SendToServer.not-connected",
                     $"Channel '{channel.Id}': SendToServer needs a running session; the message is dropped.");
+                return;
+            }
+
+            // The server handler requires authentication, and FishNet kicks a client that sends it a broadcast
+            // before the server has authenticated it.
+            FishNetConnection.NetworkConnection? connection = manager.ClientManager.Connection;
+            if (connection == null || !connection.Authenticated)
+            {
+                ModChannel.WarnOnce(channel.Id, "SendToServer.not-authenticated",
+                    $"Channel '{channel.Id}': SendToServer was called before this client finished joining; the message is dropped. Send once the session has loaded.");
                 return;
             }
 
