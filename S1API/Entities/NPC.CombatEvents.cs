@@ -16,6 +16,7 @@ namespace S1API.Entities
         private Action<Player?>? _attackedByPlayerHandlers;
         private Action? _knockedOutHandlers;
         private Action? _knockedOutRelay;
+        private UnityEngine.Events.UnityEvent? _knockedOutRelayEvent;
         private bool _knockedOutRelayAttached;
         private bool _knockedOutRelayWarned;
         private Action<NPCImpact>? _impactHandlers;
@@ -196,6 +197,7 @@ namespace S1API.Entities
             }
             _knockedOutRelay ??= RaiseKnockedOut;
             global::S1API.Utils.EventHelper.AddListener(_knockedOutRelay, nativeEvent);
+            _knockedOutRelayEvent = nativeEvent;
             _knockedOutRelayAttached = true;
         }
 
@@ -204,11 +206,25 @@ namespace S1API.Entities
             if (!_knockedOutRelayAttached)
                 return;
             _knockedOutRelayAttached = false;
-            var nativeEvent = GetNativeKnockedOutEvent();
+            // The event subscribed to is kept, so the helper's registration (which holds this wrapper)
+            // is released even after the native NPC is gone.
+            var nativeEvent = _knockedOutRelayEvent;
+            _knockedOutRelayEvent = null;
             if (_knockedOutRelay == null || nativeEvent == null)
                 return;
-            global::S1API.Utils.EventHelper.RemoveListener(_knockedOutRelay, nativeEvent);
+            try
+            {
+                global::S1API.Utils.EventHelper.RemoveListener(_knockedOutRelay, nativeEvent);
+            }
+            catch (Exception ex)
+            {
+                // The registration is already dropped before the native call; a destroyed event is not an error.
+                EntityEventInvoker.Debug($"{ID} knockout relay removal hit a destroyed event: {ex.Message}");
+            }
         }
+
+        /// <summary>INTERNAL: Releases the knockout relay when the wrapper is cleaned up.</summary>
+        internal void CleanupCombatEventHooks() => UnsubscribeKnockedOutRelay();
 
         /// <summary>The game's knockout event of this NPC, or null while the NPC or its health component is missing.</summary>
         private UnityEngine.Events.UnityEvent? GetNativeKnockedOutEvent()

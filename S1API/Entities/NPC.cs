@@ -5328,6 +5328,7 @@ namespace S1API.Entities
             _dealer?.Cleanup();
             _messaging?.Cleanup();
             CleanupVehicleLifecycleHooks();
+            CleanupCombatEventHooks();
         }
 
         private void AddVehicleLifecycleHandler(

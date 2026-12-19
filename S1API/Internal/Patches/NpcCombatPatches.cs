@@ -70,11 +70,18 @@ namespace S1API.Internal.Patches
                     return;
 
                 var player = NPC.ResolveAttacker(nativePlayer);
-                wrapper?.RaiseAttackedByPlayer(player);
-                if (!anyHandlers)
-                    return;
-                var npc = wrapper ?? NpcWrapperFallback.Resolve(__instance.ID, NPC.Get);
-                if (npc != null)
+                var npc = wrapper;
+                if (npc == null)
+                {
+                    // Only reached with an OnAny handler. A wrapper built here is carried to the postfix too,
+                    // so it records LastAttacker and an OnImpact handler added from OnAny sees this hit.
+                    npc = NpcWrapperFallback.Resolve(__instance.ID, NPC.Get);
+                    if (npc == null)
+                        return;
+                    __state = npc;
+                }
+                npc.RaiseAttackedByPlayer(player);
+                if (anyHandlers)
                     NPC.RaiseAnyAttackedByPlayer(npc, player);
             }
             catch (Exception ex)
