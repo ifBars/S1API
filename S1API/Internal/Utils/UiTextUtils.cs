@@ -46,5 +46,35 @@ namespace S1API.Internal.Utils
 
             return false;
         }
+
+        /// <summary>
+        /// Reads the preferred width of the label component on <paramref name="label"/>: a TextMeshPro label first,
+        /// then a legacy <see cref="Text"/> label.
+        /// </summary>
+        /// <param name="label">The object that carries the label component.</param>
+        /// <param name="width">The label's preferred width, or 0 when no label component was found.</param>
+        /// <returns>True when a label component was found.</returns>
+        internal static bool TryGetPreferredWidth(Transform? label, out float width)
+        {
+            width = 0f;
+            if (label == null)
+                return false;
+
+            S1TMP.TMP_Text? tmp = label.GetComponent<S1TMP.TMP_Text>();
+            if (tmp != null)
+            {
+                width = tmp.preferredWidth;
+                return true;
+            }
+
+            Text? legacy = label.GetComponent<Text>();
+            if (legacy != null)
+            {
+                width = legacy.preferredWidth;
+                return true;
+            }
+
+            return false;
+        }
     }
 }
