@@ -23,7 +23,7 @@
         <NoWarn>$(NoWarn);1591</NoWarn>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <LangVersion>latest</LangVersion>
-        <Version>3.2.3</Version>
+        <Version>3.2.5</Version>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'MonoMelon'">
@@ -62,6 +62,8 @@
         <Reference Include="$(Il2CppAssembliesPath)\UnityEngine.AIModule.dll" />
 
         <Reference Include="$(Il2CppAssembliesPath)\Il2CppFishNet.Runtime.dll" />
+        <!-- Aliased so its HashSet<T> does not collide with System.Collections.Generic. -->
+        <Reference Include="$(Il2CppAssembliesPath)\Il2CppSystem.Core.dll" Aliases="Il2CppSystemCore" />
     </ItemGroup>
 
     <!-- Mono Specific Deps -->

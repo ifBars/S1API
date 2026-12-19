@@ -14,6 +14,7 @@ using System;
 using S1API.Entities.Supplier;
 using S1API.Internal.Deliveries;
 using S1API.Internal.Entities.Suppliers;
+using S1API.Internal.Patches;
 using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
@@ -26,6 +27,7 @@ namespace S1API.Internal.Entities
     internal static class SupplierRuntimeCoordinator
     {
         private static readonly Log Logger = new Log("SupplierRuntimeCoordinator");
+        private static readonly SupplierSetupFailures SetupFailures = new SupplierSetupFailures();
 
         internal static bool DeliveryPrefabsReadyForLocalProcess =>
             SupplierDeliveryVehicleRuntime.PrefabsReadyForLocalProcess;
@@ -66,43 +68,137 @@ namespace S1API.Internal.Entities
             SupplierShopRuntime.ClearDonorReference(supplier);
         }
 
+        /// <summary>
+        /// Prepares supplier infrastructure before network spawn. A failure here is not final:
+        /// native Supplier.Start retries the setup and owns the failure handling.
+        /// </summary>
         internal static bool EnsureReady(
             S1Economy.Supplier supplier,
             string supplierId,
             SupplierDataBuilder.SupplierConfigData? config)
         {
-            if (supplier == null)
+            if (supplier == null || SetupFailures.IsFailed(supplier.GetInstanceID()))
                 return false;
 
+            string? failure = TryPrepare(supplier, supplierId, config);
+            if (failure == null)
+                return true;
+
+            Logger.Debug(
+                $"Supplier '{supplierId ?? supplier.name}' is not ready before network spawn ({failure}); setup is retried before native Supplier.Start.");
+            return false;
+        }
+
+        /// <summary>
+        /// Prepares supplier infrastructure immediately before native Supplier.Start.
+        /// </summary>
+        /// <returns>Whether native Supplier.Start may run. A failed supplier is disabled and reported once.</returns>
+        internal static bool PrepareNativeStart(
+            S1Economy.Supplier supplier,
+            string supplierId,
+            SupplierDataBuilder.SupplierConfigData? config)
+        {
+            if (supplier == null || SetupFailures.IsFailed(supplier.GetInstanceID()))
+                return false;
+
+            string? failure = TryPrepare(supplier, supplierId, config);
+            if (failure == null)
+                return true;
+
+            FailNativeStart(supplier, supplierId, failure);
+            return false;
+        }
+
+        /// <summary>
+        /// Disables a supplier whose native Start is skipped so it does not keep partial supplier state.
+        /// </summary>
+        internal static void FailNativeStart(
+            S1Economy.Supplier supplier,
+            string supplierId,
+            string reason)
+        {
+            if (supplier == null)
+                return;
+
+            string? error = SetupFailures.Record(
+                supplier.GetInstanceID(),
+                supplierId ?? supplier.name,
+                reason,
+                () => RollBackFailedSetup(supplier));
+            if (error != null)
+                Logger.Error(error);
+        }
+
+        private static string? TryPrepare(
+            S1Economy.Supplier supplier,
+            string supplierId,
+            SupplierDataBuilder.SupplierConfigData? config)
+        {
             try
             {
                 string stableId = SupplierRuntimeIds.ResolveStableId(
                     supplier.gameObject,
                     config?.PersistentId ?? supplierId);
-                SupplierStashRuntime.Bind(
-                    supplier,
-                    stableId,
-                    config?.StashDeadDropGuid);
-                S1Shop.ShopInterface shop = SupplierShopRuntime.Ensure(supplier, stableId, config);
-                bool vehicleReady = SupplierDeliveryVehicleRuntime.Ensure(supplier, shop, stableId);
-                bool meetingReady = SupplierMeetingRuntime.EnsureSelected(supplier);
-                bool meetingDialogueReady =
-                    SupplierMeetingRuntime.PrepareNativeStartDialogue(supplier);
-                SupplierStashRuntime.SchedulePlacement(
-                    supplier,
-                    config?.StashDeadDropGuid);
+                string? deadDropGuid = config?.StashDeadDropGuid;
 
-                return shop != null
-                       && vehicleReady
-                       && supplier.Stash?.Storage != null
-                       && meetingReady
-                       && meetingDialogueReady;
+                // Reject a missing or already reserved dead drop before creating anything,
+                // so the common configuration error leaves nothing to undo.
+                SupplierStashRuntime.ValidateBinding(supplier, deadDropGuid);
+                bool meetingReady = SupplierMeetingRuntime.EnsureSelected(supplier);
+                S1Shop.ShopInterface? shop = meetingReady
+                    ? SupplierShopRuntime.Ensure(supplier, stableId, config)
+                    : null;
+                bool vehicleReady = shop != null
+                                    && SupplierDeliveryVehicleRuntime.Ensure(supplier, shop, stableId);
+
+                // These steps change the NPC's dialogue and the bound dead drop, so they run only
+                // once every other service is ready.
+                bool meetingDialogueReady = vehicleReady
+                                            && SupplierMeetingRuntime.PrepareNativeStartDialogue(supplier);
+                if (meetingDialogueReady)
+                    SupplierStashRuntime.Bind(supplier, stableId, deadDropGuid);
+
+                string? missing = SupplierSetupFailures.FirstMissing(
+                    meetingReady,
+                    shop != null,
+                    vehicleReady,
+                    meetingDialogueReady,
+                    supplier.Stash?.Storage != null);
+                if (missing != null)
+                    return missing;
+
+                SupplierStashRuntime.SchedulePlacement(supplier, deadDropGuid);
+                return null;
             }
             catch (Exception ex)
             {
-                Logger.Error($"Failed to prepare supplier '{supplierId ?? supplier.name}': {ex.Message}");
-                return false;
+                return ex.Message;
             }
+        }
+
+        private static void RollBackFailedSetup(S1Economy.Supplier supplier)
+        {
+            // Native Supplier.Start deactivates the reserved meeting action. When Start is skipped
+            // it stays scheduled all day, clears the NPC's dialogue override and enables the
+            // donor prefab's first greeting and choice. Disable also silences the donor's
+            // dialogue entries, matching an idle started supplier.
+            SupplierMeetingRuntime.Disable(supplier);
+
+            // Release the shop and vehicle S1API may have created before the failing step.
+            // The stash is left alone: a dead drop is bound only after every other step succeeds,
+            // and the generated stash keeps any saved contents reachable.
+            bool ownedShop = SupplierRuntimeIds.IsOwnedShop(supplier.Shop);
+            ReleaseShopAndVehicle(supplier);
+            if (ownedShop)
+                supplier.Shop = null;
+        }
+
+        private static void ReleaseShopAndVehicle(S1Economy.Supplier supplier)
+        {
+            SupplierDeliveryStatusDisplayRecovery.CleanupShop(supplier.Shop?.ShopName);
+            SupplierDeliveryUiBridge.CleanupShop(supplier.Shop);
+            SupplierDeliveryVehicleRuntime.CleanupSupplier(supplier);
+            SupplierShopRuntime.CleanupSupplier(supplier);
         }
 
         internal static bool IsOwnedShop(S1Shop.ShopInterface? shop)
@@ -133,23 +229,37 @@ namespace S1API.Internal.Entities
         internal static void ReconcileDeliveryUnlock(S1Economy.Supplier supplier)
         {
             if (supplier == null
-                || !supplier.IsServerInitialized
-                || supplier.RelationData == null
-                || supplier.RelationData.RelationDelta < 5f
-                || supplier.DeliveriesEnabled)
-            {
+                || SetupFailures.IsFailed(supplier.GetInstanceID())
+                || supplier.RelationData == null)
                 return;
-            }
+
+            SupplierDeliveryUnlockAction action = SupplierDeliveryUnlockPolicy.Resolve(
+                supplier.IsServerInitialized,
+                supplier.RelationData.RelationDelta,
+                supplier.DeliveriesEnabled,
+                NPCPatches.FindWrapperForS1Npc(supplier)?.RelationshipLoadedFromSave == true);
+            if (action == SupplierDeliveryUnlockAction.None)
+                return;
 
             try
             {
-                var method = ReflectionUtils.GetMethod(
-                    supplier.GetType(),
-                    "RelationshipChange",
+                const System.Reflection.BindingFlags flags =
                     System.Reflection.BindingFlags.Public
                     | System.Reflection.BindingFlags.NonPublic
-                    | System.Reflection.BindingFlags.Instance);
-                method?.Invoke(supplier, new object[] { 0f });
+                    | System.Reflection.BindingFlags.Instance;
+
+                // EnableDeliveries(null) is what the native load path runs; RelationshipChange also
+                // sends the "deliveries unlocked" message when the game is not loading.
+                if (action == SupplierDeliveryUnlockAction.RestoreSilently)
+                {
+                    var method = ReflectionUtils.GetMethod(supplier.GetType(), "EnableDeliveries", flags);
+                    method?.Invoke(supplier, new object?[] { null });
+                }
+                else
+                {
+                    var method = ReflectionUtils.GetMethod(supplier.GetType(), "RelationshipChange", flags);
+                    method?.Invoke(supplier, new object[] { 0f });
+                }
             }
             catch (Exception ex)
             {
@@ -161,7 +271,8 @@ namespace S1API.Internal.Entities
             S1Economy.Supplier supplier,
             bool visible)
         {
-            if (supplier == null)
+            // A failed supplier never bound its meeting dialogue entries; leave the NPC's dialogue alone.
+            if (supplier == null || SetupFailures.IsFailed(supplier.GetInstanceID()))
                 return;
 
             bool active = SupplierMeetingDialoguePolicy.ShouldActivate(
@@ -180,15 +291,14 @@ namespace S1API.Internal.Entities
             if (supplier == null)
                 return;
 
-            SupplierDeliveryStatusDisplayRecovery.CleanupShop(supplier.Shop?.ShopName);
-            SupplierDeliveryUiBridge.CleanupShop(supplier.Shop);
-            SupplierDeliveryVehicleRuntime.CleanupSupplier(supplier);
-            SupplierShopRuntime.CleanupSupplier(supplier);
+            SetupFailures.Forget(supplier.GetInstanceID());
+            ReleaseShopAndVehicle(supplier);
             SupplierStashRuntime.CleanupSupplier(supplier);
         }
 
         internal static void CleanupForSceneChange()
         {
+            SetupFailures.Clear();
             SupplierDeliveryRecovery.Reset();
             DeliveryEventBridge.Reset();
             SupplierStashPersistenceRuntime.ClearPending();

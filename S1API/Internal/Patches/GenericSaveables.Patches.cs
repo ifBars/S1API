@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using HarmonyLib;
 using Newtonsoft.Json;
@@ -37,10 +38,13 @@ namespace S1API.Internal.Patches
 	[HarmonyPatch]
 	internal static class GenericSaveablesPatches
 	{
+		private static readonly Logging.Log SaveLogger = new Logging.Log("Saveables");
+
 		[HarmonyPatch(typeof(S1Persistence.SaveManager), "Save", new Type[] { typeof(string) })]
 		[HarmonyPostfix]
-		private static void SaveManager_Save_Postfix(string saveFolderPath)
+		private static void SaveManager_Save_Postfix(string saveFolderPath, bool __runOriginal)
 		{
+			if (!__runOriginal) { SaveLogger.Debug("Save was blocked; modded saveables are not written."); return; }
 			try
 			{
 				// Ensure top-level Modded paths are whitelisted so the game's cleanup doesn't delete our files
@@ -93,42 +97,8 @@ namespace S1API.Internal.Patches
 				// QueueLoadRequest may be called multiple times before loading into a save
 				// this flag makes sure we only load once - it's cleared by onLoadComplete
 				if (sameSession) return;
-				string basePath = Path.Combine(lm.LoadedGameFolderPath, "Modded", "Saveables");
-				
-				foreach (var saveable in SaveableAutoRegistry.GetRegisteredSaveables())
-				{
-					// Only load saveables that want to load before base game
-					if (saveable.LoadOrder != SaveableLoadOrder.BeforeBaseGame)
-						continue;
 
-					string folder = saveable.GetType().Name;
-					string path = Path.Combine(basePath, folder);
-
-					if (Directory.Exists(path))
-					{
-						// Existing save data found -> load
-						saveable.LoadInternal(path);
-					}
-					else
-					{
-						// No save data yet for this save -> initialize once after full game load
-						void InitializeOnLoadComplete()
-						{
-						    try
-						    {
-							    global::S1API.Utils.EventHelper.RemoveListener(InitializeOnLoadComplete, lm.onLoadComplete);
-							    ((IRegisterable)saveable).CreateInternal();
-						    }
-						    catch (Exception e)
-						    {
-							    try { MelonLoader.MelonLogger.Warning($"[Saveables] InitializeOnLoadComplete (Before) failed: {e.Message}\n{e.StackTrace}"); } catch { }
-						    }
-						}
-						global::S1API.Utils.EventHelper.AddListener(InitializeOnLoadComplete, lm.onLoadComplete);
-					}
-				}
-				
-				// Lock subsequent calls to this prefix until load completes to avoid loading multiple times in the same session
+				// Lock before loading so a failure below cannot make every later QueueLoadRequest retry the load
 				sameSession = true;
 				// Clear the lock once the game is loaded to allow loading again in future sessions without restarting the game
 				void ClearLockOnLoadComplete()
@@ -144,6 +114,13 @@ namespace S1API.Internal.Patches
 				    }
 				}
 				global::S1API.Utils.EventHelper.AddListener(ClearLockOnLoadComplete, lm.onLoadComplete);
+
+				string basePath = Path.Combine(lm.LoadedGameFolderPath, "Modded", "Saveables");
+				LoadSaveables(
+					SaveableAutoRegistry.GetRegisteredSaveables(),
+					SaveableLoadOrder.BeforeBaseGame,
+					basePath,
+					saveable => CreateOnLoadComplete(lm, saveable, "Before"));
 			}
 			catch (Exception e)
 			{
@@ -161,46 +138,70 @@ namespace S1API.Internal.Patches
 		{
 			try
 			{
-				string basePath = Path.Combine(S1Persistence.LoadManager.Instance.LoadedGameFolderPath, "Modded", "Saveables");
-				
-				foreach (var saveable in SaveableAutoRegistry.GetRegisteredSaveables())
-				{
-					// Only load saveables that want to load after base game (default behavior)
-					if (saveable.LoadOrder != SaveableLoadOrder.AfterBaseGame)
-						continue;
-
-					string folder = saveable.GetType().Name;
-					string path = Path.Combine(basePath, folder);
-
-					if (Directory.Exists(path))
-					{
-						// Existing save data found -> load
-						saveable.LoadInternal(path);
-					}
-					else
-					{
-						// No save data yet for this save -> initialize once after full game load
-						var lm = S1Persistence.LoadManager.Instance;
-						void InitializeOnLoadComplete()
-						{
-						    try
-						    {
-							    global::S1API.Utils.EventHelper.RemoveListener(InitializeOnLoadComplete, lm.onLoadComplete);
-							    ((IRegisterable)saveable).CreateInternal();
-						    }
-						    catch (Exception e)
-						    {
-							    try { MelonLoader.MelonLogger.Warning($"[Saveables] InitializeOnLoadComplete (After) failed: {e.Message}\n{e.StackTrace}"); } catch { }
-						    }
-						}
-						global::S1API.Utils.EventHelper.AddListener(InitializeOnLoadComplete, lm.onLoadComplete);
-					}
-				}
+				var lm = S1Persistence.LoadManager.Instance;
+				string basePath = Path.Combine(lm.LoadedGameFolderPath, "Modded", "Saveables");
+				LoadSaveables(
+					SaveableAutoRegistry.GetRegisteredSaveables(),
+					SaveableLoadOrder.AfterBaseGame,
+					basePath,
+					saveable => CreateOnLoadComplete(lm, saveable, "After"));
 			}
 			catch (Exception e)
 			{
 				try { MelonLoader.MelonLogger.Warning($"[Saveables] AfterBaseLoaders failed: {e.Message}\n{e.StackTrace}"); } catch { }
 			}
+		}
+
+		/// <summary>
+		/// Loads each saveable with the given load order from its folder under <paramref name="basePath"/>,
+		/// or hands it to <paramref name="createWithoutSaveData"/> when it has no folder yet.
+		/// A saveable that throws is logged with its folder path and does not stop the others.
+		/// </summary>
+		internal static void LoadSaveables(
+			IEnumerable<Saveable> saveables,
+			SaveableLoadOrder loadOrder,
+			string basePath,
+			Action<Saveable> createWithoutSaveData)
+		{
+			foreach (var saveable in saveables)
+			{
+				string path = Path.Combine(basePath, saveable.GetType().Name);
+				try
+				{
+					// LoadOrder is virtual and mod-overridable, so a throwing getter must stay inside the per-saveable guard
+					if (saveable.LoadOrder != loadOrder)
+						continue;
+
+					if (Directory.Exists(path))
+						saveable.LoadInternal(path);
+					else
+						createWithoutSaveData(saveable);
+				}
+				catch (Exception e)
+				{
+					Saveable.ReportLoadError($"Saveable '{saveable.GetType().FullName}' failed to load from '{path}'; the other saveables still load.\n{e}");
+				}
+			}
+		}
+
+		/// <summary>
+		/// No save data yet for this saveable in this save: initialize it once after the full game load.
+		/// </summary>
+		private static void CreateOnLoadComplete(S1Persistence.LoadManager lm, Saveable saveable, string phase)
+		{
+			void InitializeOnLoadComplete()
+			{
+			    try
+			    {
+				    global::S1API.Utils.EventHelper.RemoveListener(InitializeOnLoadComplete, lm.onLoadComplete);
+				    ((IRegisterable)saveable).CreateInternal();
+			    }
+			    catch (Exception e)
+			    {
+				    try { MelonLoader.MelonLogger.Warning($"[Saveables] InitializeOnLoadComplete ({phase}) failed: {e.Message}\n{e.StackTrace}"); } catch { }
+			    }
+			}
+			global::S1API.Utils.EventHelper.AddListener(InitializeOnLoadComplete, lm.onLoadComplete);
 		}
 	}
 }

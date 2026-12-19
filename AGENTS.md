@@ -1,75 +1,137 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
-S1API.sln orchestrates two primary projects: `S1API/` for the modding API and `S1APILoader/` for the loader shim. API modules are grouped by gameplay domain (e.g., `S1API/Quests`, `S1API/Entities`, `S1API/Internal/Utils`). Public-facing docs and branding assets live under `Public/`, while DocFX sources reside in `S1API/docs/` and publish to `_site/`. Use `example.build.props` as a template to configure engine paths in a local `local.build.props`.
+S1API is a cross-runtime modding API for Schedule I. Mods built against it must
+behave the same on the IL2CPP (default game branch) and Mono (`alternate`
+branch) builds, without touching native game types. Most rules below exist to
+protect that promise and the mods that already depend on it.
 
-## Research Workflow
-When implementing or extending S1API features that mirror or hook into the base game, inspect `../` first to confirm the upstream type, member, and behavior you are targeting. Search the game codebase for the relevant symbols before making API changes. Also use the `../.agents/skills/schedule-one-modding` skill when working with upstream game types so you follow the repository's modding-specific guidance and references. Example: if asked to add `onHourPass` support to `TimeManager`, look for `onHourPass` and `TimeManager` in `../` to verify naming, signatures, and call flow before editing `S1API`, and use the `schedule-one-modding` skill to guide the upstream research and integration approach.
+Read these alongside this file:
 
-Treat native icon, mugshot, and preview generators as shared render rigs rather than ordinary synchronous helpers. Multiple captures must be serialized, with the rig fully reset and at least one settled frame (`Update` plus `WaitForEndOfFrame` where appearance state is applied late) between subjects. A managed lock alone does not prevent Unity/GPU transition frames from combining the outgoing and incoming subjects. During visual iteration, render and inspect one targeted capture first; run the complete runtime/save/scene matrix only after that capture is correct.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): issue-first workflow, building, PR expectations and how reviews work.
+- [`CODING_STANDARDS.md`](CODING_STANDARDS.md): naming, layout and API design rules.
+- [`VERSIONING.md`](VERSIONING.md): the authoritative release, hotfix and branch policy.
+- [`.github/GAME_UPDATES.md`](.github/GAME_UPDATES.md): how game updates are tracked and ported.
+- [`.github/ASSEMBLY_CACHES.md`](.github/ASSEMBLY_CACHES.md): CI game-assembly caches.
 
-## Build, Test, and Development Commands
-- `dotnet restore S1API.sln -p:Configuration=MonoMelon` — restores the Mono graph.
-- `dotnet build S1API.sln -c MonoMelon --no-restore -p:AutomateLocalDeployment=false` — builds Mono without deploying into a live game.
-- `dotnet test S1API.Tests/S1API.Tests.csproj -c MonoMelon --no-restore --no-build` — runs the Mono contract and compatibility tests.
-- Repeat the restore, build, and test commands with `Il2CppMelon` for the Il2Cpp graph.
-- `docfx docfx.json` (run inside `S1API/`) — regenerates API documentation locally.
+## Project Structure
 
-## Coding Style & Naming Conventions
-Follow `CODING_STANDARDS.md`: namespaces mirror folders and internal frameworks live under `S1API.Internal.*`. Use PascalCase for types, methods, and public members; camelCase with a leading `_` for private fields (e.g., `_spawnDelay`). Keep arrow-bodied members concise and mark immutable data as `readonly` or `const`. All modder-facing APIs require XML `<summary>` docs, and conditional code should use the shared `#if (MONOMELON || MONOBEPINEX)` pattern.
+`S1API.sln` contains three projects:
 
-## Public API Stability & Compatibility
-Treat every existing public or protected S1API member as a compatibility contract, including recently added APIs. Prefer additive, narrowly scoped changes and preserve existing mod behavior unless the user explicitly approves a breaking change.
+- `S1API/`: the modding API, grouped by gameplay domain (`S1API/Entities`, `S1API/Items`, `S1API/Vehicles`, ...). Runtime glue, Harmony patches and helpers live under `S1API/Internal/` (`S1API.Internal.*`).
+- `S1APILoader/`: the loader shim that picks the matching runtime build.
+- `S1API.Tests/`: xUnit contract and compatibility tests. This is the only test implementation committed to the repository.
 
-- Preserve source compatibility: do not rename or remove public types or members, move them between namespaces, narrow accessibility, change parameter names used by named arguments, add new required parameters, or introduce overloads that make existing calls ambiguous.
-- Preserve binary compatibility: do not change existing signatures, return types, generic constraints, virtual/abstract shape, enum underlying values, or public field/property shape. Prefer a new overload or member over modifying an existing one.
-- Preserve behavioral compatibility: retain defaults, accepted inputs, null handling, validation order and timing, exception types, builder reuse/snapshot behavior, registration ordering, duplicate/collision policy, logging significance, and no-op/fallback behavior. Do not turn a permissive legacy path into a throwing path as incidental cleanup.
-- Preserve persistent and distributed identity: treat registry keys, recipe/product IDs, save representations, network payloads, and case-sensitivity rules as durable contracts. Never replace a stable identifier merely because another format appears cleaner.
-- Keep runtime behavior aligned across Mono and IL2CPP. A compatibility claim requires separate evidence for both targets when code crosses runtime-specific wrappers, delegates, collections, reflection, serialization, networking, or Unity lifecycle seams.
+DocFX sources are in `S1API/docs/` and publish to `_site/`. Branding assets live under `Public/`. Copy `example.build.props` to the ignored `local.build.props` to point builds at local game installs. Agent skills for S1API consumers live in `skills/`.
 
-When an API needs a replacement, keep the old surface as a forwarding shim and mark it `[Obsolete("Use ... instead.", false)]` when practical. The shim must preserve the old call's observable behavior; do not delete it, make the obsolete warning an error, or silently reinterpret its inputs. If compatibility cannot be preserved, stop and present the exact break and migration impact for explicit approval before implementation.
+## Branches, Labels and Scope
 
-Every public API PR must include a compatibility audit against the target branch:
+- Normal fixes and features target `stable`. Use `beta` only for work that depends on a Schedule I game beta.
+- Game-version ports go through `feat/game-X.Y.Z-port`, tracked by the automatic *Game update X.Y.Z* issue. See `GAME_UPDATES.md`.
+- The `game update` label is reserved for the PR that merges `beta` into `stable`. Individual fixes get `bug`/`enhancement`, `beta` when they need beta assemblies in CI, and a topic label (`npcs`, `products`, `quests`, `saveables`, ...).
+- One problem per PR. Keep unrelated cleanup, refactors and drive-by fixes out of the diff and file them separately.
+- Leave PRs open. Merge, tag or release only when explicitly asked.
+- Do not modify `.github/workflows/` as part of an unrelated change.
 
-1. Inventory changed public/protected symbols and durable IDs.
-2. State whether source, binary, behavioral, save, and network compatibility are unchanged.
-3. Add focused tests that freeze legacy behavior, not only tests for the new path. Use compile-only caller fixtures when source compatibility is material and reflection/contract checks when binary shape is material.
-4. Test omitted/default inputs separately from explicit new inputs, including invalid input, null, duplicate registration, repeated builder use, and save/load or multiplayer restoration where applicable.
-5. Include a `Compatibility` section in the PR description. Do not claim compatibility from compilation alone.
+## Research Before Editing
 
-Do not disguise API changes as refactors, cleanups, consistency fixes, or nullable improvements. Before changing a surprising legacy behavior, search existing tests, docs, samples, call sites, release history, and relevant native lifecycle behavior to determine whether mods may rely on it.
+Confirm the native behavior you are wrapping before changing S1API:
 
-The required `documentation` check enforces three repository-wide gates on pull
-requests: the full Mono contract suite, at least 80% public API documentation
-coverage, and Microsoft ApiCompat against the exact target-branch assembly.
-ApiCompat also checks public parameter names and attributes. Do not suppress,
-disable, or work around these checks for convenience. If an explicitly approved
-breaking release needs an exception, make that exception narrow and reviewable
-and document the migration impact in the PR.
+1. Find the upstream type, member and call flow in the decompiled game source for **both** runtimes (`ScheduleOne.*` on Mono, `Il2CppScheduleOne.*` on IL2CPP). When working inside the ScheduleOne workspace, the sibling folders under `../` hold this source; the `schedule-one-modding` skill (`../.agents/skills/`) covers the research workflow when available.
+2. Check the existing S1API wrapper, helper, event and test for the same area. Extend the established seam rather than adding a parallel one.
+3. Reproduce a reported bug through the supported mod lifecycle before fixing it. If a mod bypasses the documented API, fix the mod's usage rather than bending S1API around it.
 
-## Testing Guidelines
-`S1API.Tests/` contains xUnit contract and compatibility tests. Before opening a PR, restore, build, and test both `MonoMelon` and `Il2CppMelon` with matching configurations. Exercise affected gameplay flows in both runtimes when behavior depends on native lifecycle, networking, save/load, or rendered state.
+Example: to add an hour-pass event to `TimeManager`, search the game source for `onHourPass` and `TimeManager` in both runtimes to confirm naming, signature and invocation timing, then look at how the existing `TimeManager` events are wrapped.
 
-`S1API.Tests/` is the only test implementation that should be committed to this repository. Keep runtime and in-game smoke mods, launchers, harnesses, disposable saves or installs, logs, screenshots, and generated evidence local and ignored, including everything under `tests/Smoke/`. Do not add `.gitignore` exceptions for smoke-test sources. Record the scenario, commands, runtime matrix, and observed pass/fail evidence in the PR description without committing the smoke implementation or game-derived artifacts.
+## Dual-Runtime Pitfalls
 
-## Commit & Pull Request Guidelines
-Write imperative, single-purpose commits; lightweight prefixes such as `fix:` or `feat:` appear in history and are encouraged. Target regular-game PRs at `stable` and beta-game PRs at `beta`. Include a short change narrative, reproduction or validation notes, and link the tracking GitHub issue. Screenshots or logs are helpful for UI or networking work. Never modify CI workflows without prior discussion.
+These pass Mono and unit tests but break on IL2CPP. Check for them in every change that touches native code:
 
-Follow the issue-first workflow in `CONTRIBUTING.md`: search existing issues and
-PRs, reuse or open a GitHub issue before a bug-fix, feature, or API-improvement
-PR, and record the intended approach on the issue before implementation. Discuss
-substantial API or behavior changes with a maintainer first. Use `Fixes #123`
-for complete resolutions and `Refs #123` for partial work. A PR description is
-not a substitute for the issue. Keep unrelated problems in separate issues and
-focused PRs. Typo, formatting, and documentation-only changes that do not alter
-API behavior may omit an issue with an explanation in the PR; other exceptions
-require explicit maintainer approval.
+- **Managed casts on wrappers.** `Registry.GetItem(id) as ProductDefinition` (or any `as`/`is` against a native-derived type) silently returns `null` on IL2CPP for vanilla items. Use `CrossType.Is`/`CrossType.As` (`S1API.Internal.Utils`), `NativeRegistryLookup.TryGet<T>` or `TryCast<T>()`.
+- **`GetComponentInParent<T>(bool includeInactive)`** throws `VerificationException` on IL2CPP. Walk up from `transform` itself (it is checked too) through each `parent`, calling `GetComponent<ConcreteType>()`, which also finds inactive objects. See `CustomizationShopBuilder.IsAppliedBarberCategory`.
+- **Folded native bodies (ICF).** IL2CPP folds identical trivial methods (`return true`, one-line getters/setters) into one native function. A Harmony detour on a folded body runs for every sharer and crashes before the patch body executes. Check every new IL2CPP patch target for shared RVAs. Restrict an unsafe target to Mono with Harmony `Prepare(MethodBase)` and observe the state another way on IL2CPP (for example, polling).
+- **Inlining.** A small native method can be inlined into its caller, so a patch on it never fires on IL2CPP. Check the caller's disassembly when behavior depends on the patch running.
+- **Delegates and events.** Share event-registration state by native component identity so a handler added through one wrapper instance can be removed through another.
+- **Leaking native types.** Public signatures, event args and generic arguments must never expose `ScheduleOne.*`, `Il2CppScheduleOne.*` or Il2CppInterop types. CI fails the build when they do.
 
-## Release & Versioning Workflow
-Always follow [`VERSIONING.md`](VERSIONING.md) for any release, hotfix, tagging, branch-planning, or version-bump work. Treat it as the authoritative release policy.
+## Build and Test
 
-- Do not improvise an alternative release flow when `VERSIONING.md` already covers the task.
-- Every shipped version must get its own `releases/x.y.z` maintenance branch exactly as described in `VERSIONING.md`.
-- When publishing `x.y.z`, create `releases/x.y.z` from the exact tagged release commit immediately after the release.
-- Do not assume tagging `stable` is sufficient for a release; the matching `releases/x.y.z` branch is required for the documented maintenance and NuGet publishing flow.
-- For hotfixes, work from and merge back into the relevant `releases/x.y.z` branch, then backport to `stable` as `VERSIONING.md` describes.
+Mono and IL2CPP share `obj/project.assets.json`, so restore, build and test each configuration **serially**:
+
+```powershell
+dotnet restore S1API.sln -p:Configuration=MonoMelon
+dotnet build S1API.sln -c MonoMelon --no-restore -p:AutomateLocalDeployment=false
+dotnet test S1API.Tests/S1API.Tests.csproj -c MonoMelon --no-restore --no-build
+
+dotnet restore S1API.sln -p:Configuration=Il2CppMelon
+dotnet build S1API.sln -c Il2CppMelon --no-restore -p:AutomateLocalDeployment=false
+dotnet test S1API.Tests/S1API.Tests.csproj -c Il2CppMelon --no-restore --no-build
+```
+
+- `NETSDK1005` means the other configuration's restore is in `project.assets.json`. Restore the configuration you are about to build.
+- Thousands of unresolved Unity/MelonLoader references in a fresh worktree mean `local.build.props` is missing. Copy it privately; never commit it.
+- Always pass `-p:AutomateLocalDeployment=false` unless you intend to deploy into a live game install.
+- During iteration, run the narrowest test filter. Run the complete suite for each runtime once, at the end.
+- `docfx docfx.json` (inside `S1API/`) regenerates the docs when public XML docs change.
+
+Tests that touch process-wide static state (NPC readiness, registries, catalogs) belong in an `[CollectionDefinition(Name, DisableParallelization = true)]` collection and must reset that state in `finally`. Do not construct live IL2CPP wrappers in the standalone test host; when a path needs `GameAssembly`, say so in the PR instead of adding an unsafe test.
+
+## Evidence
+
+Keep these categories separate and never present one as another:
+
+1. Source inspection.
+2. Compile or static contract checks (build, ApiCompat, reflection tests).
+3. Managed test-host execution (`S1API.Tests`).
+4. Live Mono game run.
+5. Live IL2CPP game run.
+
+A green build is not proof of gameplay. Behavior that depends on Unity lifecycle, save/load, networking, UI, rendering or native interaction needs live evidence on each affected runtime. Multiplayer claims need both peers in the same lobby before the host loads, both reaching `Main`, and role-specific results. A trivial read-only forwarder can rely on the existing compile and test gates.
+
+Runtime smoke mods, launchers, harnesses, disposable saves or installs, logs and screenshots stay local and ignored (including everything under `tests/Smoke/`). Never commit game assemblies, decompiled or generated wrapper source, AssetRipper output, saves or `local.build.props`. Summarize the scenario, runtime matrix and observed results in the PR description instead.
+
+## Public API Stability and Compatibility
+
+Treat every existing public or protected S1API member as a compatibility contract, including recently added APIs. Prefer additive, narrowly scoped changes and preserve existing mod behavior unless a maintainer explicitly approves a breaking change.
+
+- **Source:** do not rename or remove public types or members, move them between namespaces, narrow accessibility, rename parameters (named arguments depend on them), add required parameters, or add overloads that make existing calls ambiguous.
+- **Binary:** do not change existing signatures, return types, generic constraints, virtual/abstract shape, enum underlying values, or field/property shape. Add a new overload or member instead.
+- **Behavior:** keep defaults, accepted inputs, null handling, validation order and timing, exception types, builder reuse behavior, registration ordering, duplicate/collision policy and no-op/fallback behavior. Do not turn a permissive path into a throwing one as incidental cleanup.
+- **Identity:** registry keys, product and recipe IDs, save representations, network payloads and case-sensitivity rules are durable. Never change a stable identifier because another format looks cleaner.
+- **Runtime parity:** a compatibility claim needs separate Mono and IL2CPP evidence when code crosses wrappers, delegates, collections, reflection, serialization, networking or Unity lifecycle.
+
+When an API needs a replacement, keep the old member as a forwarding shim marked `[Obsolete("Use ... instead.", false)]` that preserves the old behavior. If compatibility cannot be preserved, stop and describe the exact break and migration impact for explicit approval before implementing it. New, unshipped API names can still be tightened before merge.
+
+Do not disguise API changes as refactors, consistency fixes or nullable cleanup. Before changing surprising legacy behavior, check existing tests, docs, samples, release notes and native lifecycle behavior for mods that might rely on it.
+
+The required `documentation` check runs the Mono contract suite, requires at least 80% public API documentation coverage, runs Microsoft ApiCompat against the target branch's assembly, and compares existing consumer source contracts. Do not suppress, disable or work around these checks. Only an `/approve-source-break` comment from ifBars accepts a reported source break.
+
+## Logging
+
+Keep logging to a minimum. Every line costs performance (string formatting and console/file I/O, often on the main thread). It also clutters `Latest.log`, the file users attach to bug reports, which makes real problems harder to find. Players see the MelonLoader console, not just mod authors, so S1API diagnostics stay hidden behind the debug flag unless a player or mod author needs to act on them.
+
+- Every log line has to earn its place, including `Debug` lines. Log what helps diagnose a problem, not a narration of normal operation. Prefer one summary line over one line per item.
+
+With verbose logging off, S1API should print at most three ordinary informational lines across a whole run; one startup line is usually enough.
+
+- Route discovery, registration, binding, spawn, deferred-load, "applied"/"listed" and other lifecycle traces through `Log.Debug`. It only prints when `S1APIPreferences.EnableVerboseLogging` is on, and that setting is off by default.
+- Never log at info on a hot path: every raised event, every frame or update tick, every peer in co-op, or every item, NPC, property or option on each load. Count the actual emissions across a full session with reloads; one line in a loop can exceed the budget by itself.
+- Don't add a private `Info()`/`Log()` helper that forwards to `Logger.Msg`. Pick `Debug`, `Warning` or `Error` at each call site.
+- Keep warnings and errors for things that need attention: a failed or dropped registration, a name or ID clash, a give-up after retries, a fallback the author should know about. Name the affected registration or operation, what failed or fell back, and the remedy when one is known.
+- A warning once per save load is fine. Inside an update loop or retry timer, warn once per condition (or per key) and suppress repeats, while keeping independent failures visible.
+- Do not repeat a prefix the `Log` instance already adds.
+
+## Commits and Pull Requests
+
+- Conventional Commits with a scope: `fix(vehicles): ...`, `feat(npcs): ...`, `docs(phoneapp): ...`, `ci: ...`, `chore: ...`. Imperative and single-purpose.
+- Follow the issue-first workflow in `CONTRIBUTING.md`. Use `Fixes #123` for a complete resolution and `Refs #123` for partial work.
+- Fill in every section of `.github/pull_request_template.md`: linked issue, checklist, summary, **Compatibility**, Mono and IL2CPP validation, runtime evidence and documentation. Report only checks that actually ran.
+- Add follow-up commits for review changes. Do not rebase, squash or force-push a branch under review unless asked.
+- When replying to review comments, lead with the disposition and evidence: "Applicable, fixed in `abc1234`: ..." or "Not applicable: ..." with the concrete reason. Resolve only threads that are actually addressed.
+
+## Release and Versioning
+
+Always follow [`VERSIONING.md`](VERSIONING.md) for releases, hotfixes, tags, branch planning and version bumps. Do not improvise an alternative flow.
+
+- Every shipped version gets a `releases/x.y.z` branch pointing at its exact tagged commit.
+- Hotfixes start a new `releases/x.y.(z+1)` branch; never add commits to a tagged release branch.
+- A release is not done at tag push or green CI. Wait for the publish jobs, then check the published assets, metadata and hashes.

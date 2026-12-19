@@ -71,6 +71,8 @@ namespace S1API.Internal.Deliveries
                     || string.Equals(existing.Shop.MatchingShopInterfaceName, shop.ShopName, StringComparison.Ordinal))
                 {
                     existing.Shop.AvailableByDefault = available;
+                    if (existing.Shop.MatchingShop == null && HasAppStarted(elements))
+                        InitializeElement(app, existing);
                     existing.Button?.gameObject.SetActive(available);
                     Registrations[shopKey] = new DeliveryRegistration(app, existing);
                     SupplierDeliveryStatusDisplayRecovery.OnShopReady(app, shop.ShopName);
@@ -110,8 +112,9 @@ namespace S1API.Internal.Deliveries
             deliveryShops?.Add(deliveryShop);
 
             Registrations[shopKey] = new DeliveryRegistration(app, element);
-            bool started = ReflectionUtils.TryGetFieldOrProperty(app, "started") is bool value && value;
-            if (started)
+            // DeliveryApp.Start initializes the elements present at that time. One added later has to be
+            // initialized here, or its MatchingShop stays null and native GetShop throws on it.
+            if (HasAppStarted(elements))
                 InitializeElement(app, element);
 
             button.gameObject.SetActive(available);
@@ -156,6 +159,27 @@ namespace S1API.Internal.Deliveries
 
             Registrations.Clear();
             Pending.Clear();
+        }
+
+        /// <summary>
+        /// Returns whether native <c>DeliveryApp.Start</c> has already initialized the app's shop elements.
+        /// </summary>
+        /// <remarks>
+        /// <c>DeliveryApp</c> keeps no started flag. <c>Start</c> resolves <c>MatchingShop</c> for every element
+        /// it finds, so a resolved vanilla element shows that it has run.
+        /// </remarks>
+        private static bool HasAppStarted(DeliveryElementList elements)
+        {
+            for (int i = 0; i < elements.Count; i++)
+            {
+                var element = elements[i];
+                if (element?.Shop == null || SupplierRuntimeIds.IsOwnedShopName(element.Shop.MatchingShopInterfaceName))
+                    continue;
+                if (element.Shop.MatchingShop != null)
+                    return true;
+            }
+
+            return false;
         }
 
         private static S1Delivery.DeliveryApp.DeliveryShopElement? FindDonor(DeliveryElementList elements)

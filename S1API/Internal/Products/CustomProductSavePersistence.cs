@@ -1,13 +1,11 @@
 #if IL2CPPMELON
 using S1Persistence = Il2CppScheduleOne.Persistence;
 using S1Product = Il2CppScheduleOne.Product;
-using S1Registry = Il2CppScheduleOne.Registry;
 using NativeEffect = Il2CppScheduleOne.Effects.Effect;
 using NativePackagingDefinition = Il2CppScheduleOne.Product.Packaging.PackagingDefinition;
 #elif MONOMELON
 using S1Persistence = ScheduleOne.Persistence;
 using S1Product = ScheduleOne.Product;
-using S1Registry = ScheduleOne.Registry;
 using NativeEffect = ScheduleOne.Effects.Effect;
 using NativePackagingDefinition = ScheduleOne.Product.Packaging.PackagingDefinition;
 #endif
@@ -178,8 +176,7 @@ namespace S1API.Internal.Products
             {
                 CustomProductSaveDescriptorData data = descriptor.Data
                     ?? throw new InvalidOperationException("descriptor has no internal scalar data");
-                S1Product.ProductDefinition? template = S1Registry.GetItem(data.RepresentationTemplateId) as S1Product.ProductDefinition;
-                if (template == null)
+                if (!NativeRegistryLookup.TryGet(data.RepresentationTemplateId, out S1Product.ProductDefinition template))
                     throw new InvalidOperationException("the saved vanilla representation template is unavailable");
                 ProductKind kind = ProductKindRegistry.Get(data.ProductKindId) ??
                     ProductKindRegistry.Register(new ProductKind(data.ProductKindId, null));
@@ -187,8 +184,7 @@ namespace S1API.Internal.Products
                 var packaging = new List<NativePackagingDefinition>();
                 foreach (string packagingId in data.PackagingIds ?? Array.Empty<string>())
                 {
-                    NativePackagingDefinition? item = S1Registry.GetItem(packagingId) as NativePackagingDefinition;
-                    if (item == null)
+                    if (!NativeRegistryLookup.TryGet(packagingId, out NativePackagingDefinition item))
                     {
                         Warn("saved packaging '" + packagingId + "' is unavailable; restoring the product without that packaging");
                         continue;

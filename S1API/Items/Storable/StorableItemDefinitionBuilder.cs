@@ -462,6 +462,7 @@ namespace S1API.Items.Storable
             }
 
             ApplyTrashPrefab();
+            ReplaceBarePlaceholder();
 
             // Register with the game's registry
             S1Registry.Instance.AddToRegistry(Definition);
@@ -469,6 +470,29 @@ namespace S1API.Items.Storable
 
             // Return wrapper
             return CreateWrapper(Definition);
+        }
+
+        /// <summary>
+        /// The bare placeholder from the constructor has no footprint tiles, and storages throw when they draw it.
+        /// While the definition still holds it (no <see cref="WithStoredItem"/>, no StoredItem copied from a source
+        /// item, none set by a subclass), it is swapped for a copy of a vanilla StoredItem that shows the item icon.
+        /// A rebuild keeps that copy and only refreshes its icon.
+        /// </summary>
+        private void ReplaceBarePlaceholder()
+        {
+            if (_hasCustomStoredItem || Definition.StoredItem == null)
+                return;
+            if (StoredItemPlaceholder.RefreshIcon(Definition, Definition.Icon))
+                return;
+            if (_storedItemPlaceholder == null || Definition.StoredItem.gameObject != _storedItemPlaceholder)
+                return;
+
+            var placeholder = StoredItemPlaceholder.Create(Definition);
+            if (placeholder == null)
+                return;
+
+            Definition.StoredItem = placeholder;
+            Object.Destroy(_storedItemPlaceholder);
         }
 
         private void ApplyTrashPrefab()
@@ -567,7 +591,10 @@ namespace S1API.Items.Storable
                 root.hideFlags = HideFlags.HideAndDontSave;
                 Object.DontDestroyOnLoad(root);
 
-                // Place it far below the world; keep it active so instantiated prefabs remain active by default.
+                // Keep the root inactive so cached station-item clones behave like prefab assets: their
+                // scripts never run outside a station. Object.Instantiate preserves each clone's own
+                // activeSelf, so station instances are still active once parented under an active station.
+                root.SetActive(false);
                 root.transform.position = new Vector3(0f, -10000f, 0f);
 
                 StationItemRoot = root;

@@ -52,10 +52,16 @@ namespace S1API.Internal.Patches
         /// only non-vanilla modded quests are saved into the specified folder.
         /// </summary>
         /// <param name="saveFolderPath">The path to the save folder where quests are being stored.</param>
+        /// <param name="__runOriginal">False when a prefix skipped the save, for example a save veto.</param>
         [HarmonyPatch(typeof(S1Persistence.SaveManager), nameof(S1Persistence.SaveManager.Save), typeof(string))]
         [HarmonyPostfix]
-        private static void SaveManager_Save_Postfix(string saveFolderPath)
+        private static void SaveManager_Save_Postfix(string saveFolderPath, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                Logger.Debug("Save was blocked; modded quests are not written.");
+                return;
+            }
             try
             {
                 var saveManager = S1Persistence.SaveManager.Instance;
@@ -244,62 +250,74 @@ namespace S1API.Internal.Patches
 
             foreach (var questDirectory in questDirectories)
             {
-                var questDirectoryPath = Path.Combine(moddedQuestsPath, questDirectory);
-
-                // Load the S1API QuestData file (contains class name)
-                var questDataPath = Path.Combine(questDirectoryPath, "QuestData");
-                if (!__instance.TryLoadFile(questDataPath, out var questText))
+                try
                 {
-                    Logger.Warning($"Failed to load QuestData.json from: {questDataPath}");
-                    continue;
+                    LoadModdedQuestDirectory(__instance, moddedQuestsPath, questDirectory);
                 }
-
-                var questData = JsonConvert.DeserializeObject<QuestData>(questText, ISaveable.SerializerSettings);
-                if (questData?.ClassName == null)
+                catch (Exception ex)
                 {
-                    Logger.Warning("QuestData has no ClassName");
-                    continue;
+                    Logger.Error($"Modded quest in '{Path.Combine(moddedQuestsPath, questDirectory)}' failed to load; the other quests still load.\n{ex}");
                 }
-
-                var questType = ReflectionUtils.GetTypeByName(questData.ClassName);
-                if (questType == null || !typeof(Quest).IsAssignableFrom(questType))
-                {
-                    Logger.Warning($"Failed to find quest type: {questData.ClassName}");
-                    continue;
-                }
-
-                // Extract GUID from directory name (Quest_eebd32 -> eebd32...)
-                var shortGuid = questDirectory.StartsWith("Quest_") ? questDirectory.Substring(6) : questDirectory;
-
-                // Find matching QuestData by GUID prefix
-                S1Datas.QuestData? baseQuestData = null;
-                foreach (var kvp in PendingQuestDataByGuid)
-                {
-                    if (kvp.Key.StartsWith(shortGuid, StringComparison.OrdinalIgnoreCase))
-                    {
-                        baseQuestData = kvp.Value;
-                        break;
-                    }
-                }
-
-                if (baseQuestData == null)
-                {
-                    Logger.Warning($"No QuestData found for quest directory: {questDirectory}");
-                    continue;
-                }
-
-                if (baseQuestData.State != S1Quests.EQuestState.Active)
-                {
-                    continue;
-                }
-
-                var quest = QuestManager.CreateQuest(questType, baseQuestData.GUID);
-                
-                // Set StaticGUID immediately so it's available when CreateInternal() is called later
-                quest.S1Quest.StaticGUID = baseQuestData.GUID;
-
-                quest.LoadInternal(questDirectoryPath);
             }
+        }
+
+        private static void LoadModdedQuestDirectory(S1Loaders.QuestsLoader loader, string moddedQuestsPath, string questDirectory)
+        {
+            var questDirectoryPath = Path.Combine(moddedQuestsPath, questDirectory);
+
+            // Load the S1API QuestData file (contains class name)
+            var questDataPath = Path.Combine(questDirectoryPath, "QuestData");
+            if (!loader.TryLoadFile(questDataPath, out var questText))
+            {
+                Logger.Warning($"Failed to load QuestData.json from: {questDataPath}");
+                return;
+            }
+
+            var questData = JsonConvert.DeserializeObject<QuestData>(questText, ISaveable.SerializerSettings);
+            if (questData?.ClassName == null)
+            {
+                Logger.Warning("QuestData has no ClassName");
+                return;
+            }
+
+            var questType = ReflectionUtils.GetTypeByName(questData.ClassName);
+            if (questType == null || !typeof(Quest).IsAssignableFrom(questType))
+            {
+                Logger.Warning($"Failed to find quest type: {questData.ClassName}");
+                return;
+            }
+
+            // Extract GUID from directory name (Quest_eebd32 -> eebd32...)
+            var shortGuid = questDirectory.StartsWith("Quest_") ? questDirectory.Substring(6) : questDirectory;
+
+            // Find matching QuestData by GUID prefix
+            S1Datas.QuestData? baseQuestData = null;
+            foreach (var kvp in PendingQuestDataByGuid)
+            {
+                if (kvp.Key.StartsWith(shortGuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    baseQuestData = kvp.Value;
+                    break;
+                }
+            }
+
+            if (baseQuestData == null)
+            {
+                Logger.Warning($"No QuestData found for quest directory: {questDirectory}");
+                return;
+            }
+
+            if (baseQuestData.State != S1Quests.EQuestState.Active)
+            {
+                return;
+            }
+
+            var quest = QuestManager.CreateQuest(questType, baseQuestData.GUID);
+            
+            // Set StaticGUID immediately so it's available when CreateInternal() is called later
+            quest.S1Quest.StaticGUID = baseQuestData.GUID;
+
+            quest.LoadInternal(questDirectoryPath);
         }
 
 
