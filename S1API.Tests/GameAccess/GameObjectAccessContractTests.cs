@@ -185,6 +185,8 @@ public sealed class GameObjectAccessContractTests
         { typeof(Player), typeof(S1PlayerScripts.Player) },
         { typeof(ItemDefinition), typeof(S1ItemFramework.ItemDefinition) },
         { typeof(ItemInstance), typeof(S1ItemFramework.ItemInstance) },
+        { typeof(Quest), typeof(S1Quests.Quest) },
+        { typeof(global::S1API.Quests.QuestWrapper), typeof(S1Quests.Quest) },
     };
 
     [Theory]
@@ -300,5 +302,7 @@ public sealed class GameObjectAccessContractTests
         Assert.Null(Player.FromS1(null));
         Assert.Null(ItemDefinition.FromS1(null));
         Assert.Null(ItemInstance.FromS1(null));
+        Assert.Null(Quest.FromS1(null));
+        Assert.Null(global::S1API.Quests.QuestWrapper.FromS1(null));
     }
 }
