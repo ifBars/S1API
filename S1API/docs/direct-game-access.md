@@ -20,7 +20,7 @@ Some wrappers also go the other way with a static `FromS1`:
 
 | Call | Result |
 | --- | --- |
-| `NPC.FromS1(gameNpc)` | The tracked wrapper, or `null` if S1API does not track that NPC. |
+| `NPC.FromS1(gameNpc)` | The tracked wrapper, or `null` if S1API does not track that NPC. Wrappers for base-game NPCs are created on first use, so call `NPC.Get(id)` or `NPC.All` lookups first if you need one. |
 | `Player.FromS1(gamePlayer)` | The tracked wrapper, or `null` if S1API does not track that player. |
 | `ItemDefinition.FromS1(gameDefinition)` | A new wrapper of the type `ItemManager.GetDefinition` returns for that item. |
 | `ItemInstance.FromS1(gameInstance)` | A new `ProductInstance`, `CashInstance` or `ItemInstance`. |

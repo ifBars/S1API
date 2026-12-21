@@ -27,9 +27,12 @@ namespace S1API.Products
         /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
         /// S1Interop source compiler.
         /// </remarks>
-        /// <returns>The wrapped game shroom appearance settings.</returns>
+        /// <returns>
+        /// The wrapped game shroom appearance settings, or <see langword="null"/> when the definition has none,
+        /// as with the base game's own shroom definition.
+        /// </returns>
         [DirectGameAccess]
-        public S1Product.ShroomAppearanceSettings ToS1() =>
+        public S1Product.ShroomAppearanceSettings? ToS1() =>
             S1AppearanceSettings;
 
         /// <summary>
