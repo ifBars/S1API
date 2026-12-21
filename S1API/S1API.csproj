@@ -178,7 +178,7 @@
             source compiler does not drive. PrivateAssets="none" passes the analyzer on to mods; S1API itself is
             not warned, because the rule skips the assembly that declares the member.
         -->
-        <PackageReference Include="S1Interop.Analyzers" Version="0.1.0-alpha.4" PrivateAssets="none" />
+        <PackageReference Include="S1Interop.Analyzers" Version="0.1.0" PrivateAssets="none" />
     </ItemGroup>
 
     <!--

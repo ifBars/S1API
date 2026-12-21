@@ -262,7 +262,7 @@ jobs:
       - name: Build the S1Interop runtime
         shell: bash
         env:
-          S1INTEROP_VERSION: 0.1.0-alpha.3
+          S1INTEROP_VERSION: 0.1.0
         run: |
           set -euo pipefail
 
