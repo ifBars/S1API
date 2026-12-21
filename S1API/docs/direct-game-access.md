@@ -35,7 +35,15 @@ The type in a `ToS1()` signature is the game's own class on Mono and an `Il2Cpp`
 
 The package warns you when this applies. A build that calls one of these members without the S1Interop compiler gets warning `S1IC050` at the call. The warning comes from the `S1Interop.Analyzers` package, which `S1API.Forked` brings with it.
 
-You have two ways to deal with that:
+The warning is a reminder, not an error, and it does not mean your code is wrong. If your mod already builds once per runtime and handles the difference itself, as mods that call `GameDateTime.ToS1()` do today, keep doing that and add this to the project file:
+
+```xml
+<PropertyGroup>
+  <NoWarn>$(NoWarn);S1IC050</NoWarn>
+</PropertyGroup>
+```
+
+You have two ways to work with these members:
 
 | Approach | What you write | What you ship |
 | --- | --- | --- |
