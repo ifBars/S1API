@@ -49,6 +49,9 @@ public class Names : System.Collections.Generic.List<string> {}
         unmarked = build("unmarked", base + marker + game + "public class Api { public ScheduleOne.Item ToS1() => null!; }")
         result = subprocess.run(["dotnet", tool, marked, unmarked], capture_output=True, text=True)
         assert result.returncode == 3 and "ToS1" in result.stdout, result
+        # Marking a member that already exposed a game type is not a source change.
+        result = subprocess.run(["dotnet", tool, unmarked, marked], capture_output=True, text=True)
+        assert result.returncode == 0, result
 
 
 if __name__ == "__main__":
