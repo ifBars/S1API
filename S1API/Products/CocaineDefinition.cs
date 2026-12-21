@@ -28,6 +28,18 @@ namespace S1API.Products
             CrossType.As<S1CocaineDefinition>(S1ItemDefinition);
 
         /// <summary>
+        /// Gets the game's cocaine definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game cocaine definition.</returns>
+        public new S1CocaineDefinition ToS1() =>
+            S1CocaineDefinition;
+
+        /// <summary>
         /// Represents the definition of a cocaine product within the system.
         /// </summary>
         internal CocaineDefinition(S1CocaineDefinition definition)

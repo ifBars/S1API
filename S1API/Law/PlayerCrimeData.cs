@@ -21,6 +21,18 @@ namespace S1API.Law
         internal readonly S1PlayerScripts.PlayerCrimeData S1CrimeData;
 
         /// <summary>
+        /// Gets the game's player crime data that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game player crime data.</returns>
+        public S1PlayerScripts.PlayerCrimeData ToS1() =>
+            S1CrimeData;
+
+        /// <summary>
         /// INTERNAL: Constructor for creating crime data wrapper.
         /// </summary>
         internal PlayerCrimeData(S1PlayerScripts.PlayerCrimeData crimeData)

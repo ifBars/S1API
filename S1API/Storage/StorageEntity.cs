@@ -43,6 +43,18 @@ namespace S1API.Storage
         internal readonly S1ObjectScripts.PlaceableStorageEntity? S1PlaceableStorageEntity;
 
         /// <summary>
+        /// Gets the game's storage entity that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game storage entity.</returns>
+        public S1Storage.StorageEntity ToS1() =>
+            S1StorageEntity;
+
+        /// <summary>
         /// INTERNAL: Constructor for wrapping storage entities.
         /// </summary>
         internal StorageEntity(S1Storage.StorageEntity storageEntity, S1ObjectScripts.PlaceableStorageEntity? placeableStorage = null)

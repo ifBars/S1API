@@ -25,6 +25,18 @@ namespace S1API.Growing
         internal readonly S1Growing.Plant S1Plant;
 
         /// <summary>
+        /// Gets the game's plant that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game plant.</returns>
+        public S1Growing.Plant ToS1() =>
+            S1Plant;
+
+        /// <summary>
         /// INTERNAL: Create a wrapper around an existing Plant.
         /// </summary>
         /// <param name="plant">The in-game Plant to wrap.</param>

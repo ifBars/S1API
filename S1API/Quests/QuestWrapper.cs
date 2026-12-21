@@ -37,6 +37,18 @@ namespace S1API.Quests
         }
 
         /// <summary>
+        /// Gets the game's quest that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped base-game quest, or the game quest that a wrapped mod quest drives.</returns>
+        public S1Quests.Quest ToS1() =>
+            _isBaseGameQuest ? _baseGameQuest! : _modQuest!.S1Quest;
+
+        /// <summary>
         /// The quest title.
         /// </summary>
         public string Title => _isBaseGameQuest ? _baseGameQuest!.DisplayTitle : _modQuest!.S1Quest.DisplayTitle;

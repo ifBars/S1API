@@ -32,6 +32,18 @@ namespace S1API.Items
         internal S1ItemFramework.QualityItemDefinition S1QualityDefinition { get; }
 
         /// <summary>
+        /// Gets the game's quality item definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game quality item definition.</returns>
+        public new S1ItemFramework.QualityItemDefinition ToS1() =>
+            S1QualityDefinition;
+
+        /// <summary>
         /// Creates a quality item instance from this definition using the default quality.
         /// </summary>
         /// <param name="quantity">The quantity to apply to the created instance.</param>

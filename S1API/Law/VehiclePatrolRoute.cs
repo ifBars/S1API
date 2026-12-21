@@ -15,6 +15,18 @@ namespace S1API.Law
     {
         internal readonly S1NPCBehaviour.VehiclePatrolRoute S1Route;
 
+        /// <summary>
+        /// Gets the game's vehicle patrol route that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game vehicle patrol route.</returns>
+        public S1NPCBehaviour.VehiclePatrolRoute ToS1() =>
+            S1Route;
+
         internal VehiclePatrolRoute(S1NPCBehaviour.VehiclePatrolRoute s1Route)
         {
             S1Route = s1Route;

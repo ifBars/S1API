@@ -87,6 +87,18 @@ namespace S1API.Entities.Employees
         internal S1Employees.EmployeeManager.EmployeeAppearance S1EmployeeAppearance;
 
         /// <summary>
+        /// Gets the game's employee appearance that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game employee appearance.</returns>
+        public S1Employees.EmployeeManager.EmployeeAppearance ToS1() =>
+            S1EmployeeAppearance;
+
+        /// <summary>
         /// Gets the avatar settings associated with this employee appearance.
         /// </summary>
         public AvatarSettings Settings

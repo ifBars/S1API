@@ -36,6 +36,18 @@ namespace S1API.Items.Clothing
         internal S1Clothing.ClothingDefinition S1ClothingDefinition { get; }
 
         /// <summary>
+        /// Gets the game's clothing definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game clothing definition.</returns>
+        public new S1Clothing.ClothingDefinition ToS1() =>
+            S1ClothingDefinition;
+
+        /// <summary>
         /// Creates a clothing instance from this definition using the default color.
         /// </summary>
         /// <param name="quantity">The quantity to apply to the created clothing instance.</param>

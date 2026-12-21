@@ -22,6 +22,18 @@ namespace S1API.Avatar
         internal readonly S1AvatarFramework.AvatarSettings S1AvatarSettings;
 
         /// <summary>
+        /// Gets the game's avatar settings that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game avatar settings.</returns>
+        public S1AvatarFramework.AvatarSettings ToS1() =>
+            S1AvatarSettings;
+
+        /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game AvatarSettings instance.
         /// </summary>
         /// <param name="settings">The game AvatarSettings instance to wrap.</param>

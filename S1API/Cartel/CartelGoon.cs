@@ -26,6 +26,18 @@ namespace S1API.Cartel
         internal readonly S1Cartel.CartelGoon S1Goon;
 
         /// <summary>
+        /// Gets the game's cartel goon that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game cartel goon.</returns>
+        public S1Cartel.CartelGoon ToS1() =>
+            S1Goon;
+
+        /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game CartelGoon instance.
         /// </summary>
         internal CartelGoon(S1Cartel.CartelGoon goon)

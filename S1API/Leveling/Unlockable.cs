@@ -19,6 +19,18 @@ namespace S1API.Leveling
         internal S1Levelling.Unlockable Native { get; }
 
         /// <summary>
+        /// Gets the game's unlockable that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game unlockable.</returns>
+        public S1Levelling.Unlockable ToS1() =>
+            Native;
+
+        /// <summary>
         /// Creates an unlockable tied to a specific rank and tier.
         /// </summary>
         /// <param name="rank">Rank+tier requirement.</param>

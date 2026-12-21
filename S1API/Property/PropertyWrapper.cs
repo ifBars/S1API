@@ -9,9 +9,11 @@ using S1API.Internal.Utils;
 #if IL2CPPMELON
 using Il2CppTMPro;
 using Il2CppScheduleOne.Money;
+using S1Property = Il2CppScheduleOne.Property;
 #elif MONOMELON
 using TMPro;
 using ScheduleOne.Money;
+using S1Property = ScheduleOne.Property;
 #endif
 
 namespace S1API.Property
@@ -42,18 +44,24 @@ namespace S1API.Property
 
         // The cached property belongs to one world. Unity's == tells a destroyed object from a live one (??= does not), so
         // a registered wrapper that outlives its world looks the property up again by code.
-#if IL2CPPMELON
-        private Il2CppScheduleOne.Property.Property CurrentInnerProperty()
-#else
-        private ScheduleOne.Property.Property CurrentInnerProperty()
-#endif
+        private S1Property.Property CurrentInnerProperty()
         {
             // A wrapper made from a game property hands back its stored reference, as it always did.
             if (_registeredCode == null)
                 return _innerProperty!;
+            return FindRegisteredInnerProperty()
+                ?? throw new System.InvalidOperationException($"Property '{_registeredCode}' is not in the world yet. Check IsInWorld first.");
+        }
+
+        private S1Property.Property? FindRegisteredInnerProperty()
+        {
             var cached = _innerProperty;
             if (cached == null)
-                _innerProperty = cached = ResolveInnerProperty();
+            {
+                cached = global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode!);
+                if (cached != null)
+                    _innerProperty = cached;
+            }
             return cached;
         }
         private readonly string? _registeredCode;
@@ -65,18 +73,6 @@ namespace S1API.Property
         internal PropertyWrapper(string registeredCode)
         {
             _registeredCode = registeredCode;
-        }
-
-#if IL2CPPMELON
-        private Il2CppScheduleOne.Property.Property ResolveInnerProperty()
-#else
-        private ScheduleOne.Property.Property ResolveInnerProperty()
-#endif
-        {
-            var found = global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode!);
-            if (found == null)
-                throw new System.InvalidOperationException($"Property '{_registeredCode}' is not in the world yet. Check IsInWorld first.");
-            return found;
         }
 
         /// <summary>
@@ -98,6 +94,21 @@ namespace S1API.Property
         {
             _innerProperty = property;
         }
+
+        /// <summary>
+        /// Gets the game's property that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>
+        /// The wrapped game property, or <see langword="null"/> when this wrapper belongs to a registered custom property
+        /// that is not in the world yet.
+        /// </returns>
+        public S1Property.Property? ToS1() =>
+            _registeredCode == null ? _innerProperty : FindRegisteredInnerProperty();
 
         /// <summary>
         /// Gets the name of the property.

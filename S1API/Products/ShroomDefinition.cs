@@ -29,6 +29,18 @@ namespace S1API.Products
             CrossType.As<S1ShroomDefinition>(S1ItemDefinition);
 
         /// <summary>
+        /// Gets the game's shroom definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game shroom definition.</returns>
+        public new S1ShroomDefinition ToS1() =>
+            S1ShroomDefinition;
+
+        /// <summary>
         /// Represents a specific type of mushroom (shroom) product definition.
         /// </summary>
         internal ShroomDefinition(S1ShroomDefinition definition)

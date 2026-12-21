@@ -141,6 +141,7 @@ public sealed class CasinoApiContractTests
         {
             IEnumerable<Type> exposedTypes = type
                 .GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+                .Where(member => !GameAccess.GameObjectAccessMembers.IsToS1(member))
                 .SelectMany(GetExposedTypes);
 
             Assert.DoesNotContain(exposedTypes, exposed =>

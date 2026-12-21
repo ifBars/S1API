@@ -33,6 +33,18 @@ namespace S1API.Items.Storable
         internal S1ItemFramework.StorableItemDefinition S1StorableItemDefinition { get; }
 
         /// <summary>
+        /// Gets the game's storable item definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game storable item definition.</returns>
+        public new S1ItemFramework.StorableItemDefinition ToS1() =>
+            S1StorableItemDefinition;
+
+        /// <summary>
         /// The base purchase price for this item in shops.
         /// </summary>
         public float BasePurchasePrice

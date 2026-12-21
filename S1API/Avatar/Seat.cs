@@ -172,6 +172,18 @@ namespace S1API.Avatar
         }
 
         /// <summary>
+        /// Gets the game's seat that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game seat, or <see langword="null"/> when the seat has been destroyed and collected.</returns>
+        public S1AvatarAnimation.AvatarSeat? ToS1() =>
+            ResolveGameSeat();
+
+        /// <summary>
         /// Attempts to retrieve the live parent <c>AvatarSeatSet</c>, if any.
         /// </summary>
         public S1AvatarAnimation.AvatarSeatSet? ResolveSeatSet()

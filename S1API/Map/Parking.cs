@@ -1,10 +1,12 @@
 #if MONOMELON
 using ScheduleOne.Map;
 using ScheduleOne.Vehicles;
+using S1Map = ScheduleOne.Map;
 #else
 using Il2Cpp;
 using Il2CppScheduleOne.Map;
 using Il2CppScheduleOne.Vehicles;
+using S1Map = Il2CppScheduleOne.Map;
 #endif
 using System;
 using System.Linq;
@@ -29,6 +31,18 @@ namespace S1API.Map
         internal ParkingLot? _lot;
         internal bool _isDeferred;
         private Type? _deferredIdentifierType;
+
+        /// <summary>
+        /// Gets the game's parking lot that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game parking lot, or <see langword="null"/> while this wrapper is a deferred lookup that has not been resolved.</returns>
+        public S1Map.ParkingLot? ToS1() =>
+            _lot;
 
         internal ParkingLotWrapper(ParkingLot lot)
         {
@@ -145,6 +159,18 @@ namespace S1API.Map
     public sealed class ParkingSpotWrapper
     {
         internal readonly ParkingSpot _spot;
+
+        /// <summary>
+        /// Gets the game's parking spot that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game parking spot.</returns>
+        public S1Map.ParkingSpot ToS1() =>
+            _spot;
 
         internal ParkingSpotWrapper(ParkingSpot spot) => _spot = spot;
 

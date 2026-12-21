@@ -23,6 +23,18 @@ namespace S1API.Cartel
         internal readonly S1Cartel.CartelInfluence S1Influence;
 
         /// <summary>
+        /// Gets the game's cartel influence that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game cartel influence.</returns>
+        public S1Cartel.CartelInfluence ToS1() =>
+            S1Influence;
+
+        /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game CartelInfluence instance.
         /// </summary>
         internal CartelInfluence(S1Cartel.CartelInfluence influence)

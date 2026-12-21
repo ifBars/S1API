@@ -30,6 +30,18 @@ namespace S1API.Conditions
         internal readonly S1Quests.SystemTrigger S1SystemTrigger;
 
         /// <summary>
+        /// Gets the game's system trigger that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game system trigger.</returns>
+        public S1Quests.SystemTrigger ToS1() =>
+            S1SystemTrigger;
+
+        /// <summary>
         /// An action called when the <see cref="S1Quests.SystemTrigger.Conditions"/> is true
         /// </summary>
         public event Action OnEvaluateTrue

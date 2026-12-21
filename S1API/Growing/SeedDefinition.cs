@@ -24,6 +24,18 @@ namespace S1API.Growing
             CrossType.As<S1Growing.SeedDefinition>(S1ItemDefinition);
 
         /// <summary>
+        /// Gets the game's seed definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game seed definition.</returns>
+        public new S1Growing.SeedDefinition ToS1() =>
+            S1SeedDefinition;
+
+        /// <summary>
         /// INTERNAL: Create a new wrapper around an existing SeedDefinition.
         /// </summary>
         /// <param name="definition">The in-game SeedDefinition to wrap.</param>

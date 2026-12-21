@@ -22,6 +22,18 @@ namespace S1API.Economy
     {
         internal readonly S1Quests.Contract S1Contract;
 
+        /// <summary>
+        /// Gets the game's contract that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game contract.</returns>
+        public S1Quests.Contract ToS1() =>
+            S1Contract;
+
         internal Contract(S1Quests.Contract contract)
         {
             S1Contract = contract ?? throw new ArgumentNullException(nameof(contract));

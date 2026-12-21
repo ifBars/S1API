@@ -26,6 +26,18 @@ namespace S1API.Shops
         internal S1UIShop.ShopInterface S1ShopInterface { get; }
 
         /// <summary>
+        /// Gets the game's shop interface that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game shop interface.</returns>
+        public S1UIShop.ShopInterface ToS1() =>
+            S1ShopInterface;
+
+        /// <summary>
         /// INTERNAL: Creates a wrapper around an existing shop interface.
         /// </summary>
         internal Shop(S1UIShop.ShopInterface shopInterface)

@@ -19,6 +19,18 @@ namespace S1API.Products
         internal readonly S1Product.ShroomAppearanceSettings S1AppearanceSettings;
 
         /// <summary>
+        /// Gets the game's shroom appearance settings that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game shroom appearance settings.</returns>
+        public S1Product.ShroomAppearanceSettings ToS1() =>
+            S1AppearanceSettings;
+
+        /// <summary>
         /// INTERNAL: Creates a wrapper around the game's ShroomAppearanceSettings.
         /// </summary>
         /// <param name="settings">The game's appearance settings to wrap.</param>

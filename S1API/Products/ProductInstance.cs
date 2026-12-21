@@ -28,6 +28,18 @@ namespace S1API.Products
             CrossType.As<S1Product.ProductItemInstance>(S1ItemInstance);
 
         /// <summary>
+        /// Gets the game's product item instance that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game product item instance.</returns>
+        public new S1Product.ProductItemInstance ToS1() =>
+            S1ProductInstance;
+
+        /// <summary>
         /// Creates a wrapper around a native product item instance.
         /// </summary>
         internal ProductInstance(S1Product.ProductItemInstance productInstance)

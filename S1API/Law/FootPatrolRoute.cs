@@ -15,6 +15,18 @@ namespace S1API.Law
     {
         internal readonly S1NPCBehaviour.FootPatrolRoute S1Route;
 
+        /// <summary>
+        /// Gets the game's foot patrol route that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game foot patrol route.</returns>
+        public S1NPCBehaviour.FootPatrolRoute ToS1() =>
+            S1Route;
+
         internal FootPatrolRoute(S1NPCBehaviour.FootPatrolRoute s1Route)
         {
             S1Route = s1Route;

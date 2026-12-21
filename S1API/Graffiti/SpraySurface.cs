@@ -23,6 +23,18 @@ namespace S1API.Graffiti
         internal readonly S1Graffiti.WorldSpraySurface S1SpraySurface;
 
         /// <summary>
+        /// Gets the game's spray surface that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game spray surface.</returns>
+        public S1Graffiti.WorldSpraySurface ToS1() =>
+            S1SpraySurface;
+
+        /// <summary>
         /// INTERNAL: Creates a SpraySurface wrapper.
         /// </summary>
         /// <param name="spraySurface">The in-game world spray surface instance.</param>

@@ -32,6 +32,18 @@ namespace S1API.Items
         /// </summary>
         internal readonly S1ItemFramework.ItemSlot S1ItemSlot;
 
+        /// <summary>
+        /// Gets the game's item slot that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game item slot.</returns>
+        public S1ItemFramework.ItemSlot ToS1() =>
+            S1ItemSlot;
+
         private ManagedEventRegistrationTracker<NativeSlotAction>? _lockedHandlers;
         private ManagedEventRegistrationTracker<NativeSlotAction>? _unlockedHandlers;
         private ManagedEventRegistrationTracker<NativeSlotAction>? _itemInstanceChangedHandlers;

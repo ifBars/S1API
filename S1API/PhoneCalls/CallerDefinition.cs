@@ -19,6 +19,18 @@ namespace S1API.PhoneCalls
         internal readonly S1CallerID S1CallerIDEntry;
 
         /// <summary>
+        /// Gets the game's caller ID that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game caller ID.</returns>
+        public S1CallerID ToS1() =>
+            S1CallerIDEntry;
+
+        /// <summary>
         /// INTERNAL: Creates a caller id entry from an in-game caller id instance.
         /// </summary>
         /// <param name="s1CallerID">The underlying game caller ID instance to wrap.</param>

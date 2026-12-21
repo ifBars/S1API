@@ -25,6 +25,18 @@ namespace S1API.UI
         internal readonly S1UIMainMenu.MainMenuRig S1MainMenuRig;
 
         /// <summary>
+        /// Gets the game's main menu rig that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game main menu rig.</returns>
+        public S1UIMainMenu.MainMenuRig ToS1() =>
+            S1MainMenuRig;
+
+        /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game MainMenuRig instance.
         /// </summary>
         /// <param name="mainMenuRig">The game MainMenuRig instance to wrap.</param>

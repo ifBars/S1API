@@ -29,6 +29,18 @@ namespace S1API.Temperature
         internal readonly S1Temperature.TemperatureEmitter S1TemperatureEmitter;
 
         /// <summary>
+        /// Gets the game's temperature emitter that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game temperature emitter.</returns>
+        public S1Temperature.TemperatureEmitter ToS1() =>
+            S1TemperatureEmitter;
+
+        /// <summary>
         /// INTERNAL: Creates a wrapper around a native temperature emitter component.
         /// </summary>
         /// <param name="temperatureEmitter">The native temperature emitter component.</param>

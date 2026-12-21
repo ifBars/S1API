@@ -21,6 +21,18 @@ namespace S1API.Cartel
         internal readonly S1Cartel.GoonPool S1GoonPool;
 
         /// <summary>
+        /// Gets the game's goon pool that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game goon pool.</returns>
+        public S1Cartel.GoonPool ToS1() =>
+            S1GoonPool;
+
+        /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game GoonPool instance.
         /// </summary>
         internal GoonManager(S1Cartel.GoonPool goonPool)

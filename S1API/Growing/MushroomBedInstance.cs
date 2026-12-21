@@ -26,6 +26,18 @@ namespace S1API.Growing
         internal readonly S1ObjectScripts.MushroomBed S1MushroomBed;
 
         /// <summary>
+        /// Gets the game's mushroom bed that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game mushroom bed.</returns>
+        public S1ObjectScripts.MushroomBed ToS1() =>
+            S1MushroomBed;
+
+        /// <summary>
         /// INTERNAL: Create a wrapper around an existing MushroomBed.
         /// </summary>
         /// <param name="mushroomBed">The in-game MushroomBed to wrap.</param>

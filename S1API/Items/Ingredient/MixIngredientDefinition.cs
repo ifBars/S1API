@@ -36,6 +36,18 @@ namespace S1API.Items.Ingredient
         internal S1Product.PropertyItemDefinition S1IngredientDefinition { get; }
 
         /// <summary>
+        /// Gets the game's mix ingredient definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game mix ingredient definition.</returns>
+        public new S1Product.PropertyItemDefinition ToS1() =>
+            S1IngredientDefinition;
+
+        /// <summary>
         /// The effects this ingredient imprints when mixed.
         /// The first effect is the one applied to the product; further effects are carried on the item.
         /// Returns runtime-agnostic wrappers that work on both Mono and IL2CPP.

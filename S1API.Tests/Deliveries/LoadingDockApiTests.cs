@@ -53,7 +53,8 @@ public sealed class LoadingDockApiTests
         Assert.Equal(typeof(LandVehicle), GetProperty(nameof(LoadingDock.StaticOccupant)).PropertyType);
 
         Assert.DoesNotContain(
-            typeof(LoadingDock).GetMembers(BindingFlags.Public | BindingFlags.Instance),
+            typeof(LoadingDock).GetMembers(BindingFlags.Public | BindingFlags.Instance)
+                .Where(member => !GameAccess.GameObjectAccessMembers.IsToS1(member)),
             ExposesNativeDeliveryType);
     }
 

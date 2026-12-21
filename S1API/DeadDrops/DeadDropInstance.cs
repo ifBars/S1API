@@ -24,6 +24,18 @@ namespace S1API.DeadDrops
         internal readonly S1Economy.DeadDrop S1DeadDrop;
 
         /// <summary>
+        /// Gets the game's dead drop that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game dead drop.</returns>
+        public S1Economy.DeadDrop ToS1() =>
+            S1DeadDrop;
+
+        /// <summary>
         /// The cached storage instance.
         /// </summary>
         private StorageInstance? _cachedStorage;

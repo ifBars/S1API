@@ -29,6 +29,18 @@ namespace S1API.Products
             CrossType.As<S1Packaging.PackagingDefinition>(S1ItemDefinition);
 
         /// <summary>
+        /// Gets the game's packaging definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game packaging definition.</returns>
+        public new S1Packaging.PackagingDefinition ToS1() =>
+            S1PackagingDefinition;
+
+        /// <summary>
         /// INTERNAL: Creates an instance of this packaging definition from the in-game packaging definition instance.
         /// </summary>
         /// <param name="s1ItemDefinition"></param>

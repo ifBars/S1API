@@ -29,6 +29,18 @@ namespace S1API.Growing
         internal readonly S1Growing.ShroomColony S1ShroomColony;
 
         /// <summary>
+        /// Gets the game's shroom colony that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game shroom colony.</returns>
+        public S1Growing.ShroomColony ToS1() =>
+            S1ShroomColony;
+
+        /// <summary>
         /// INTERNAL: Create a wrapper around an existing ShroomColony.
         /// </summary>
         /// <param name="colony">The in-game ShroomColony to wrap.</param>
