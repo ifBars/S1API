@@ -10,6 +10,8 @@
         <IsTestProject>true</IsTestProject>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
+        <!-- The tests build once per runtime and call ToS1/FromS1 on purpose. -->
+        <NoWarn>$(NoWarn);S1IC050</NoWarn>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'MonoMelon'">
@@ -27,9 +29,7 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.0" />
         <ProjectReference Include="../S1API/S1API.csproj" />
-        <ProjectReference Include="../S1API.Analyzers/S1API.Analyzers.csproj" />
         <ProjectReference Include="../tools/S1APICoverageAnalyzer/S1APICoverageAnalyzer.csproj" />
     </ItemGroup>
 

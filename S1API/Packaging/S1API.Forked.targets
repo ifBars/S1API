@@ -7,9 +7,4 @@
     <ItemGroup>
         <S1InteropNativeReference Include="$(MSBuildThisFileDirectory)il2cpp\S1API.dll" />
     </ItemGroup>
-
-    <!-- Lets the packaged analyzer see whether the S1Interop compiler drives this build. -->
-    <ItemGroup>
-        <CompilerVisibleProperty Include="S1InteropCompilerRuntime" />
-    </ItemGroup>
 </Project>
