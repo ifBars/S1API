@@ -63,7 +63,7 @@ The IL2CPP output needs `S1Interop.Runtime.dll` in the player's `UserLibs` folde
 
 ## Limits
 
-- **S1API does not look the same on both runtimes everywhere.** A few public members exist on only one, or have a different signature. The compiler reports those when you use them. `s1interop compiler check-pair` lists them all.
+- **Two S1API members differ between the runtimes.** The `WrappedAssetBundle` constructor takes a different bundle type on IL2CPP, and the obsolete `ProductDefinition.DrugTypes` has a different return type (use `DrugTypeValues`). The IL2CPP build fails with a compile error if you use either.
 - **`List<T>` of game objects returned by S1API.** Assign it with `var`. An explicitly typed local does not compile for IL2CPP yet.
 - **Game internals change between game versions.** S1API's wrappers are kept working across updates. Your direct game code is yours to keep working.
 - **Test on both runtimes.** A build passing for IL2CPP does not prove that the code behaves the same in game.

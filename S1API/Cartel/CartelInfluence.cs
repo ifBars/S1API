@@ -65,11 +65,9 @@ namespace S1API.Cartel
             S1Influence.ChangeInfluence(ConvertToGameRegion(region), amount);
         }
 
-#if !IL2CPPMELON
         /// <summary>
         /// Event fired when cartel influence changes in any region.
         /// Parameters: region, old influence, new influence.
-        /// Note: This event is only available in Mono builds.
         /// </summary>
         /// <remarks>
         /// For a region registered through <see cref="global::S1API.Map.Regions.Register"/> the region is a value outside the
@@ -80,10 +78,22 @@ namespace S1API.Cartel
             add
             {
                 if (value == null) return;
+#if IL2CPPMELON
+                Action<EMapRegion, float, float> adapter = (gameRegion, oldVal, newVal) =>
+                    value.Invoke(ConvertFromGameRegion(gameRegion), oldVal, newVal);
+                var nativeHandler = Il2CppInterop.Runtime.DelegateSupport
+                    .ConvertDelegate<Il2CppSystem.Action<EMapRegion, float, float>>(adapter);
+                var current = S1Influence.OnInfluenceChanged;
+                S1Influence.OnInfluenceChanged = current == null
+                    ? nativeHandler
+                    : Il2CppSystem.Delegate.Combine(current, nativeHandler)
+                        .Cast<Il2CppSystem.Action<EMapRegion, float, float>>();
+#else
                 S1Influence.OnInfluenceChanged += (gameRegion, oldVal, newVal) =>
                 {
                     value?.Invoke(ConvertFromGameRegion(gameRegion), oldVal, newVal);
                 };
+#endif
             }
             remove
             {
@@ -98,7 +108,6 @@ namespace S1API.Cartel
         {
             return (Region)(int)region;
         }
-#endif
 
         /// <summary>
         /// Converts S1API Region to game's EMapRegion.

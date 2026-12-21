@@ -424,10 +424,9 @@ public enum Region
 }
 ```
 
-### Influence Changed Event (Mono Only)
+### Influence Changed Event
 
 ```csharp
-// Note: This event is only available in Mono builds
 cartel.Influence.OnInfluenceChanged += (region, oldValue, newValue) =>
 {
     MelonLogger.Msg($"{region} influence: {oldValue:P0} -> {newValue:P0}");

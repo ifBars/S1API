@@ -1,0 +1,10 @@
+# Public members whose IL2CPP build does not have the shape of the Mono build.
+# A mod built with the S1Interop source compiler cannot use these on IL2CPP.
+# Checked with: s1interop compiler check-pair --baseline <this file>
+# Remove an entry when its gap is closed; the check fails on entries that no longer match.
+
+# The IL2CPP build wraps MelonLoader's Il2CppAssetBundle. Unity's AssetBundle proxy is not a build reference.
+signature-differs:M:S1API.AssetBundles.WrappedAssetBundle.#ctor(UnityEngine.AssetBundle)
+
+# Obsolete. Returns List<T> on Mono and IReadOnlyList<T> on IL2CPP. Use DrugTypeValues.
+signature-differs:P:S1API.Products.ProductDefinition.DrugTypes
