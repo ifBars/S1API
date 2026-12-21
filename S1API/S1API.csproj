@@ -186,6 +186,14 @@
     </PropertyGroup>
 
     <Target Name="S1ApiPackNativeBuild">
+        <!-- The analyzer warns about direct game access in builds that do not use the S1Interop compiler. -->
+        <!-- Restore runs under its own global property so the build below evaluates the restored project anew. -->
+        <MSBuild Projects="$(MSBuildProjectDirectory)\..\S1API.Analyzers\S1API.Analyzers.csproj" Targets="Restore" Properties="Configuration=Release;S1ApiAnalyzerRestore=true" RemoveProperties="TargetFramework;RuntimeIdentifier;NoBuild" />
+        <MSBuild Projects="$(MSBuildProjectDirectory)\..\S1API.Analyzers\S1API.Analyzers.csproj" Targets="Build" Properties="Configuration=Release" RemoveProperties="TargetFramework;RuntimeIdentifier;NoBuild" />
+        <PropertyGroup>
+            <S1ApiAnalyzerForPackage>$(MSBuildProjectDirectory)\..\S1API.Analyzers\bin\Release\netstandard2.0\S1API.Analyzers.dll</S1ApiAnalyzerForPackage>
+        </PropertyGroup>
+        <Error Condition="!Exists('$(S1ApiAnalyzerForPackage)')" Text="The S1API analyzer was not built at '$(S1ApiAnalyzerForPackage)'." />
         <Error Condition="!Exists('$(S1ApiNativeBuildForPackage)')"
                Text="S1ApiPackNativeBuild is set, but the IL2CPP build '$(S1ApiNativeBuildForPackage)' does not exist. Build the Il2CppMelon configuration first." />
         <GetAssemblyIdentity AssemblyFiles="$(S1ApiNativeBuildForPackage)">
@@ -204,6 +212,7 @@
         <ItemGroup>
             <TfmSpecificPackageFile Include="$(S1ApiNativeBuildForPackage)" PackagePath="build\il2cpp" />
             <TfmSpecificPackageFile Include="$(MSBuildProjectDirectory)\Packaging\S1API.Forked.targets" PackagePath="build" />
+            <TfmSpecificPackageFile Include="$(S1ApiAnalyzerForPackage)" PackagePath="analyzers\dotnet\cs" />
         </ItemGroup>
     </Target>
 

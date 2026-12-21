@@ -33,11 +33,13 @@ Every one of these members carries `[DirectGameAccess]`, so you can find them al
 
 The type in a `ToS1()` signature is the game's own class on Mono and an `Il2Cpp` proxy class on IL2CPP. Those are different types in different assemblies. A mod compiled against one does not load on the other.
 
+The package warns you when this applies. A build that calls one of these members without the S1Interop compiler gets warning `S1API001` at the call.
+
 You have two ways to deal with that:
 
 | Approach | What you write | What you ship |
 | --- | --- | --- |
-| Two builds by hand | Runtime-specific code behind `#if`, with IL2CPP casts, delegates and collections handled yourself. | One DLL per runtime. |
+| Two builds by hand | Runtime-specific code behind `#if`, with IL2CPP casts, delegates and collections handled yourself. Suppress `S1API001` with `<NoWarn>`. | One DLL per runtime. |
 | S1Interop source compiler | Ordinary `ScheduleOne.*` code, written once. | One DLL per runtime, built from the same source. |
 
 ## Building with S1Interop

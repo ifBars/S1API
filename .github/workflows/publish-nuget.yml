@@ -212,7 +212,7 @@ jobs:
             exit 1
           fi
 
-          for entry in lib/netstandard2.1/S1API.dll build/S1API.Forked.targets build/il2cpp/S1API.dll; do
+          for entry in lib/netstandard2.1/S1API.dll build/S1API.Forked.targets build/il2cpp/S1API.dll analyzers/dotnet/cs/S1API.Analyzers.dll; do
             if ! unzip -Z1 "$PACKAGE" | grep -Fx "$entry" >/dev/null; then
               echo "::error::NuGet package is missing $entry"
               exit 1
