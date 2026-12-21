@@ -10,6 +10,8 @@
   items:
     - name: Cross-Compatibility
       href: api-overview.md
+    - name: Direct Game Access
+      href: direct-game-access.md
     - name: Saveables
       href: save-system.md
 - name: API Modules
