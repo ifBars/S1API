@@ -50,6 +50,24 @@ You have two ways to work with these members:
 | Two builds by hand | Runtime-specific code behind `#if`, with IL2CPP casts, delegates and collections handled yourself. Suppress `S1IC050` with `<NoWarn>`. | One DLL per runtime. |
 | S1Interop source compiler | Ordinary `ScheduleOne.*` code, written once. | One DLL per runtime, built from the same source. |
 
+## Building each runtime by hand
+
+The package's normal compile reference is the Mono build of S1API. That is right for wrapper-only code on either runtime, but a direct-access member has a different signature in the IL2CPP build, so an IL2CPP configuration that calls one fails against the Mono build with `CS7069` (a type "claims it is defined in 'Assembly-CSharp', but it could not be found").
+
+Compile your IL2CPP configuration against S1API's IL2CPP build instead. The package carries it and exposes its path as `$(S1ApiIl2CppAssembly)`:
+
+```xml
+<ItemGroup Condition="'$(Configuration)' == 'Mono'">
+  <PackageReference Include="S1API.Forked" Version="x.y.z" />
+</ItemGroup>
+<ItemGroup Condition="'$(Configuration)' == 'Il2Cpp'">
+  <PackageReference Include="S1API.Forked" Version="x.y.z" ExcludeAssets="compile" />
+  <Reference Include="$(S1ApiIl2CppAssembly)" Private="false" />
+</ItemGroup>
+```
+
+Use your own configuration names. A project that already references the two S1API DLLs by path, one per configuration, needs no change.
+
 ## Building with S1Interop
 
 [S1Interop](https://ifbars.github.io/S1Interop/) compiles one source tree into a Mono DLL and an IL2CPP DLL. Follow its [first mod guide](https://ifbars.github.io/S1Interop/articles/first-mod.html) to create a compiler project, then add S1API:

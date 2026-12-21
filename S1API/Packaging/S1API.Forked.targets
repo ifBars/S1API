@@ -7,4 +7,12 @@
     <ItemGroup>
         <S1InteropNativeReference Include="$(MSBuildThisFileDirectory)il2cpp\S1API.dll" />
     </ItemGroup>
+
+    <!--
+        For mods that build each runtime by hand: their IL2CPP configuration can reference this path in place
+        of the package's Mono compile reference. Nothing uses the property unless a project asks for it.
+    -->
+    <PropertyGroup>
+        <S1ApiIl2CppAssembly>$(MSBuildThisFileDirectory)il2cpp\S1API.dll</S1ApiIl2CppAssembly>
+    </PropertyGroup>
 </Project>
