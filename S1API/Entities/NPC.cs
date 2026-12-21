@@ -2493,6 +2493,34 @@ namespace S1API.Entities
         public static readonly System.Collections.Generic.List<NPC> All = new System.Collections.Generic.List<NPC>();
 
         /// <summary>
+        /// Gets the game's NPC object that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game NPC.</returns>
+        public S1NPCs.NPC ToS1() =>
+            S1NPC;
+
+        /// <summary>
+        /// Gets the wrapper that tracks a game NPC object.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <param name="npc">The game NPC to look up.</param>
+        /// <returns>
+        /// The tracked wrapper, or <see langword="null"/> when <paramref name="npc"/> is <see langword="null"/>
+        /// or no wrapper in <see cref="All"/> tracks it.
+        /// </returns>
+        public static NPC? FromS1(S1NPCs.NPC? npc) =>
+            npc is null ? null : All.FirstOrDefault(tracked => tracked.S1NPC == npc);
+
+        /// <summary>
         /// Whether all custom NPCs have been instantiated and finalized.
         /// This flag is set to true once all custom NPC types have been spawned and initialized.
         /// Mods can check this to ensure custom NPCs are ready before performing operations that depend on them.

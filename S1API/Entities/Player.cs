@@ -78,6 +78,34 @@ namespace S1API.Entities
         }
 
         /// <summary>
+        /// Gets the game's player object that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game player.</returns>
+        public S1PlayerScripts.Player ToS1() =>
+            S1Player;
+
+        /// <summary>
+        /// Gets the wrapper that tracks a game player object.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <param name="player">The game player to look up.</param>
+        /// <returns>
+        /// The tracked wrapper, or <see langword="null"/> when <paramref name="player"/> is <see langword="null"/>
+        /// or no wrapper tracks it.
+        /// </returns>
+        public static Player? FromS1(S1PlayerScripts.Player? player) =>
+            player is null ? null : All.FirstOrDefault(tracked => tracked.S1Player == player);
+
+        /// <summary>
         /// The current client player (player executing your code).
         /// </summary>
         public static Player Local =>

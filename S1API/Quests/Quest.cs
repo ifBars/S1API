@@ -168,6 +168,18 @@ namespace S1API.Quests
         private readonly GameObject _gameObject;
 
         /// <summary>
+        /// Gets the game's quest object that this quest drives.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game quest.</returns>
+        public S1Quests.Quest ToS1() =>
+            S1Quest;
+
+        /// <summary>
         /// INTERNAL: Public constructor used for instancing the quest.
         /// </summary>
         public Quest()

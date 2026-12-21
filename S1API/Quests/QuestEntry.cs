@@ -37,6 +37,18 @@ namespace S1API.Quests
         /// <param name="questEntry"></param>
         internal QuestEntry(S1Quests.QuestEntry questEntry) =>
             S1QuestEntry = questEntry;
+
+        /// <summary>
+        /// Gets the game's quest entry that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game quest entry.</returns>
+        public S1Quests.QuestEntry ToS1() =>
+            S1QuestEntry;
         /// <summary>
         /// The current state of this quest entry.
         /// </summary>
