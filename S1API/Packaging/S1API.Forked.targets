@@ -1,0 +1,10 @@
+<Project>
+    <!--
+        S1API.Forked references the Mono build of S1API. Mods built with the S1Interop source compiler also
+        need the IL2CPP build for their IL2CPP output, because some S1API members name game types.
+        S1Interop is the only reader of this item; every other build ignores it.
+    -->
+    <ItemGroup>
+        <S1InteropNativeReference Include="$(MSBuildThisFileDirectory)il2cpp\S1API.dll" />
+    </ItemGroup>
+</Project>

@@ -175,6 +175,38 @@
         <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
     </ItemGroup>
 
+    <!--
+        S1Interop tier (opt-in): pack the IL2CPP build beside the Mono package, outside lib, so it is never a
+        compile reference on its own. The packaged targets hand it to the S1Interop source compiler.
+        Build Il2CppMelon first, then pack MonoMelon with -p:S1ApiPackNativeBuild=true.
+    -->
+    <PropertyGroup Condition="'$(Configuration)' == 'MonoMelon' and '$(S1ApiPackNativeBuild)' == 'true'">
+        <S1ApiNativeBuildForPackage Condition="'$(S1ApiNativeBuildForPackage)' == ''">$(MSBuildProjectDirectory)\bin\Il2CppMelon\net6.0\S1API.dll</S1ApiNativeBuildForPackage>
+        <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);S1ApiPackNativeBuild</TargetsForTfmSpecificContentInPackage>
+    </PropertyGroup>
+
+    <Target Name="S1ApiPackNativeBuild">
+        <Error Condition="!Exists('$(S1ApiNativeBuildForPackage)')"
+               Text="S1ApiPackNativeBuild is set, but the IL2CPP build '$(S1ApiNativeBuildForPackage)' does not exist. Build the Il2CppMelon configuration first." />
+        <GetAssemblyIdentity AssemblyFiles="$(S1ApiNativeBuildForPackage)">
+            <Output TaskParameter="Assemblies" ItemName="_S1ApiNativeIdentity" />
+        </GetAssemblyIdentity>
+        <GetAssemblyIdentity AssemblyFiles="@(IntermediateAssembly->'%(FullPath)')">
+            <Output TaskParameter="Assemblies" ItemName="_S1ApiMonoIdentity" />
+        </GetAssemblyIdentity>
+        <PropertyGroup>
+            <_S1ApiNativeVersion>@(_S1ApiNativeIdentity->'%(Version)')</_S1ApiNativeVersion>
+            <_S1ApiMonoVersion>@(_S1ApiMonoIdentity->'%(Version)')</_S1ApiMonoVersion>
+        </PropertyGroup>
+        <!-- S1Interop refuses a pair whose versions differ, so a stale IL2CPP build must not reach a package. -->
+        <Error Condition="'$(_S1ApiNativeVersion)' != '$(_S1ApiMonoVersion)'"
+               Text="The IL2CPP build is version $(_S1ApiNativeVersion) but the Mono build is $(_S1ApiMonoVersion). Rebuild Il2CppMelon from the same source before packing." />
+        <ItemGroup>
+            <TfmSpecificPackageFile Include="$(S1ApiNativeBuildForPackage)" PackagePath="build\il2cpp" />
+            <TfmSpecificPackageFile Include="$(MSBuildProjectDirectory)\Packaging\S1API.Forked.targets" PackagePath="build" />
+        </ItemGroup>
+    </Target>
+
     <!-- Automated local deployment -->
     <Target Name="PostBuildIl2CppMelon" AfterTargets="Build" Condition="'$(AutomateLocalDeployment)' == 'true' and '$(Configuration)' == 'Il2CppMelon'">
         <Message Text="[IL2CPP/MelonLoader] Deploying S1API to local Il2Cpp mods folder" Importance="high" />
