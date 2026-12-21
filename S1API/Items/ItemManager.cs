@@ -94,6 +94,16 @@ namespace S1API.Items
             if (itemDefinition == null)
                 return null;
 
+            return WrapDefinition(itemDefinition);
+        }
+
+        /// <summary>
+        /// Wraps a game item definition in the most specific current S1API wrapper for its type.
+        /// </summary>
+        /// <param name="itemDefinition">The game item definition to wrap.</param>
+        /// <returns>A new wrapper around <paramref name="itemDefinition"/>.</returns>
+        internal static ItemDefinition WrapDefinition(S1ItemFramework.ItemDefinition itemDefinition)
+        {
             // Check for specific types first (most derived to least derived)
             if (CrossType.Is(itemDefinition,
                     out S1Product.ProductDefinition productDefinition))

@@ -183,6 +183,7 @@ public sealed class GameObjectAccessContractTests
     {
         { typeof(NPC), typeof(S1NPCs.NPC) },
         { typeof(Player), typeof(S1PlayerScripts.Player) },
+        { typeof(ItemDefinition), typeof(S1ItemFramework.ItemDefinition) },
     };
 
     [Theory]
@@ -296,5 +297,6 @@ public sealed class GameObjectAccessContractTests
     {
         Assert.Null(NPC.FromS1(null));
         Assert.Null(Player.FromS1(null));
+        Assert.Null(ItemDefinition.FromS1(null));
     }
 }
