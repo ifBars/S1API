@@ -257,6 +257,35 @@ jobs:
           dotnet build S1API/S1API.csproj --no-restore -c Il2CppMelon -v minimal /p:AutomateLocalDeployment=false
           cp S1API/bin/Il2CppMelon/net6.0/S1API.dll artifacts/build/S1API.Il2Cpp.MelonLoader.dll
 
+      # Mods built with the S1Interop source compiler need this library on IL2CPP. S1API ships one copy so
+      # players do not get a different one from each mod. Its ABI version decides which mods it can load.
+      - name: Build the S1Interop runtime
+        shell: bash
+        env:
+          S1INTEROP_VERSION: 0.1.0-alpha.3
+        run: |
+          set -euo pipefail
+
+          dotnet tool install S1Interop --version "${S1INTEROP_VERSION}" --tool-path "${RUNNER_TEMP}/s1interop"
+
+          framework_refs="$(find "${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.ref" \
+            "${DOTNET_ROOT:-/usr/share/dotnet}/packs/Microsoft.NETCore.App.Ref" \
+            -type d -path '*/ref/net6.0' 2>/dev/null | sort -V | tail -1)"
+          if [[ -z "${framework_refs}" ]]; then
+            echo "::error::Unable to locate the .NET 6 reference assemblies"
+            exit 1
+          fi
+
+          find "${PWD}/il2cpp-scheduleone-assemblies/MelonLoader/Il2CppAssemblies" \
+            "${PWD}/il2cpp-scheduleone-assemblies/MelonLoader/net6" \
+            "${framework_refs}" -maxdepth 1 -name '*.dll' -type f | sort > "${RUNNER_TEMP}/s1interop-runtime-references.list"
+
+          mkdir -p artifacts/userlibs
+          "${RUNNER_TEMP}/s1interop/s1interop" compiler build-runtime \
+            --target-references "${RUNNER_TEMP}/s1interop-runtime-references.list" \
+            --output "${PWD}/artifacts/userlibs/S1Interop.Runtime.dll"
+          test -s artifacts/userlibs/S1Interop.Runtime.dll
+
       - name: Package release assets
         id: package
         shell: bash
@@ -268,14 +297,15 @@ jobs:
           thunderstore_dir="artifacts/S1API-TS-${{ steps.metadata.outputs.release_version }}"
           thunderstore_zip_path="artifacts/S1API-TS-${{ steps.metadata.outputs.release_version }}.zip"
 
-          mkdir -p "${package_dir}/Mods" "${package_dir}/Plugins"
+          mkdir -p "${package_dir}/Mods" "${package_dir}/Plugins" "${package_dir}/UserLibs"
+          cp artifacts/userlibs/S1Interop.Runtime.dll "${package_dir}/UserLibs/S1Interop.Runtime.dll"
           cp artifacts/build/S1API.Mono.MelonLoader.dll "${package_dir}/Mods/S1API.Mono.MelonLoader.dll"
           cp artifacts/build/S1API.Il2Cpp.MelonLoader.dll "${package_dir}/Mods/S1API.Il2Cpp.MelonLoader.dll"
           cp artifacts/build/S1APILoader.MelonLoader.dll "${package_dir}/Plugins/S1APILoader.MelonLoader.dll"
 
           (
             cd "${package_dir}"
-            zip -r "../$(basename "${zip_path}")" Mods Plugins
+            zip -r "../$(basename "${zip_path}")" Mods Plugins UserLibs
           )
 
           unzip -l "${zip_path}"
@@ -283,11 +313,13 @@ jobs:
           for entry in \
             "Mods/S1API.Mono.MelonLoader.dll" \
             "Mods/S1API.Il2Cpp.MelonLoader.dll" \
-            "Plugins/S1APILoader.MelonLoader.dll"; do
+            "Plugins/S1APILoader.MelonLoader.dll" \
+            "UserLibs/S1Interop.Runtime.dll"; do
             unzip -Z1 "${zip_path}" | grep -Fx "${entry}" >/dev/null
           done
 
-          mkdir -p "${thunderstore_dir}/Mods" "${thunderstore_dir}/Plugins"
+          mkdir -p "${thunderstore_dir}/Mods" "${thunderstore_dir}/Plugins" "${thunderstore_dir}/UserLibs"
+          cp artifacts/userlibs/S1Interop.Runtime.dll "${thunderstore_dir}/UserLibs/S1Interop.Runtime.dll"
           cp artifacts/build/S1API.Mono.MelonLoader.dll "${thunderstore_dir}/Mods/S1API.Mono.MelonLoader.dll"
           cp artifacts/build/S1API.Il2Cpp.MelonLoader.dll "${thunderstore_dir}/Mods/S1API.Il2Cpp.MelonLoader.dll"
           cp artifacts/build/S1APILoader.MelonLoader.dll "${thunderstore_dir}/Plugins/S1APILoader.MelonLoader.dll"
@@ -309,7 +341,7 @@ jobs:
 
           (
             cd "${thunderstore_dir}"
-            zip -r "../$(basename "${thunderstore_zip_path}")" icon.png README.md manifest.json Mods Plugins
+            zip -r "../$(basename "${thunderstore_zip_path}")" icon.png README.md manifest.json Mods Plugins UserLibs
           )
 
           unzip -l "${thunderstore_zip_path}"
@@ -320,7 +352,8 @@ jobs:
             "manifest.json" \
             "Mods/S1API.Mono.MelonLoader.dll" \
             "Mods/S1API.Il2Cpp.MelonLoader.dll" \
-            "Plugins/S1APILoader.MelonLoader.dll"; do
+            "Plugins/S1APILoader.MelonLoader.dll" \
+            "UserLibs/S1Interop.Runtime.dll"; do
             unzip -Z1 "${thunderstore_zip_path}" | grep -Fx "${entry}" >/dev/null
           done
 

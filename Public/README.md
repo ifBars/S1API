@@ -14,7 +14,7 @@ If you're using or plan to use any mods that depend on S1API, then yes.
 Installation is straight-forward.
 - Download the ZIP file from Nexus Mods or Thunderstore.
 - Extract all files locally so you have them in a folder.
-- Copy the `Plugins/` and `Mods/` folders into your `Schedule I` folder.
+- Copy the `Plugins/`, `Mods/` and `UserLibs/` folders into your `Schedule I` folder.
   - This is typically found under `C:\Program Files (x86)\Steam\steamapps\common\Schedule I\`
 
 To uninstall, remove the associated plugins and mods files from the respective directories.
