@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
 using S1ItemFramework = ScheduleOne.ItemFramework;
@@ -40,6 +41,7 @@ namespace S1API.Items.Buildable
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game buildable item definition.</returns>
+        [DirectGameAccess]
         public new S1ItemFramework.BuildableItemDefinition ToS1() =>
             S1BuildableItemDefinition;
 

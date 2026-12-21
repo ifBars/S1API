@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using Il2CppInterop.Runtime;
 using NativeAction = Il2CppSystem.Action;
@@ -46,6 +47,7 @@ namespace S1API.Audio
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game jukebox.</returns>
+        [DirectGameAccess]
         public S1Jukebox ToS1() =>
             S1Jukebox;
 

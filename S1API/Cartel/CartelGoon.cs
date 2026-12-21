@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Cartel = Il2CppScheduleOne.Cartel;
 using S1Player = Il2CppScheduleOne.PlayerScripts;
@@ -34,6 +35,7 @@ namespace S1API.Cartel
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game cartel goon.</returns>
+        [DirectGameAccess]
         public S1Cartel.CartelGoon ToS1() =>
             S1Goon;
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (MONOMELON || MONOBEPINEX)
 using S1Recycler = ScheduleOne.ObjectScripts.Recycler;
 #else
@@ -35,6 +36,7 @@ namespace S1API.Trash
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game recycler.</returns>
+        [DirectGameAccess]
         public S1Recycler ToS1() =>
             S1Recycler;
 

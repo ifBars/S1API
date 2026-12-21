@@ -195,6 +195,7 @@ public sealed class GameObjectAccessContractTests
         Assert.NotNull(method);
         Assert.Equal(gameType, method!.ReturnType);
         Assert.False(method.IsVirtual);
+        Assert.True(GameObjectAccessMembers.IsDirectGameAccess(method));
     }
 
     [Theory]
@@ -206,6 +207,23 @@ public sealed class GameObjectAccessContractTests
 
         Assert.NotNull(method);
         Assert.Equal(wrapper, method!.ReturnType);
+        Assert.True(GameObjectAccessMembers.IsDirectGameAccess(method));
+    }
+
+    [Fact]
+    public void OnlyToS1AndFromS1AreMarkedAsDirectGameAccess()
+    {
+        const BindingFlags declared = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public |
+            BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+        string[] unexpected = typeof(NPC).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(declared))
+            .Where(GameObjectAccessMembers.IsDirectGameAccess)
+            .Where(method => !method.IsPublic || method.Name is not ("ToS1" or "FromS1"))
+            .Select(method => $"{method.DeclaringType!.FullName}.{method.Name}")
+            .ToArray();
+
+        Assert.Empty(unexpected);
     }
 
     [Fact]

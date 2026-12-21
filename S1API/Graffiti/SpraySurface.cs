@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Graffiti = Il2CppScheduleOne.Graffiti;
 using Guid = Il2CppSystem.Guid;
@@ -31,6 +32,7 @@ namespace S1API.Graffiti
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game spray surface.</returns>
+        [DirectGameAccess]
         public S1Graffiti.WorldSpraySurface ToS1() =>
             S1SpraySurface;
 

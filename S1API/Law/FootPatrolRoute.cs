@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1NPCBehaviour = Il2CppScheduleOne.NPCs.Behaviour;
 #elif MONOMELON
@@ -24,6 +25,7 @@ namespace S1API.Law
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game foot patrol route.</returns>
+        [DirectGameAccess]
         public S1NPCBehaviour.FootPatrolRoute ToS1() =>
             S1Route;
 

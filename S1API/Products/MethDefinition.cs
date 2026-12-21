@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppScheduleOne.Product;
 using S1MethDefinition = Il2CppScheduleOne.Product.MethDefinition;
@@ -36,6 +37,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game meth definition.</returns>
+        [DirectGameAccess]
         public new S1MethDefinition ToS1() =>
             S1MethDefinition;
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1AvatarAnimation = Il2CppScheduleOne.AvatarFramework.Animation;
 #elif MONOMELON
@@ -180,6 +181,7 @@ namespace S1API.Avatar
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game seat, or <see langword="null"/> when the seat has been destroyed and collected.</returns>
+        [DirectGameAccess]
         public S1AvatarAnimation.AvatarSeat? ToS1() =>
             ResolveGameSeat();
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Quests = Il2CppScheduleOne.Quests;
 #elif MONOMELON
@@ -45,6 +46,7 @@ namespace S1API.Quests
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped base-game quest, or the game quest that a wrapped mod quest drives.</returns>
+        [DirectGameAccess]
         public S1Quests.Quest ToS1() =>
             _isBaseGameQuest ? _baseGameQuest! : _modQuest!.S1Quest;
 

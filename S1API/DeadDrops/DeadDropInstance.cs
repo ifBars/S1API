@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Economy = Il2CppScheduleOne.Economy;
 #elif MONOMELON
 using S1Economy = ScheduleOne.Economy;
@@ -32,6 +33,7 @@ namespace S1API.DeadDrops
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game dead drop.</returns>
+        [DirectGameAccess]
         public S1Economy.DeadDrop ToS1() =>
             S1DeadDrop;
 

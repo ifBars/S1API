@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using S1Delivery = Il2CppScheduleOne.Delivery;
 using S1ItemSlotList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.ItemFramework.ItemSlot>;
@@ -54,6 +55,7 @@ namespace S1API.Deliveries
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game loading dock.</returns>
+        [DirectGameAccess]
         public S1Delivery.LoadingDock ToS1() =>
             S1LoadingDock;
 

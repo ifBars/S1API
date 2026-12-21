@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using S1Delivery = Il2CppScheduleOne.Delivery;
 #elif MONOMELON
@@ -40,6 +41,7 @@ namespace S1API.Deliveries
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game delivery instance.</returns>
+        [DirectGameAccess]
         public S1Delivery.DeliveryInstance ToS1() =>
             NativeDelivery;
 

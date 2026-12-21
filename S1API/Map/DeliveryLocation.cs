@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Economy = Il2CppScheduleOne.Economy;
 #elif MONOMELON
@@ -36,6 +37,7 @@ namespace S1API.Map
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game delivery location, or <see langword="null"/> while this wrapper is a deferred lookup that has not been resolved.</returns>
+        [DirectGameAccess]
         public S1Economy.DeliveryLocation? ToS1() =>
             S1Location;
 

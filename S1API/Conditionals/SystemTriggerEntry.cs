@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Variables = Il2CppScheduleOne.Variables;
 using static Il2CppScheduleOne.Quests.QuestManager;
@@ -38,6 +39,7 @@ namespace S1API.Conditions
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game system trigger.</returns>
+        [DirectGameAccess]
         public S1Quests.SystemTrigger ToS1() =>
             S1SystemTrigger;
 

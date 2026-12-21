@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 using S1StationFramework = Il2CppScheduleOne.StationFramework;
@@ -27,6 +28,7 @@ namespace S1API.Stations
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game station recipe.</returns>
+        [DirectGameAccess]
         public S1StationFramework.StationRecipe ToS1() =>
             S1StationRecipe;
 

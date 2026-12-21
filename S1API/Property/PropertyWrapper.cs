@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -107,6 +108,7 @@ namespace S1API.Property
         /// The wrapped game property, or <see langword="null"/> when this wrapper belongs to a registered custom property
         /// that is not in the world yet.
         /// </returns>
+        [DirectGameAccess]
         public S1Property.Property? ToS1() =>
             _registeredCode == null ? _innerProperty : FindRegisteredInnerProperty();
 

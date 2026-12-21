@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 using System;
 using S1API.Entities;
 using S1API.Logging;
@@ -32,6 +33,7 @@ namespace S1API.Vehicles
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game vehicle seat, or <see langword="null"/> when no game seat backs this entry or the entry has been invalidated.</returns>
+        [DirectGameAccess]
         public S1Vehicles.VehicleSeat? ToS1() =>
             _seat;
 

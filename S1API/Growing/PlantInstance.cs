@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Growing = Il2CppScheduleOne.Growing;
 using S1Trash = Il2CppScheduleOne.Trash;
@@ -33,6 +34,7 @@ namespace S1API.Growing
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game plant.</returns>
+        [DirectGameAccess]
         public S1Growing.Plant ToS1() =>
             S1Plant;
 

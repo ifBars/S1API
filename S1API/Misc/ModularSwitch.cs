@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 using System;
 using S1API.Internal.Abstraction;
 using UnityEngine;
@@ -40,6 +41,7 @@ namespace S1API.Misc
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game modular switch.</returns>
+        [DirectGameAccess]
         public S1Misc.ModularSwitch ToS1() =>
             _switch;
 

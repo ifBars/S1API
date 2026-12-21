@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1UIMainMenu = Il2CppScheduleOne.UI.MainMenu;
 using S1AvatarFramework = Il2CppScheduleOne.AvatarFramework;
@@ -33,6 +34,7 @@ namespace S1API.UI
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game main menu rig.</returns>
+        [DirectGameAccess]
         public S1UIMainMenu.MainMenuRig ToS1() =>
             S1MainMenuRig;
 

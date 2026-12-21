@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 using System;
 using S1API.Internal.Abstraction;
 using UnityEngine;
@@ -38,6 +39,7 @@ namespace S1API.Doors
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game door controller.</returns>
+        [DirectGameAccess]
         public S1Doors.DoorController ToS1() =>
             _controller;
 

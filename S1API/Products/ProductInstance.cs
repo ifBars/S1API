@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON )
 using S1Product = Il2CppScheduleOne.Product;
 using S1Properties = Il2CppScheduleOne.Effects;
@@ -36,6 +37,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game product item instance.</returns>
+        [DirectGameAccess]
         public new S1Product.ProductItemInstance ToS1() =>
             S1ProductInstance;
 

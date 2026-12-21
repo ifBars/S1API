@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Product = Il2CppScheduleOne.Product;
 #elif MONOMELON
@@ -33,6 +34,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game shroom instance.</returns>
+        [DirectGameAccess]
         public new S1Product.ShroomInstance ToS1() =>
             S1ShroomInstance;
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1NPCBehaviour = Il2CppScheduleOne.NPCs.Behaviour;
 using S1NPCs = Il2CppScheduleOne.NPCs;
@@ -28,6 +29,7 @@ namespace S1API.Law
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game patrol group.</returns>
+        [DirectGameAccess]
         public S1NPCBehaviour.PatrolGroup ToS1() =>
             S1PatrolGroup;
 

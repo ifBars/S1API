@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using S1Casino = Il2CppScheduleOne.Casino;
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
@@ -44,6 +45,7 @@ namespace S1API.Casino
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game casino game controller.</returns>
+        [DirectGameAccess]
         public S1Casino.CasinoGameController ToS1() =>
             S1Controller;
 
@@ -159,6 +161,7 @@ namespace S1API.Casino
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game blackjack game controller.</returns>
+        [DirectGameAccess]
         public new S1Casino.BlackjackGameController ToS1() =>
             S1Native;
 
@@ -289,6 +292,7 @@ namespace S1API.Casino
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game Ride the Bus game controller.</returns>
+        [DirectGameAccess]
         public new S1Casino.RTBGameController ToS1() =>
             S1Native;
 
@@ -379,6 +383,7 @@ namespace S1API.Casino
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game slot machine.</returns>
+        [DirectGameAccess]
         public S1Casino.SlotMachine ToS1() =>
             S1Native;
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Clothing = Il2CppScheduleOne.Clothing;
 #elif MONOMELON
@@ -29,6 +30,7 @@ namespace S1API.Items
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game clothing instance.</returns>
+        [DirectGameAccess]
         public new S1Clothing.ClothingInstance ToS1() =>
             S1ClothingInstance;
 

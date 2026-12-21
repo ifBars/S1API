@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using S1API.GameAccess;
+using System.Collections.Generic;
 #if MONOMELON
 using ScheduleOne.Money;
 using S1Property = ScheduleOne.Property;
@@ -35,6 +36,7 @@ namespace S1API.Property
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game business.</returns>
+        [DirectGameAccess]
         public new S1Property.Business ToS1() =>
             InnerBusiness;
 

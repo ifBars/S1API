@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Equipping = Il2CppScheduleOne.Equipping;
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
@@ -28,6 +29,7 @@ namespace S1API.Items
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game equippable.</returns>
+        [DirectGameAccess]
         public S1Equipping.Equippable ToS1() =>
             S1Equippable;
 

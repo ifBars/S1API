@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Law = Il2CppScheduleOne.Law;
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
@@ -29,6 +30,7 @@ namespace S1API.Law
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game player crime data.</returns>
+        [DirectGameAccess]
         public S1PlayerScripts.PlayerCrimeData ToS1() =>
             S1CrimeData;
 

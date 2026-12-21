@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1AvatarFramework = Il2CppScheduleOne.AvatarFramework;
 #elif MONOMELON
@@ -30,6 +31,7 @@ namespace S1API.Avatar
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game avatar.</returns>
+        [DirectGameAccess]
         public S1AvatarFramework.Avatar ToS1() =>
             S1Avatar;
 

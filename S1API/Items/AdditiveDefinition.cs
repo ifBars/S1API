@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
@@ -44,6 +45,7 @@ namespace S1API.Items
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game additive definition.</returns>
+        [DirectGameAccess]
         public new S1ItemFramework.AdditiveDefinition ToS1() =>
             S1AdditiveDefinition;
 

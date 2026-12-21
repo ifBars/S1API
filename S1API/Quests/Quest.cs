@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Localization = Il2CppScheduleOne.Localization;
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Dev = Il2CppScheduleOne.DevUtilities;
@@ -176,6 +177,7 @@ namespace S1API.Quests
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game quest.</returns>
+        [DirectGameAccess]
         public S1Quests.Quest ToS1() =>
             S1Quest;
 

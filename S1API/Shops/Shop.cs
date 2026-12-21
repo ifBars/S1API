@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1UIShop = Il2CppScheduleOne.UI.Shop;
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
@@ -34,6 +35,7 @@ namespace S1API.Shops
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game shop interface.</returns>
+        [DirectGameAccess]
         public S1UIShop.ShopInterface ToS1() =>
             S1ShopInterface;
 

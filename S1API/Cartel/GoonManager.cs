@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Cartel = Il2CppScheduleOne.Cartel;
 #elif MONOMELON
@@ -29,6 +30,7 @@ namespace S1API.Cartel
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game goon pool.</returns>
+        [DirectGameAccess]
         public S1Cartel.GoonPool ToS1() =>
             S1GoonPool;
 

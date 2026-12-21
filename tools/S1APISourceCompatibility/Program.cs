@@ -84,7 +84,8 @@ Dictionary<string, (string Signature, bool Native)> ReadContracts(string path)
                     INamedTypeSymbol type => TypeContracts(type).Any(ContainsGameType),
                     _ => false
                 };
-                contracts.Add(id, (signature, native));
+                // A marked member is a declared exception: it exists to hand the game's own object to a mod.
+                contracts.Add(id, (signature, native && !IsDirectGameAccess(member)));
                 if (member is INamedTypeSymbol named)
                 {
                     foreach (var parent in named.Interfaces.Cast<ITypeSymbol>().Concat(
@@ -101,6 +102,10 @@ Dictionary<string, (string Signature, bool Native)> ReadContracts(string path)
         }
     }
 }
+
+static bool IsDirectGameAccess(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Ordinary } &&
+    member.GetAttributes().Any(attribute =>
+        attribute.AttributeClass?.ToDisplayString() == "S1API.GameAccess.DirectGameAccessAttribute");
 
 static IEnumerable<ITypeSymbol> TypeContracts(INamedTypeSymbol type)
 {

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
@@ -44,6 +45,7 @@ namespace S1API.Items
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game storable item definition.</returns>
+        [DirectGameAccess]
         public new S1ItemFramework.StorableItemDefinition ToS1() =>
             S1StorableItemDefinition;
 

@@ -40,6 +40,15 @@ public class Names : System.Collections.Generic.List<string> {}
         leak = build("leak", base + "public class Api { public ScheduleOne.Item[] Items => null!; } namespace ScheduleOne { public class Item {} }")
         result = subprocess.run(["dotnet", tool, baseline, leak], capture_output=True, text=True)
         assert result.returncode == 3 and "get_Items" in result.stdout, result
+        marker = "namespace S1API.GameAccess { public sealed class DirectGameAccessAttribute : System.Attribute {} }"
+        game = "namespace ScheduleOne { public class Item {} }"
+        marked = build("marked", base + marker + game +
+                       "public class Api { [S1API.GameAccess.DirectGameAccess] public ScheduleOne.Item ToS1() => null!; }")
+        result = subprocess.run(["dotnet", tool, baseline, marked], capture_output=True, text=True)
+        assert result.returncode == 0, result
+        unmarked = build("unmarked", base + marker + game + "public class Api { public ScheduleOne.Item ToS1() => null!; }")
+        result = subprocess.run(["dotnet", tool, marked, unmarked], capture_output=True, text=True)
+        assert result.returncode == 3 and "ToS1" in result.stdout, result
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Growing = Il2CppScheduleOne.Growing;
 #elif MONOMELON
@@ -29,6 +30,7 @@ namespace S1API.Growing
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game functional seed.</returns>
+        [DirectGameAccess]
         public S1Growing.FunctionalSeed ToS1() =>
             S1FunctionalSeed;
 

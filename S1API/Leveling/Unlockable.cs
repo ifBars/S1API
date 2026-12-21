@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Levelling = Il2CppScheduleOne.Levelling;
 #elif MONOMELON
@@ -27,6 +28,7 @@ namespace S1API.Leveling
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game unlockable.</returns>
+        [DirectGameAccess]
         public S1Levelling.Unlockable ToS1() =>
             Native;
 

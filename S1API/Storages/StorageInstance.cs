@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Storage = Il2CppScheduleOne.Storage;
 using S1AccessSettings = Il2CppScheduleOne.Storage.StorageEntity.EAccessSettings;
@@ -62,6 +63,7 @@ namespace S1API.Storages
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game storage entity.</returns>
+        [DirectGameAccess]
         public S1Storage.StorageEntity ToS1() =>
             S1Storage;
 

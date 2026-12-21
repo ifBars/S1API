@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Clothing = Il2CppScheduleOne.Clothing;
 using S1CoreAvatar = Il2CppScheduleOne.Core.Avatar;
 using Il2CppCollections = Il2CppSystem.Collections.Generic;
@@ -44,6 +45,7 @@ namespace S1API.Items.Clothing
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game clothing definition.</returns>
+        [DirectGameAccess]
         public new S1Clothing.ClothingDefinition ToS1() =>
             S1ClothingDefinition;
 

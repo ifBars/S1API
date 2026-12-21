@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using Il2CppInterop.Runtime;
 using NativeTrashAddedAction = UnityEngine.Events.UnityAction<string>;
@@ -47,6 +48,7 @@ namespace S1API.Trash
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game trash container.</returns>
+        [DirectGameAccess]
         public S1Trash.TrashContainer ToS1() =>
             S1TrashContainer;
 

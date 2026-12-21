@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
 using S1ItemFramework = ScheduleOne.ItemFramework;
@@ -27,6 +28,7 @@ namespace S1API.Items.Quality
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game quality item instance.</returns>
+        [DirectGameAccess]
         public new S1ItemFramework.QualityItemInstance ToS1() =>
             S1QualityInstance;
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppInterop.Runtime.InteropTypes;
 using S1Product = Il2CppScheduleOne.Product;
@@ -45,6 +46,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game product definition.</returns>
+        [DirectGameAccess]
         public new S1Product.ProductDefinition ToS1() =>
             S1ProductDefinition;
 

@@ -54,7 +54,7 @@ public sealed class LoadingDockApiTests
 
         Assert.DoesNotContain(
             typeof(LoadingDock).GetMembers(BindingFlags.Public | BindingFlags.Instance)
-                .Where(member => !GameAccess.GameObjectAccessMembers.IsToS1(member)),
+                .Where(member => !GameAccess.GameObjectAccessMembers.IsDirectGameAccess(member)),
             ExposesNativeDeliveryType);
     }
 

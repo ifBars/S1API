@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppScheduleOne.Product;
 using S1CocaineDefinition = Il2CppScheduleOne.Product.CocaineDefinition;
@@ -36,6 +37,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game cocaine definition.</returns>
+        [DirectGameAccess]
         public new S1CocaineDefinition ToS1() =>
             S1CocaineDefinition;
 

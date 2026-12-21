@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ObjectScripts = Il2CppScheduleOne.ObjectScripts;
 using S1Growing = Il2CppScheduleOne.Growing;
@@ -34,6 +35,7 @@ namespace S1API.Growing
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game mushroom bed.</returns>
+        [DirectGameAccess]
         public S1ObjectScripts.MushroomBed ToS1() =>
             S1MushroomBed;
 

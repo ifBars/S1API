@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Properties = Il2CppScheduleOne.Effects;
 #elif MONOMELON
@@ -69,6 +70,7 @@ namespace S1API.Properties
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game effect.</returns>
+        [DirectGameAccess]
         public S1Properties.Effect ToS1() =>
             _innerProperty;
     }

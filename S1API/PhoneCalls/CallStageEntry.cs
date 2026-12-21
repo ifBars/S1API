@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1ScriptableObjects = Il2CppScheduleOne.ScriptableObjects;
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Variables = Il2CppScheduleOne.Variables;
@@ -45,6 +46,7 @@ namespace S1API.PhoneCalls
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game phone call stage.</returns>
+        [DirectGameAccess]
         public S1ScriptableObjects.PhoneCallData.Stage ToS1() =>
             S1Stage;
 

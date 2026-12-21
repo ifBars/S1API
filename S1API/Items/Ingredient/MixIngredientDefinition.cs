@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Product = Il2CppScheduleOne.Product;
 #elif MONOMELON
@@ -44,6 +45,7 @@ namespace S1API.Items.Ingredient
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game mix ingredient definition.</returns>
+        [DirectGameAccess]
         public new S1Product.PropertyItemDefinition ToS1() =>
             S1IngredientDefinition;
 

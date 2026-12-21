@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppScheduleOne.Product;
 using S1ShroomDefinition = Il2CppScheduleOne.Product.ShroomDefinition;
@@ -37,6 +38,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game shroom definition.</returns>
+        [DirectGameAccess]
         public new S1ShroomDefinition ToS1() =>
             S1ShroomDefinition;
 

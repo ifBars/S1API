@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Customization = Il2CppScheduleOne.AvatarFramework.Customization;
 using S1PlayerAppearance = Il2CppScheduleOne.Avatar.Player.PlayerAppearance;
@@ -32,6 +33,7 @@ namespace S1API.Avatar
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game basic avatar settings.</returns>
+        [DirectGameAccess]
         public S1Customization.BasicAvatarSettings ToS1() =>
             S1BasicAvatarSettings;
 

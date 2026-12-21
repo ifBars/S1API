@@ -1,4 +1,5 @@
-﻿#if IL2CPPMELON
+﻿using S1API.GameAccess;
+#if IL2CPPMELON
 using S1Employees = Il2CppScheduleOne.Employees;
 #elif MONOMELON
 using S1Employees = ScheduleOne.Employees;
@@ -95,6 +96,7 @@ namespace S1API.Entities.Employees
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game employee appearance.</returns>
+        [DirectGameAccess]
         public S1Employees.EmployeeManager.EmployeeAppearance ToS1() =>
             S1EmployeeAppearance;
 

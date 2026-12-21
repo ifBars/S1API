@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Product = Il2CppScheduleOne.Product;
@@ -31,6 +32,7 @@ namespace S1API.Economy
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game contract.</returns>
+        [DirectGameAccess]
         public S1Quests.Contract ToS1() =>
             S1Contract;
 

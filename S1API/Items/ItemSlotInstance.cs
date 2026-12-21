@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using Il2CppInterop.Runtime;
 using NativeSlotAction = Il2CppSystem.Action;
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
@@ -41,6 +42,7 @@ namespace S1API.Items
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game item slot.</returns>
+        [DirectGameAccess]
         public S1ItemFramework.ItemSlot ToS1() =>
             S1ItemSlot;
 

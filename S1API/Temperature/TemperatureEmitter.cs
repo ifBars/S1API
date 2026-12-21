@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using Il2CppInterop.Runtime;
 using NativeEmitterChangedAction = Il2CppSystem.Action;
@@ -37,6 +38,7 @@ namespace S1API.Temperature
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game temperature emitter.</returns>
+        [DirectGameAccess]
         public S1Temperature.TemperatureEmitter ToS1() =>
             S1TemperatureEmitter;
 

@@ -1,4 +1,5 @@
-﻿#if MONOMELON
+﻿using S1API.GameAccess;
+#if MONOMELON
 using S1Property = ScheduleOne.Property;
 
 #elif IL2CPPMELON
@@ -28,6 +29,7 @@ namespace S1API.Property
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game laundering operation.</returns>
+        [DirectGameAccess]
         public S1Property.LaunderingOperation ToS1() =>
             InnerLaunderingOperation;
 

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppScheduleOne.Product;
 using S1WeedDefinition = Il2CppScheduleOne.Product.WeedDefinition;
@@ -36,6 +37,7 @@ namespace S1API.Products
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game weed definition.</returns>
+        [DirectGameAccess]
         public new S1WeedDefinition ToS1() =>
             S1WeedDefinition;
 

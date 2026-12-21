@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using NativeVehicleLifecycleAction = Il2CppSystem.Action<Il2CppScheduleOne.Vehicles.LandVehicle>;
 using S1DevUtilities = Il2CppScheduleOne.DevUtilities;
@@ -2501,6 +2502,7 @@ namespace S1API.Entities
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game NPC.</returns>
+        [DirectGameAccess]
         public S1NPCs.NPC ToS1() =>
             S1NPC;
 
@@ -2517,6 +2519,7 @@ namespace S1API.Entities
         /// The tracked wrapper, or <see langword="null"/> when <paramref name="npc"/> is <see langword="null"/>
         /// or no wrapper in <see cref="All"/> tracks it.
         /// </returns>
+        [DirectGameAccess]
         public static NPC? FromS1(S1NPCs.NPC? npc) =>
             npc is null ? null : All.FirstOrDefault(tracked => tracked.S1NPC == npc);
 

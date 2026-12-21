@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if MONOMELON
 using ScheduleOne.Map;
 using ScheduleOne.Vehicles;
@@ -41,6 +42,7 @@ namespace S1API.Map
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game parking lot, or <see langword="null"/> while this wrapper is a deferred lookup that has not been resolved.</returns>
+        [DirectGameAccess]
         public S1Map.ParkingLot? ToS1() =>
             _lot;
 
@@ -169,6 +171,7 @@ namespace S1API.Map
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game parking spot.</returns>
+        [DirectGameAccess]
         public S1Map.ParkingSpot ToS1() =>
             _spot;
 

@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1CallerID = Il2CppScheduleOne.ScriptableObjects.CallerID;
 #elif MONOMELON
 using S1CallerID = ScheduleOne.ScriptableObjects.CallerID;
@@ -27,6 +28,7 @@ namespace S1API.PhoneCalls
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game caller ID.</returns>
+        [DirectGameAccess]
         public S1CallerID ToS1() =>
             S1CallerIDEntry;
 

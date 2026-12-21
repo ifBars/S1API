@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 using S1CoreItemFramework = Il2CppScheduleOne.Core.Items.Framework;
@@ -44,6 +45,7 @@ namespace S1API.Items
         /// S1Interop source compiler.
         /// </remarks>
         /// <returns>The wrapped game item definition.</returns>
+        [DirectGameAccess]
         public S1ItemFramework.ItemDefinition ToS1() =>
             S1ItemDefinition;
 
