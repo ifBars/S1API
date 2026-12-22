@@ -4,7 +4,7 @@ S1API can be installed as a runtime dependency for players or referenced as a Nu
 
 ## For mod users
 
-1. Install MelonLoader for Schedule One.
+1. Install MelonLoader for Schedule One, following the [official MelonLoader guide](https://melonwiki.xyz/#/README).
 2. Download the latest stable S1API release from one of the release channels:
    - [GitHub Releases](https://github.com/ifBars/S1API/releases)
    - [Nexus Mods](https://www.nexusmods.com/schedule1/mods/1194)

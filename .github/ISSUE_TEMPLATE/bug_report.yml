@@ -12,7 +12,7 @@ body:
         issue before your PR and comment with your intended approach.
         
         Please ensure you have:
-        - Read the [installation guide](https://ifbars.github.io/S1API/docs/getting-started.html#installation-guide)
+        - Read the [installation guide](https://ifbars.github.io/S1API/docs/installation.html)
         - Verified your issue is related to S1API (not a general modding issue)
         - Confirmed you're using the latest S1API version
         
