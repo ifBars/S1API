@@ -1,6 +1,6 @@
-# Native Interaction Prompts
+# Interaction Prompts
 
-`InteractionPrompt` attaches the game's native interaction prompt to a mod-owned `GameObject`.
+`InteractionPrompt` attaches the game's interaction prompt to a mod-owned `GameObject`.
 The game remains responsible for raycasts, input-device glyphs, prompt rendering, overlap priority,
 and the interaction lifecycle.
 

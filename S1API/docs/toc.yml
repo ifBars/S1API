@@ -62,7 +62,7 @@
       href: quests-system.md
     - name: Map POIs
       href: map-pois.md
-    - name: Native Interaction Prompts
+    - name: Interaction Prompts
       href: interaction-prompts.md
     - name: Cutscenes
       href: cutscenes.md
