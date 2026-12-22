@@ -1,0 +1,33 @@
+.s1-version {
+  flex: none;
+  margin-right: 0.75rem;
+}
+
+.s1-version .form-select {
+  width: auto;
+  border-color: var(--s1-border);
+  background-color: var(--s1-surface-2);
+  color: var(--s1-text);
+}
+
+.s1-version .form-select:focus {
+  border-color: var(--s1-accent);
+  box-shadow: 0 0 0 3px rgba(225, 138, 58, 0.18);
+}
+
+.s1-beta-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.75rem;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--s1-border);
+  background: var(--s1-alert-warning-bg);
+  color: var(--s1-alert-warning-text);
+  font-size: 0.9rem;
+}
+
+.s1-beta-notice a {
+  color: inherit;
+  font-weight: 650;
+}

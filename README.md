@@ -36,7 +36,7 @@ The recommended way to get S1API is through official releases:
 These releases are thoroughly tested and recommended for both mod users and developers.
 
 ### **Beta Game Pre-releases**
-When Schedule One updates on its beta game branch, S1API publishes matching beta builds as **GitHub pre-releases**. Find them on the [GitHub Releases page](https://github.com/ifBars/S1API/releases) by looking for a release marked **Pre-release** (for example, `S1API 3.1.0-beta.1`). Download the attached `S1API-Forked-...zip` asset and install it like a stable release.
+When Schedule One updates on its beta game branch, S1API publishes matching beta builds as **GitHub pre-releases**. Find them on the [GitHub Releases page](https://github.com/ifBars/S1API/releases) by looking for a release marked **Pre-release** (for example, `S1API 3.1.0-beta.1`). Download the attached `S1API-Forked-...zip` asset and install it like a stable release. Its docs are at [ifbars.github.io/S1API/beta](https://ifbars.github.io/S1API/beta/).
 
 These beta game pre-releases are published only on GitHub. They are separate from downloadable files under a GitHub Actions workflow run's **Artifacts** section, which are temporary CI outputs and are not the beta release package. Beta pre-releases are for matching beta game builds and may be unstable; stable releases remain recommended for most users.
 
