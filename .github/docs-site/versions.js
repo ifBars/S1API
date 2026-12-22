@@ -5,10 +5,22 @@ const versionRoot = new URL(script.dataset.docsRoot, window.location.href);
 const siteRoot = version === 'beta' ? new URL('../', versionRoot) : versionRoot;
 const roots = { stable: siteRoot, beta: new URL('beta/', siteRoot) };
 
+let latestChoice = 0;
+
 const openVersion = async (target) => {
+  const choice = ++latestChoice;
+  if (target === version) {
+    return;
+  }
+
   const page = window.location.pathname.slice(versionRoot.pathname.length);
   const samePage = new URL(page, roots[target]);
   const exists = await fetch(samePage, { method: 'HEAD' }).then((response) => response.ok, () => false);
+  // The reader picked again while the page was being looked up.
+  if (choice !== latestChoice) {
+    return;
+  }
+
   samePage.hash = window.location.hash;
   window.location.assign(exists ? samePage : roots[target]);
 };

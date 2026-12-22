@@ -22,12 +22,12 @@ S1API lets you support both from one codebase. How many DLLs you ship depends on
 Start with S1API only. It is the simplest to build and to ship, and you can turn on the compiler later without changing your existing code.
 
 > [!NOTE]
-> The compiler approach is new in S1API 3.3.0 and is experimental. To use it with a 3.3.0 beta, see [Using a beta release](direct-game-access.md#using-a-beta-release).
+> The compiler approach is new in S1API 3.3.0 and is experimental. To use it with a 3.3.0 beta, see [S1Interop Compiler](s1interop-compiler.md).
 
 ### `CrossCompat` and `DualRuntime` are not the same thing
 
 - **`CrossCompat` describes the DLL.** The same file works on Mono and IL2CPP. This is only possible while your code stays off the game's own types.
-- **`DualRuntime` describes the source.** You write it once, as ordinary Mono code, and the [S1Interop](https://ifbars.github.io/S1Interop/) compiler builds a separate DLL for each runtime. The Mono DLL does not run on IL2CPP, or the other way round, so publish both and label them.
+- **`DualRuntime` describes the source.** You write it once, as ordinary Mono code, and the [S1Interop](s1interop-compiler.md) compiler builds a separate DLL for each runtime. The Mono DLL does not run on IL2CPP, or the other way round, so publish both and label them.
 
 With the compiler on, `DualRuntime` is the only configuration you need. There is no `Il2cpp` configuration and there are no `#if IL2CPP` blocks to maintain.
 
@@ -59,7 +59,7 @@ if (wrapper != null)
 }
 ```
 
-The compiler builds this for both runtimes. [Direct Game Access](direct-game-access.md) covers setup, what players need, and the limits.
+The compiler builds this for both runtimes. [S1Interop Compiler](s1interop-compiler.md) is the full guide, from setup to release.
 
 ## Game types by hand
 
@@ -77,6 +77,7 @@ S1API supports MelonLoader. The release contains both builds of S1API, and S1API
 
 - Install the framework in [Installation](installation.md).
 - Build a minimal mod in [Quickstart](quickstart.md).
-- Use the game's own types with [Direct Game Access](direct-game-access.md).
+- Get the game's objects from S1API's wrappers with [Direct Game Access](direct-game-access.md).
+- Build a mod that uses game types for both runtimes with the [S1Interop Compiler](s1interop-compiler.md).
 - Browse available modules in [S1API Module Overview](modules-overview.md).
 - Read the generated [API reference](../api/S1API.yml) when you need exact type members.

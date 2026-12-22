@@ -24,7 +24,7 @@ When S1API publishes a beta build for Schedule One's beta game branch, it is ava
 
 Beta game pre-releases are published only on GitHub. They are separate from the downloadable files shown under **Artifacts** on a GitHub Actions workflow run. Those workflow artifacts are temporary CI outputs, not the packaged beta release. Beta pre-releases are intended for the matching beta game build and may be unstable; use a stable release for normal play.
 
-These beta releases do not publish to Nexus Mods, Thunderstore, or NuGet. To compile a mod against one, reference the DLLs from its zip. A mod that uses only S1API types needs `Mods/S1API.Mono.MelonLoader.dll`; an S1Interop compiler project needs both S1API DLLs, as described in [Using a beta release](direct-game-access.md#using-a-beta-release).
+These beta releases do not publish to Nexus Mods, Thunderstore, or NuGet. To compile a mod against one, reference the DLLs from its zip. A mod that uses only S1API types needs `Mods/S1API.Mono.MelonLoader.dll`; an S1Interop compiler project needs both S1API DLLs, as described in [S1Interop Compiler](s1interop-compiler.md).
 
 ## Versioning
 

@@ -48,7 +48,7 @@ These beta game pre-releases are published only on GitHub. They are separate fro
 * Allow modders to live in the Managed environment, regardless of Mono / Il2Cpp development
 * Lower the bearer of entry into S1 modding, especially for Il2Cpp builds
 * Support mod developers by allowing them to compile a single assembly that works across both builds
-* Works with the [S1Interop](https://github.com/ifBars/S1Interop) compiler, so mods that need the game's own types can be written once and built for both runtimes (experimental, from 3.3.0)
+* Works with the [S1Interop compiler](https://ifbars.github.io/S1API/docs/s1interop-compiler.html), so mods that need the game's own types can be written once and built for both runtimes (experimental, from 3.3.0)
 * Who knows what else? We will have to see who all is willing to collaborate on this ❤️
 
 ## What Are the Limitations?

@@ -14,7 +14,7 @@ The goals are predictable behavior, safe integration with the base game, and a s
 ## Highlights
 
 - One codebase for Mono and IL2CPP, see [Cross-Compatibility](api-overview.md)
-- Integration with the [S1Interop](https://ifbars.github.io/S1Interop/) compiler, for mods that need `ScheduleOne` types without writing IL2CPP code, see [Direct Game Access](direct-game-access.md)
+- Integration with the S1Interop compiler, for mods that need `ScheduleOne` types without writing IL2CPP code, see [S1Interop Compiler](s1interop-compiler.md)
 - Phone App lifecycle: registration, icon spawning, open/close handling, input integration
 - UI primitives: panels, lists, buttons, layouts, and helpers via `UIFactory`
 - Saveables: annotate fields and get robust JSON persistence per-save-slot
@@ -25,7 +25,7 @@ The goals are predictable behavior, safe integration with the base game, and a s
 - Install S1API: [Installation](installation.md)
 - Build your first mod: [Quickstart](quickstart.md)
 - Choose how to support both runtimes: [Cross-Compatibility](api-overview.md)
-- Use the game's own types: [Direct Game Access](direct-game-access.md)
+- Use the game's own types on both runtimes: [S1Interop Compiler](s1interop-compiler.md)
 - Custom NPCs: [Custom NPCs](custom-npcs.md)
 - Phone Apps: [Phone Apps](phone-app.md)
 - UI Factory: [UI](ui.md)

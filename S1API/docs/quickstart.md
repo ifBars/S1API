@@ -73,7 +73,7 @@ dotnet build .\MyMod.sln -c CrossCompat
 
 The DLL is `bin/CrossCompat/netstandard2.1/MyMod.dll`. The same file works on both runtimes.
 
-A project created with `--compiler` builds with `DualRuntime` instead. See [Direct Game Access](direct-game-access.md#building-with-s1interop).
+A project created with `--compiler` builds with `DualRuntime` instead. See [S1Interop Compiler](s1interop-compiler.md).
 
 ## Validate in game
 

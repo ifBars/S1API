@@ -48,7 +48,7 @@ For a more manual approach, follow these steps:
 
    > **Important:** Do not reference the game's `Assembly-CSharp.dll` in a mod that should ship as one DLL. If you need the game's own types, the S1Interop compiler builds one DLL per runtime from the same source. See [Cross-Compatibility](api-overview.md#pick-an-approach).
 
-   **Using a beta game pre-release for development:** Download the matching `S1API-Forked-...zip` from the [GitHub Releases page](https://github.com/ifBars/S1API/releases), then reference `Mods/S1API.Mono.MelonLoader.dll` directly instead of using the stable NuGet package. S1Interop compiler projects need both DLLs; see [Using a beta release](direct-game-access.md#using-a-beta-release). Beta pre-releases target the beta game build, are published only on GitHub, and may be unstable.
+   **Using a beta game pre-release for development:** Download the matching `S1API-Forked-...zip` from the [GitHub Releases page](https://github.com/ifBars/S1API/releases), then reference `Mods/S1API.Mono.MelonLoader.dll` directly instead of using the stable NuGet package. S1Interop compiler projects need both DLLs; see [S1Interop Compiler](s1interop-compiler.md). Beta pre-releases target the beta game build, are published only on GitHub, and may be unstable.
    
 3. **Start Developing**
    - You can now use the S1API classes and methods in your mod code.

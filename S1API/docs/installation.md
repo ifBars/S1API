@@ -32,7 +32,7 @@ dotnet add package S1API.Forked
 > [!WARNING]
 > Do not reference Schedule One's `Assembly-CSharp.dll` in a mod that should ship as one DLL. A DLL that uses the game's own types runs on one runtime only.
 
-If your mod needs those types, use the S1Interop compiler. It builds a Mono DLL and an IL2CPP DLL from one source. [Cross-Compatibility](api-overview.md#pick-an-approach) helps you choose, and [Direct Game Access](direct-game-access.md#building-with-s1interop) covers the setup.
+If your mod needs those types, use the S1Interop compiler. It builds a Mono DLL and an IL2CPP DLL from one source. [Cross-Compatibility](api-overview.md#pick-an-approach) helps you choose, and [S1Interop Compiler](s1interop-compiler.md) covers the setup.
 
 ## How S1APILoader works
 
