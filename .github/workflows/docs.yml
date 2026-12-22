@@ -36,6 +36,8 @@ jobs:
   documentation:
     name: documentation
     runs-on: ubuntu-latest
+    outputs:
+      assembly_branch: ${{ steps.assembly-branch.outputs.branch }}
     steps:
       - name: Checkout S1API
         uses: actions/checkout@v4
@@ -466,6 +468,116 @@ jobs:
         with:
           path: ./S1API/_site
         if: github.event_name != 'pull_request' && github.ref != 'refs/heads/beta'
+
+  # Mods built with the S1Interop source compiler are written against the Mono S1API and then compiled against the
+  # IL2CPP one. A public member the IL2CPP build lacks, or declares differently, breaks their IL2CPP build.
+  runtime-parity:
+    name: runtime-parity
+    needs: documentation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      S1INTEROP_VERSION: 0.1.0
+      ASSEMBLY_BRANCH: ${{ needs.documentation.outputs.assembly_branch }}
+    steps:
+      - name: Checkout S1API
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore Mono Game Assemblies from Cache
+        id: mono-assemblies
+        uses: actions/cache/restore@v4
+        with:
+          path: S1API/ScheduleOneAssemblies
+          key: game-assemblies-v6-${{ env.ASSEMBLY_BRANCH }}-${{ hashFiles('S1API/S1API.csproj') }}
+          restore-keys: |
+            game-assemblies-v6-${{ env.ASSEMBLY_BRANCH }}-
+
+      # Both caches restore to the same path, so the Mono one moves aside first.
+      - name: Set Mono Game Assemblies Aside
+        run: |
+          mkdir -p S1API/ScheduleOneAssemblies
+          mv S1API/ScheduleOneAssemblies "$RUNNER_TEMP/mono-assemblies"
+
+      - name: Restore IL2CPP Game Assemblies from Cache
+        id: il2cpp-assemblies
+        uses: actions/cache/restore@v4
+        with:
+          path: S1API/ScheduleOneAssemblies
+          key: il2cpp-game-assemblies-v7-${{ env.ASSEMBLY_BRANCH }}-${{ hashFiles('S1API/S1API.csproj') }}
+          restore-keys: |
+            il2cpp-game-assemblies-v7-${{ env.ASSEMBLY_BRANCH }}-
+
+      - name: Explain missing assembly cache
+        if: steps.mono-assemblies.outputs.cache-matched-key == '' || steps.il2cpp-assemblies.outputs.cache-matched-key == ''
+        run: |
+          echo "::error::Game assembly cache unavailable. A maintainer must run: gh workflow run assembly-cache.yml --repo $GITHUB_REPOSITORY --ref ${{ github.event.repository.default_branch }}. After it succeeds, rerun this check."
+          exit 1
+
+      - name: Download S1API Mono build
+        uses: actions/download-artifact@v4
+        with:
+          name: S1API-Mono
+          path: ${{ runner.temp }}/s1api-mono
+
+      - name: Build S1API (IL2CPP)
+        run: |
+          cat > ci.build.props << 'EOF'
+          <Project>
+              <PropertyGroup>
+                  <AutomateLocalDeployment>false</AutomateLocalDeployment>
+                  <LocalIl2CppDeploymentPath>null</LocalIl2CppDeploymentPath>
+                  <MelonLoaderAssembliesPath>$(MSBuildThisFileDirectory)S1API/ScheduleOneAssemblies/MelonLoader</MelonLoaderAssembliesPath>
+                  <Il2CppAssembliesPath>$(MSBuildThisFileDirectory)S1API/ScheduleOneAssemblies/Il2CppAssemblies</Il2CppAssembliesPath>
+              </PropertyGroup>
+          </Project>
+          EOF
+          dotnet restore S1API/S1API.csproj -p:Configuration=Il2CppMelon
+          dotnet build S1API/S1API.csproj --no-restore -c Il2CppMelon -v minimal
+
+      - name: Check that the Mono and IL2CPP builds match
+        run: |
+          set -euo pipefail
+
+          reference_assemblies() {
+            local found
+            found="$(find "${NUGET_PACKAGES:-$HOME/.nuget/packages}/${1,,}" "${DOTNET_ROOT:-/usr/share/dotnet}/packs/$1" \
+              -type d -path "*/ref/$2" 2>/dev/null | sort -V | tail -1 || true)"
+            if [[ -z "$found" ]]; then
+              echo "::error::Unable to locate the $2 reference assemblies" >&2
+              return 1
+            fi
+            echo "$found"
+          }
+          netstandard_refs="$(reference_assemblies NETStandard.Library.Ref netstandard2.1)"
+          framework_refs="$(reference_assemblies Microsoft.NETCore.App.Ref net6.0)"
+
+          # The game's own framework DLLs declare interfaces .NET 6 lacks, so use the reference assemblies instead.
+          find "$RUNNER_TEMP/mono-assemblies/Managed" "$RUNNER_TEMP/mono-assemblies/MelonLoader" "$netstandard_refs" \
+            -maxdepth 1 -name '*.dll' -type f \
+            -not -path '*/mono-assemblies/*/mscorlib.dll' -not -path '*/mono-assemblies/*/netstandard.dll' \
+            -not -path '*/mono-assemblies/*/System.dll' -not -path '*/mono-assemblies/*/System.*.dll' \
+            -not -path '*/mono-assemblies/*/Mono.*.dll' | sort > "$RUNNER_TEMP/mono-references.list"
+          find "$PWD/S1API/ScheduleOneAssemblies/Il2CppAssemblies" "$PWD/S1API/ScheduleOneAssemblies/MelonLoader" "$framework_refs" \
+            -maxdepth 1 -name '*.dll' -type f | sort > "$RUNNER_TEMP/il2cpp-references.list"
+
+          dotnet tool install S1Interop --version "$S1INTEROP_VERSION" --tool-path "$RUNNER_TEMP/s1interop"
+          "$RUNNER_TEMP/s1interop/s1interop" compiler check-pair \
+            --author "$RUNNER_TEMP/s1api-mono/S1API.dll" \
+            --native "$PWD/S1API/bin/Il2CppMelon/net6.0/S1API.dll" \
+            --author-references "$RUNNER_TEMP/mono-references.list" \
+            --target-references "$RUNNER_TEMP/il2cpp-references.list" \
+            --baseline S1API/Packaging/s1interop-pair-baseline.txt || {
+              echo "::error::A public S1API member differs between the Mono and IL2CPP builds. Give the IL2CPP build the same member, or list the gap with a reason in S1API/Packaging/s1interop-pair-baseline.txt."
+              exit 1
+            }
 
   deploy:
     environment:
