@@ -20,6 +20,9 @@ namespace S1API.Internal.Entities
 {
     internal static class NPCConversationLifecycle
     {
+        // Never matches the native "messageconversation_<objectId>" IDs.
+        internal const string UnspawnedIdPrefix = "s1api_unspawned_conversation_";
+
         internal static IEnumerator RebindWhenSpawned(S1NPCs.NPC npc)
         {
             // Client Start can precede FishNet assigning the final object ID.
@@ -42,16 +45,50 @@ namespace S1API.Internal.Entities
         internal static void RebindAfterSpawn(S1NPCs.NPC npc)
         {
             var conversation = npc.MSGConversation;
-            if (conversation == null || npc.NetworkObject == null || !npc.NetworkObject.IsSpawned)
+            if (conversation == null || !IsSpawned(npc))
                 return;
 
             // Construction can create a conversation before FishNet assigns an object ID.
             // Keep its UI, history and subscriptions, but use the ID native Awake would assign.
             string spawnedId = "messageconversation_" + npc.NetworkObject.ObjectId;
 
+            var registry = GetRegistry();
+            if (registry != null)
+                RebindConversation(conversation, registry, spawnedId);
+        }
+
+        /// <summary>
+        /// Gives the conversation of an NPC that FishNet has not spawned yet an ID that no other
+        /// conversation uses, until <see cref="RebindAfterSpawn"/> moves it to the native ID.
+        /// </summary>
+        /// <remarks>
+        /// Native code builds the ID from the object ID, which is the same placeholder for every
+        /// unspawned NPC. Networked conversation calls such as <c>ShowResponses</c> (called by
+        /// <c>MSGConversation.Load</c>) and <c>SendMessage</c> look the conversation up by that ID,
+        /// so with a shared placeholder they act on whichever contact registered it first.
+        /// </remarks>
+        internal static void ReserveUnspawnedId(S1NPCs.NPC npc)
+        {
+            var conversation = npc.MSGConversation;
+            if (conversation == null || IsSpawned(npc))
+                return;
+
+            var registry = GetRegistry();
+            if (registry != null)
+                RebindConversation(conversation, registry, GetUnspawnedId(npc.ID, npc.GetInstanceID()));
+        }
+
+        internal static string GetUnspawnedId(string npcId, int instanceId) =>
+            UnspawnedIdPrefix + npcId + "_" + instanceId;
+
+        private static bool IsSpawned(S1NPCs.NPC npc) =>
+            npc.NetworkObject != null && npc.NetworkObject.IsSpawned;
+
+        private static ConversationRegistry? GetRegistry()
+        {
             var manager = S1DevUtilities.NetworkSingleton<S1Messaging.MessagingManager>.Instance;
             if (manager == null)
-                return;
+                return null;
 
 #if IL2CPPMELON
             var registry = manager._senderIdConversationMap;
@@ -62,7 +99,7 @@ namespace S1API.Internal.Entities
             if (registry == null)
                 throw new InvalidOperationException("The native messaging registry is unavailable.");
 
-            RebindConversation(conversation, registry, spawnedId);
+            return registry;
         }
 
         /// <summary>

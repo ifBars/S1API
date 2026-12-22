@@ -60,6 +60,9 @@ namespace S1API.Internal.Products
 
         internal CustomProductSaveDescriptorData? SaveDescriptor { get; }
 
+        internal CustomProductRegistrationScope Scope { get; set; } =
+            CustomProductRegistrationScope.Process;
+
         internal CustomProductPresentationState? PresentationState { get; set; }
     }
 }

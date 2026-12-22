@@ -245,13 +245,30 @@ namespace S1API.Lifecycle
 
         private static void InvokeOnPreSceneChange()
         {
-            try
+            InvokeEach(
+                OnPreSceneChange,
+                ex => MelonLoader.MelonLogger.Error($"Error in GameLifecycle.OnPreSceneChange: {ex}"));
+        }
+
+        /// <summary>
+        /// Runs every subscriber even when an earlier one throws. S1API drops the products of the save being left
+        /// from this event, so another mod's failing handler must not carry them into the next save.
+        /// </summary>
+        internal static void InvokeEach(Action? handlers, Action<Exception> onError)
+        {
+            if (handlers == null)
+                return;
+
+            foreach (Delegate handler in handlers.GetInvocationList())
             {
-                OnPreSceneChange?.Invoke();
-            }
-            catch (Exception ex)
-            {
-                MelonLoader.MelonLogger.Error($"Error in GameLifecycle.OnPreSceneChange: {ex}");
+                try
+                {
+                    ((Action)handler)();
+                }
+                catch (Exception ex)
+                {
+                    onError(ex);
+                }
             }
         }
 

@@ -14,6 +14,7 @@ using System;
 using System.Linq;
 using HarmonyLib;
 using S1API.Entities;
+using S1API.Entities.Supplier;
 using S1API.Internal.Entities;
 using S1API.Internal.Entities.Suppliers;
 using S1API.Internal.Utils;
@@ -55,24 +56,26 @@ namespace S1API.Internal.Patches
             if (!NPCPatches.IsS1ApiCustomNpcComponent(__instance))
                 return true;
 
+            SupplierDataBuilder.SupplierConfigData? defaults;
             try
             {
                 NPC? wrapper = NPCPatches.FindWrapperForS1Npc(__instance);
-                var defaults = wrapper != null
+                defaults = wrapper != null
                     ? NPC.BuildSupplierDefaultsForType(wrapper.GetType())
                     : null;
-                if (SupplierRuntimeCoordinator.EnsureReady(__instance, __instance.ID, defaults))
-                    return true;
-
-                Logger.Error(
-                    $"Custom supplier '{__instance.ID}' is missing required runtime infrastructure; native Supplier.Start was skipped.");
             }
             catch (Exception ex)
             {
-                Logger.Error($"Failed to prepare custom supplier infrastructure before Start: {ex.Message}");
+                SupplierRuntimeCoordinator.FailNativeStart(
+                    __instance,
+                    __instance.ID,
+                    $"its supplier defaults could not be built ({ex.Message})");
+                return false;
             }
 
-            return false;
+            // On failure the coordinator disables the supplier and reports it once; native
+            // Supplier.Start cannot run without the shop, stash and meeting action it reads.
+            return SupplierRuntimeCoordinator.PrepareNativeStart(__instance, __instance.ID, defaults);
         }
 
         [HarmonyPatch(

@@ -111,6 +111,108 @@ public sealed class CustomProductDefinitionRegistryTests : IDisposable
     }
 
     [Fact]
+    public void SaveScopedFallbackDoesNotLeakIntoTheNextSave()
+    {
+        string modProductId = CreateProductId();
+        string fallbackProductId = CreateProductId();
+        RegisterScoped(modProductId, CustomProductRegistrationScope.Process);
+
+        // Save A restores a product whose content mod is not installed.
+        RegisterScoped(fallbackProductId, CustomProductRegistrationScope.Save);
+        Assert.Equal(
+            Sorted(modProductId, fallbackProductId),
+            SaveDescriptorIds());
+
+        // Leaving save A, then saving save B.
+        CustomProductDefinitionRegistry.InvokePreSceneChangeForTesting();
+
+        Assert.Equal(new[] { modProductId }, SaveDescriptorIds());
+        Assert.False(CustomProductDefinitionRegistry.IsRegistered(fallbackProductId));
+        Assert.True(CustomProductDefinitionRegistry.IsRegistered(modProductId));
+
+        // Loading save A again restores its descriptor, and A keeps writing it.
+        CustomProductDefinitionRegistry.InvokePreSceneChangeForTesting();
+        RegisterScoped(fallbackProductId, CustomProductRegistrationScope.Save);
+
+        Assert.Equal(
+            Sorted(modProductId, fallbackProductId),
+            SaveDescriptorIds());
+    }
+
+    [Fact]
+    public void NetworkSessionProductsAreNeverSavedAndEndWithTheSession()
+    {
+        string modProductId = CreateProductId();
+        string hostProductId = CreateProductId();
+        RegisterScoped(modProductId, CustomProductRegistrationScope.Process);
+        RegisterScoped(hostProductId, CustomProductRegistrationScope.NetworkSession);
+
+        Assert.True(CustomProductDefinitionRegistry.IsRegistered(hostProductId));
+        Assert.Equal(new[] { modProductId }, SaveDescriptorIds());
+
+        CustomProductDefinitionRegistry.InvokePreSceneChangeForTesting();
+
+        Assert.False(CustomProductDefinitionRegistry.IsRegistered(hostProductId));
+        Assert.Equal(new[] { modProductId }, SaveDescriptorIds());
+    }
+
+    [Fact]
+    public void PreLoadAfterSceneChangeReappliesOnlyProcessScopedProducts()
+    {
+        string modProductId = CreateProductId();
+        string savedProductId = CreateProductId();
+        string hostProductId = CreateProductId();
+        RegisterScoped(modProductId, CustomProductRegistrationScope.Process);
+        RegisterScoped(savedProductId, CustomProductRegistrationScope.Save);
+        RegisterScoped(hostProductId, CustomProductRegistrationScope.NetworkSession);
+
+        CustomProductDefinitionRegistry.InvokePreSceneChangeForTesting();
+        _runtimeAdapter.ResetSceneState();
+        CustomProductDefinitionRegistry.InvokePreLoadForTesting();
+
+        Assert.Equal(
+            new[] { modProductId },
+            _runtimeAdapter.RegisteredDefinitions.Keys);
+    }
+
+    [Fact]
+    public void ProviderRestoredProductCanBeRescopedToTheSave()
+    {
+        string productId = CreateProductId();
+        RegisterScoped(productId, CustomProductRegistrationScope.Process);
+
+        Assert.True(CustomProductDefinitionRegistry.TrySetScope(
+            productId.ToUpperInvariant(),
+            CustomProductRegistrationScope.Save));
+        Assert.False(CustomProductDefinitionRegistry.TrySetScope(
+            CreateProductId(),
+            CustomProductRegistrationScope.Save));
+
+        CustomProductDefinitionRegistry.InvokePreSceneChangeForTesting();
+
+        Assert.False(CustomProductDefinitionRegistry.IsRegistered(productId));
+    }
+
+    [Fact]
+    public void RepeatedSameOwnerRegistrationKeepsTheOriginalScope()
+    {
+        string productId = CreateProductId();
+        NativeProductDefinition definition = CreateDefinition();
+        CustomProductDefinitionRegistry.Register(
+            "examplemod", productId, "Scoped", 10f, definition, null,
+            CreateScopedDescriptor(productId),
+            CustomProductRegistrationScope.Process);
+        CustomProductDefinitionRegistry.Register(
+            "examplemod", productId, "Scoped", 10f, definition, null,
+            CreateScopedDescriptor(productId),
+            CustomProductRegistrationScope.Save);
+
+        CustomProductDefinitionRegistry.InvokePreSceneChangeForTesting();
+
+        Assert.True(CustomProductDefinitionRegistry.IsRegistered(productId));
+    }
+
+    [Fact]
     public void ManifestSnapshotUsesCommittedDescriptorsWithoutReapplyingDefinitions()
     {
         string productId = CreateProductId();
@@ -547,6 +649,47 @@ public sealed class CustomProductDefinitionRegistryTests : IDisposable
         Assert.NotNull(type);
         Assert.False(type.IsPublic);
         Assert.False(type.IsNestedPublic);
+    }
+
+    private static void RegisterScoped(
+        string productId,
+        CustomProductRegistrationScope scope)
+    {
+        CustomProductDefinitionRegistry.Register(
+            "examplemod",
+            productId,
+            "Scoped Product",
+            10f,
+            CreateDefinition(),
+            null,
+            CreateScopedDescriptor(productId),
+            scope);
+    }
+
+    private static CustomProductSaveDescriptorData CreateScopedDescriptor(string productId)
+    {
+        return new CustomProductSaveDescriptorData
+        {
+            ProductId = productId,
+            OwnerId = "examplemod",
+            ProductName = "Scoped Product",
+            InitialPrice = 10f,
+            ProductKindId = "examplemod:kind",
+            RepresentationTemplateId = "weed"
+        };
+    }
+
+    private static string[] SaveDescriptorIds()
+    {
+        return CustomProductDefinitionRegistry.GetSaveDescriptors()
+            .Select(descriptor => descriptor.ProductId)
+            .ToArray();
+    }
+
+    private static string[] Sorted(params string[] productIds)
+    {
+        Array.Sort(productIds, StringComparer.OrdinalIgnoreCase);
+        return productIds;
     }
 
     private static WeakReference RegisterWithoutRetainingDefinition(string productId)
