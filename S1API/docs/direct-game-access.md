@@ -3,7 +3,7 @@
 S1API wraps the parts of the game it owns. When you need something it has no wrapper for, you can get the game's own object from a wrapper and work with it directly. This page covers how, and what it costs.
 
 > [!IMPORTANT]
-> This is an opt-in tier and it is experimental. A mod that stays inside S1API's wrappers keeps working on Mono and IL2CPP from one build. A mod that touches game types does not, unless it is built with the S1Interop source compiler described below.
+> This is an opt-in tier, new in S1API 3.3.0, and it is experimental. A mod that stays inside S1API's wrappers ships one DLL for Mono and IL2CPP. A mod that uses game types ships two DLLs, one per runtime. The S1Interop compiler described below builds both from one source. [Cross-Compatibility](api-overview.md#pick-an-approach) compares the approaches.
 
 ## Getting the game object
 
@@ -48,7 +48,7 @@ You have two ways to work with these members:
 | Approach | What you write | What you ship |
 | --- | --- | --- |
 | Two builds by hand | Runtime-specific code behind `#if`, with IL2CPP casts, delegates and collections handled yourself. Suppress `S1IC050` with `<NoWarn>`. | One DLL per runtime. |
-| S1Interop source compiler | Ordinary `ScheduleOne.*` code, written once. | One DLL per runtime, built from the same source. |
+| [S1Interop compiler](#building-with-s1interop) | Ordinary `ScheduleOne.*` code, written once. No `#if` and no `Il2Cpp` names. | One DLL per runtime, built from the same source. |
 
 ## Building each runtime by hand
 
@@ -70,7 +70,46 @@ Use your own configuration names. A project that already references the two S1AP
 
 ## Building with S1Interop
 
-[S1Interop](https://ifbars.github.io/S1Interop/) compiles one source tree into a Mono DLL and an IL2CPP DLL. Follow its [first mod guide](https://ifbars.github.io/S1Interop/articles/first-mod.html) to create a compiler project, then add S1API:
+[S1Interop](https://ifbars.github.io/S1Interop/) compiles one source tree into a Mono DLL and an IL2CPP DLL. You write against the Mono game types, and the compiler handles the IL2CPP side.
+
+You need:
+
+- The .NET 8 SDK or later.
+- A Mono and an IL2CPP install of the same game version, with MelonLoader in both.
+- The IL2CPP install launched once with MelonLoader, so that it has generated its assemblies.
+
+### With the template
+
+[S1APITemplate](https://github.com/ifBars/S1APITemplate) sets the compiler up for you. [Install the template](quickstart.md#create-a-mod-project), then create a project with `--compiler`:
+
+```powershell
+dotnet new s1api -n MyMod --compiler
+Set-Location .\MyMod
+.\setup.ps1
+dotnet tool restore
+dotnet build .\MyMod.csproj -c DualRuntime
+```
+
+`DualRuntime` is the only configuration in this project. One build writes both DLLs under `bin/DualRuntime/`:
+
+| File | Runs on |
+| --- | --- |
+| `MyMod_Mono.dll` | Mono only |
+| `MyMod_Il2cpp.dll` | IL2CPP only |
+
+Publish both and label them. Unlike a `CrossCompat` DLL, neither one runs on the other runtime.
+
+To turn the compiler on in a project you already created from the template, set this in its `.csproj` and build the `.csproj` with `-c DualRuntime`:
+
+```xml
+<UseS1InteropCompiler>true</UseS1InteropCompiler>
+```
+
+If your project came from an older copy of the template without that property, create a new project with `--compiler` and move your code into it.
+
+### In your own project
+
+Follow S1Interop's [first mod guide](https://ifbars.github.io/S1Interop/articles/first-mod.html) to create a compiler project, then add S1API:
 
 ```xml
 <ItemGroup>
@@ -78,7 +117,7 @@ Use your own configuration names. A project that already references the two S1AP
 </ItemGroup>
 ```
 
-The package carries S1API's IL2CPP build next to the Mono one and tells the compiler about it. You do not reference the IL2CPP build yourself. Use a package version that includes this tier; earlier packages contain only the Mono build and fail the IL2CPP build with missing-type errors.
+The package carries S1API's IL2CPP build next to the Mono one and tells the compiler about it. You do not reference the IL2CPP build yourself. This needs `S1API.Forked` 3.3.0 or later; earlier packages contain only the Mono build and fail the IL2CPP build with missing-type errors.
 
 Build once for each runtime:
 
@@ -87,7 +126,38 @@ dotnet build -c Release -p:S1InteropCompilerRuntime=Mono
 dotnet build -c Release -p:S1InteropCompilerRuntime=Il2Cpp
 ```
 
-The IL2CPP output needs `S1Interop.Runtime.dll` in the player's `UserLibs` folder. S1API ships that file in its release packages, so a player who has S1API installed already has it.
+### What players need
+
+The IL2CPP DLL needs `S1Interop.Runtime.dll` in the game's `UserLibs` folder. S1API releases include that file from 3.3.0-beta.3 on, so a player who installed all of S1API's folders already has it. The Mono DLL does not need it.
+
+### Using a beta release
+
+S1API betas are not on NuGet. Until 3.3.0 is released, a compiler project fails to restore with `NU1102`. Reference the DLLs from the beta's zip instead:
+
+1. Download the `S1API-Forked-...zip` of 3.3.0-beta.3 or later from [GitHub Releases](https://github.com/ifBars/S1API/releases).
+2. Copy its two S1API DLLs into your project and give both the same file name. The compiler pairs them by name, and stops with `S1C900` if the names differ.
+   - `Mods/S1API.Mono.MelonLoader.dll` to `lib/mono/S1API.dll`
+   - `Mods/S1API.Il2Cpp.MelonLoader.dll` to `lib/il2cpp/S1API.dll`
+3. In a template project, add this to the `PropertyGroup` in `local.build.props`:
+
+```xml
+<UseLocalS1APIForked>true</UseLocalS1APIForked>
+<LocalS1APIForkedPath>lib\mono\S1API.dll</LocalS1APIForkedPath>
+<LocalS1APIIl2CppPath>lib\il2cpp\S1API.dll</LocalS1APIIl2CppPath>
+```
+
+In your own compiler project, replace the `S1API.Forked` package reference with these items:
+
+```xml
+<ItemGroup>
+  <Reference Include="lib\mono\S1API.dll" Private="false" />
+  <S1InteropNativeReference Include="lib\il2cpp\S1API.dll" />
+</ItemGroup>
+```
+
+Keep the path in `Include` as shown. With `Include="S1API"` and a `HintPath`, the Mono build can pick up the IL2CPP DLL from your project folder and fail with `CS7069`.
+
+Both game installs have to be on the beta that the S1API release targets. Go back to the package once 3.3.0 is on NuGet.
 
 ## Limits
 
