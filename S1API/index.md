@@ -37,7 +37,7 @@ _layout: landing
 
 <section class="s1-index-section">
   <div class="s1-section-heading">
-    <p class="s1-eyebrow">Core concepts</p>
+    <p class="s1-eyebrow">Mono &amp; IL2CPP</p>
     <h2>Understand the runtime model before building larger mods.</h2>
   </div>
 
@@ -54,16 +54,12 @@ _layout: landing
       <h3>S1Interop compiler</h3>
       <p>Write mods that use game types once, and build them for Mono and IL2CPP without IL2CPP code.</p>
     </a>
-    <a class="s1-card" href="docs/save-system.md">
-      <h3>Saveables</h3>
-      <p>Persist mod state across save slots using S1API's save system and field annotations.</p>
-    </a>
   </div>
 </section>
 
 <section class="s1-index-section">
   <div class="s1-section-heading">
-    <p class="s1-eyebrow">API modules</p>
+    <p class="s1-eyebrow">Features</p>
     <h2>Jump straight into the gameplay systems most mods need.</h2>
   </div>
 
@@ -91,6 +87,10 @@ _layout: landing
     <a class="s1-card" href="docs/cutscenes.md">
       <h3>Cutscenes</h3>
       <p>Play local camera-driven cinematics with cross-runtime cleanup, skip controls, fades, and title cards.</p>
+    </a>
+    <a class="s1-card" href="docs/save-system.md">
+      <h3>Saveables</h3>
+      <p>Persist mod state across save slots using S1API's save system and field annotations.</p>
     </a>
   </div>
 </section>
