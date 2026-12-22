@@ -31,7 +31,7 @@ namespace S1API.Law
         /// <returns>The wrapped game patrol group.</returns>
         [DirectGameAccess]
         public S1NPCBehaviour.PatrolGroup ToS1() =>
-            S1PatrolGroup;
+            this.S1PatrolGroup;
 
         internal PatrolGroup(S1NPCBehaviour.PatrolGroup s1PatrolGroup)
         {

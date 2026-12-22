@@ -31,7 +31,7 @@ namespace S1API.Items
         /// <returns>The wrapped game equippable.</returns>
         [DirectGameAccess]
         public S1Equipping.Equippable ToS1() =>
-            S1Equippable;
+            this.S1Equippable;
 
         /// <summary>
         /// INTERNAL: Wraps an existing native equippable component.

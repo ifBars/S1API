@@ -39,7 +39,7 @@ namespace S1API.Products
         /// <returns>The wrapped game meth definition.</returns>
         [DirectGameAccess]
         public new S1MethDefinition ToS1() =>
-            S1MethDefinition;
+            this.S1MethDefinition;
 
         /// <summary>
         /// Represents the definition of a Meth product in the product framework.

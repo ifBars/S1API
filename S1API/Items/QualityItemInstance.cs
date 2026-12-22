@@ -33,7 +33,7 @@ namespace S1API.Items
         /// <returns>The wrapped game quality item instance.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.QualityItemInstance ToS1() =>
-            S1QualityInstance;
+            this.S1QualityInstance;
         
         /// <summary>
         /// INTERNAL: Creates a QualityItemInstance wrapper.

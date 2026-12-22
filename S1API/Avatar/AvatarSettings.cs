@@ -33,7 +33,7 @@ namespace S1API.Avatar
         /// <returns>The wrapped game avatar settings.</returns>
         [DirectGameAccess]
         public S1AvatarFramework.AvatarSettings ToS1() =>
-            S1AvatarSettings;
+            this.S1AvatarSettings;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game AvatarSettings instance.

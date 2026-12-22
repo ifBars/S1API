@@ -39,7 +39,7 @@ namespace S1API.Products
         /// <returns>The wrapped game product item instance.</returns>
         [DirectGameAccess]
         public new S1Product.ProductItemInstance ToS1() =>
-            S1ProductInstance;
+            this.S1ProductInstance;
 
         /// <summary>
         /// Creates a wrapper around a native product item instance.

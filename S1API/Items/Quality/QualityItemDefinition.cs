@@ -40,7 +40,7 @@ namespace S1API.Items.Quality
         /// <returns>The wrapped game quality item definition.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.QualityItemDefinition ToS1() =>
-            S1QualityDefinition;
+            this.S1QualityDefinition;
 
         /// <summary>
         /// Creates a quality item instance from this definition using the default quality.

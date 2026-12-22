@@ -27,7 +27,7 @@ namespace S1API.Law
         /// <returns>The wrapped game vehicle patrol route.</returns>
         [DirectGameAccess]
         public S1NPCBehaviour.VehiclePatrolRoute ToS1() =>
-            S1Route;
+            this.S1Route;
 
         internal VehiclePatrolRoute(S1NPCBehaviour.VehiclePatrolRoute s1Route)
         {

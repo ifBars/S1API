@@ -41,7 +41,7 @@ namespace S1API.Conditions
         /// <returns>The wrapped game system trigger.</returns>
         [DirectGameAccess]
         public S1Quests.SystemTrigger ToS1() =>
-            S1SystemTrigger;
+            this.S1SystemTrigger;
 
         /// <summary>
         /// An action called when the <see cref="S1Quests.SystemTrigger.Conditions"/> is true

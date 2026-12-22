@@ -27,7 +27,7 @@ namespace S1API.Law
         /// <returns>The wrapped game foot patrol route.</returns>
         [DirectGameAccess]
         public S1NPCBehaviour.FootPatrolRoute ToS1() =>
-            S1Route;
+            this.S1Route;
 
         internal FootPatrolRoute(S1NPCBehaviour.FootPatrolRoute s1Route)
         {

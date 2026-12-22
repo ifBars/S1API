@@ -33,7 +33,7 @@ namespace S1API.Money
         /// <returns>The wrapped game cash definition.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.CashDefinition ToS1() =>
-            S1CashDefinition;
+            this.S1CashDefinition;
 
         /// <summary>
         /// INTERNAL: Creates a cash definition from the game cash definition.

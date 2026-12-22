@@ -39,7 +39,7 @@ namespace S1API.Products
         /// <returns>The wrapped game cocaine definition.</returns>
         [DirectGameAccess]
         public new S1CocaineDefinition ToS1() =>
-            S1CocaineDefinition;
+            this.S1CocaineDefinition;
 
         /// <summary>
         /// Represents the definition of a cocaine product within the system.

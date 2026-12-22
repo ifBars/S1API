@@ -33,7 +33,7 @@ namespace S1API.Money
         /// <returns>The wrapped game cash instance.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.CashInstance ToS1() =>
-            S1CashInstance;
+            this.S1CashInstance;
 
         /// <summary>
         /// INTERNAL: Creates an instance of cash from the in-game item instance.

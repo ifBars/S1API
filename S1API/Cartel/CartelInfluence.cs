@@ -34,7 +34,7 @@ namespace S1API.Cartel
         /// <returns>The wrapped game cartel influence.</returns>
         [DirectGameAccess]
         public S1Cartel.CartelInfluence ToS1() =>
-            S1Influence;
+            this.S1Influence;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game CartelInfluence instance.

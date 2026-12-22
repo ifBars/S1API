@@ -32,7 +32,7 @@ namespace S1API.Law
         /// <returns>The wrapped game player crime data.</returns>
         [DirectGameAccess]
         public S1PlayerScripts.PlayerCrimeData ToS1() =>
-            S1CrimeData;
+            this.S1CrimeData;
 
         /// <summary>
         /// INTERNAL: Constructor for creating crime data wrapper.

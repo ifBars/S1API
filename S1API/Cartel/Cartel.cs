@@ -44,7 +44,7 @@ namespace S1API.Cartel
         /// <returns>The wrapped game cartel.</returns>
         [DirectGameAccess]
         public S1Cartel.Cartel ToS1() =>
-            S1Cartel;
+            this.S1Cartel;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game Cartel instance.

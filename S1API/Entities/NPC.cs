@@ -2504,7 +2504,7 @@ namespace S1API.Entities
         /// <returns>The wrapped game NPC.</returns>
         [DirectGameAccess]
         public S1NPCs.NPC ToS1() =>
-            S1NPC;
+            this.S1NPC;
 
         /// <summary>
         /// Gets the wrapper that tracks a game NPC object.

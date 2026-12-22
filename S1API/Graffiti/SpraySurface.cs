@@ -34,7 +34,7 @@ namespace S1API.Graffiti
         /// <returns>The wrapped game spray surface.</returns>
         [DirectGameAccess]
         public S1Graffiti.WorldSpraySurface ToS1() =>
-            S1SpraySurface;
+            this.S1SpraySurface;
 
         /// <summary>
         /// INTERNAL: Creates a SpraySurface wrapper.

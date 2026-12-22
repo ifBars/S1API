@@ -47,7 +47,7 @@ namespace S1API.Casino
         /// <returns>The wrapped game casino game controller.</returns>
         [DirectGameAccess]
         public S1Casino.CasinoGameController ToS1() =>
-            S1Controller;
+            this.S1Controller;
 
         /// <summary>Gets the scene object name.</summary>
         public string Name => S1Controller.gameObject?.name ?? string.Empty;
@@ -163,7 +163,7 @@ namespace S1API.Casino
         /// <returns>The wrapped game blackjack game controller.</returns>
         [DirectGameAccess]
         public new S1Casino.BlackjackGameController ToS1() =>
-            S1Native;
+            this.S1Native;
 
         /// <summary>Raised after the native blackjack stage changes.</summary>
         public event Action<BlackjackStage, BlackjackStage>? StageChanged;
@@ -294,7 +294,7 @@ namespace S1API.Casino
         /// <returns>The wrapped game Ride the Bus game controller.</returns>
         [DirectGameAccess]
         public new S1Casino.RTBGameController ToS1() =>
-            S1Native;
+            this.S1Native;
 
         /// <summary>Raised after the native Ride the Bus stage changes.</summary>
         public event Action<RideTheBusStage, RideTheBusStage>? StageChanged;
@@ -385,7 +385,7 @@ namespace S1API.Casino
         /// <returns>The wrapped game slot machine.</returns>
         [DirectGameAccess]
         public S1Casino.SlotMachine ToS1() =>
-            S1Native;
+            this.S1Native;
 
         /// <summary>Raised when a synchronized spin begins.</summary>
         public event Action<SlotSpinSnapshot>? SpinStarted;

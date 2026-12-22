@@ -39,7 +39,7 @@ namespace S1API.Products
         /// <returns>The wrapped game weed definition.</returns>
         [DirectGameAccess]
         public new S1WeedDefinition ToS1() =>
-            S1WeedDefinition;
+            this.S1WeedDefinition;
 
         /// <summary>
         /// Represents a specific type of weed product definition.

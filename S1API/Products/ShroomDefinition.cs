@@ -40,7 +40,7 @@ namespace S1API.Products
         /// <returns>The wrapped game shroom definition.</returns>
         [DirectGameAccess]
         public new S1ShroomDefinition ToS1() =>
-            S1ShroomDefinition;
+            this.S1ShroomDefinition;
 
         /// <summary>
         /// Represents a specific type of mushroom (shroom) product definition.

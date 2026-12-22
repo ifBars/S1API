@@ -50,7 +50,7 @@ namespace S1API.Quests
         /// <returns>The wrapped game quest entry.</returns>
         [DirectGameAccess]
         public S1Quests.QuestEntry ToS1() =>
-            S1QuestEntry;
+            this.S1QuestEntry;
         /// <summary>
         /// The current state of this quest entry.
         /// </summary>

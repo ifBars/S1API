@@ -48,7 +48,7 @@ namespace S1API.Products
         /// <returns>The wrapped game product definition.</returns>
         [DirectGameAccess]
         public new S1Product.ProductDefinition ToS1() =>
-            S1ProductDefinition;
+            this.S1ProductDefinition;
 
         /// <summary>
         /// INTERNAL: Creates a product definition from the in-game product definition.

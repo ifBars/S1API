@@ -47,7 +47,7 @@ namespace S1API.Items.Clothing
         /// <returns>The wrapped game clothing definition.</returns>
         [DirectGameAccess]
         public new S1Clothing.ClothingDefinition ToS1() =>
-            S1ClothingDefinition;
+            this.S1ClothingDefinition;
 
         /// <summary>
         /// Creates a clothing instance from this definition using the default color.

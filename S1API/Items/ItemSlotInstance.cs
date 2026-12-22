@@ -44,7 +44,7 @@ namespace S1API.Items
         /// <returns>The wrapped game item slot.</returns>
         [DirectGameAccess]
         public S1ItemFramework.ItemSlot ToS1() =>
-            S1ItemSlot;
+            this.S1ItemSlot;
 
         private ManagedEventRegistrationTracker<NativeSlotAction>? _lockedHandlers;
         private ManagedEventRegistrationTracker<NativeSlotAction>? _unlockedHandlers;

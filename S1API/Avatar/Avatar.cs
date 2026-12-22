@@ -33,7 +33,7 @@ namespace S1API.Avatar
         /// <returns>The wrapped game avatar.</returns>
         [DirectGameAccess]
         public S1AvatarFramework.Avatar ToS1() =>
-            S1Avatar;
+            this.S1Avatar;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game Avatar instance.

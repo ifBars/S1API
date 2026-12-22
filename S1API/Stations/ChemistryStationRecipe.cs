@@ -30,7 +30,7 @@ namespace S1API.Stations
         /// <returns>The wrapped game station recipe.</returns>
         [DirectGameAccess]
         public S1StationFramework.StationRecipe ToS1() =>
-            S1StationRecipe;
+            this.S1StationRecipe;
 
         internal ChemistryStationRecipe(
             S1StationFramework.StationRecipe stationRecipe,

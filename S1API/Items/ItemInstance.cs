@@ -40,7 +40,7 @@ namespace S1API.Items
         /// <returns>The wrapped game item instance.</returns>
         [DirectGameAccess]
         public S1ItemFramework.ItemInstance ToS1() =>
-            S1ItemInstance;
+            this.S1ItemInstance;
 
         /// <summary>
         /// Wraps a game item instance in the S1API wrapper for its type.

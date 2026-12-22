@@ -50,7 +50,7 @@ namespace S1API.Trash
         /// <returns>The wrapped game trash container.</returns>
         [DirectGameAccess]
         public S1Trash.TrashContainer ToS1() =>
-            S1TrashContainer;
+            this.S1TrashContainer;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around a native trash container.

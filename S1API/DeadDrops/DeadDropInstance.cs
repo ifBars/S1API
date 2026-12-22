@@ -35,7 +35,7 @@ namespace S1API.DeadDrops
         /// <returns>The wrapped game dead drop.</returns>
         [DirectGameAccess]
         public S1Economy.DeadDrop ToS1() =>
-            S1DeadDrop;
+            this.S1DeadDrop;
 
         /// <summary>
         /// The cached storage instance.

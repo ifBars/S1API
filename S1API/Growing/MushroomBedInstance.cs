@@ -37,7 +37,7 @@ namespace S1API.Growing
         /// <returns>The wrapped game mushroom bed.</returns>
         [DirectGameAccess]
         public S1ObjectScripts.MushroomBed ToS1() =>
-            S1MushroomBed;
+            this.S1MushroomBed;
 
         /// <summary>
         /// INTERNAL: Create a wrapper around an existing MushroomBed.

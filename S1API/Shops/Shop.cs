@@ -37,7 +37,7 @@ namespace S1API.Shops
         /// <returns>The wrapped game shop interface.</returns>
         [DirectGameAccess]
         public S1UIShop.ShopInterface ToS1() =>
-            S1ShopInterface;
+            this.S1ShopInterface;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around an existing shop interface.

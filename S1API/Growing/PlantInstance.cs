@@ -36,7 +36,7 @@ namespace S1API.Growing
         /// <returns>The wrapped game plant.</returns>
         [DirectGameAccess]
         public S1Growing.Plant ToS1() =>
-            S1Plant;
+            this.S1Plant;
 
         /// <summary>
         /// INTERNAL: Create a wrapper around an existing Plant.

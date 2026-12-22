@@ -48,7 +48,7 @@ namespace S1API.PhoneCalls
         /// <returns>The wrapped game phone call stage.</returns>
         [DirectGameAccess]
         public S1ScriptableObjects.PhoneCallData.Stage ToS1() =>
-            S1Stage;
+            this.S1Stage;
 
         // ReSharper disable once MemberCanBePrivate.Global
         /// <summary>

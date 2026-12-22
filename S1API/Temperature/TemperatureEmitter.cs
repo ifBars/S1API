@@ -40,7 +40,7 @@ namespace S1API.Temperature
         /// <returns>The wrapped game temperature emitter.</returns>
         [DirectGameAccess]
         public S1Temperature.TemperatureEmitter ToS1() =>
-            S1TemperatureEmitter;
+            this.S1TemperatureEmitter;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around a native temperature emitter component.

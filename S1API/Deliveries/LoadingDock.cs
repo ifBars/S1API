@@ -57,7 +57,7 @@ namespace S1API.Deliveries
         /// <returns>The wrapped game loading dock.</returns>
         [DirectGameAccess]
         public S1Delivery.LoadingDock ToS1() =>
-            S1LoadingDock;
+            this.S1LoadingDock;
 
         /// <summary>
         /// Gets the stable GUID assigned to this loading dock.

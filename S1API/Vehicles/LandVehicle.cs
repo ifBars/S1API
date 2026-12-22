@@ -247,7 +247,7 @@ namespace S1API.Vehicles
         /// <returns>The wrapped game land vehicle, or <see langword="null"/> when this wrapper was created for a vehicle code that does not exist or is a deferred name lookup.</returns>
         [DirectGameAccess]
         public S1Vehicles.LandVehicle? ToS1() =>
-            S1LandVehicle;
+            this.S1LandVehicle;
 
         internal bool _isDeferredByName = false;
         internal StorageInstance? _storage;

@@ -34,7 +34,7 @@ namespace S1API.Economy
         /// <returns>The wrapped game contract.</returns>
         [DirectGameAccess]
         public S1Quests.Contract ToS1() =>
-            S1Contract;
+            this.S1Contract;
 
         internal Contract(S1Quests.Contract contract)
         {

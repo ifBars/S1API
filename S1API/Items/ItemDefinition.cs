@@ -47,7 +47,7 @@ namespace S1API.Items
         /// <returns>The wrapped game item definition.</returns>
         [DirectGameAccess]
         public S1ItemFramework.ItemDefinition ToS1() =>
-            S1ItemDefinition;
+            this.S1ItemDefinition;
 
         /// <summary>
         /// Wraps a game item definition in the most specific S1API wrapper for its type.

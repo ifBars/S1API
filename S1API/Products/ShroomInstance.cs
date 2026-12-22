@@ -36,7 +36,7 @@ namespace S1API.Products
         /// <returns>The wrapped game shroom instance.</returns>
         [DirectGameAccess]
         public new S1Product.ShroomInstance ToS1() =>
-            S1ShroomInstance;
+            this.S1ShroomInstance;
 
         /// <summary>
         /// Represents an instance of a mushroom product.

@@ -47,7 +47,7 @@ namespace S1API.Items.Ingredient
         /// <returns>The wrapped game mix ingredient definition.</returns>
         [DirectGameAccess]
         public new S1Product.PropertyItemDefinition ToS1() =>
-            S1IngredientDefinition;
+            this.S1IngredientDefinition;
 
         /// <summary>
         /// The effects this ingredient imprints when mixed.

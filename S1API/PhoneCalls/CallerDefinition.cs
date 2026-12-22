@@ -30,7 +30,7 @@ namespace S1API.PhoneCalls
         /// <returns>The wrapped game caller ID.</returns>
         [DirectGameAccess]
         public S1CallerID ToS1() =>
-            S1CallerIDEntry;
+            this.S1CallerIDEntry;
 
         /// <summary>
         /// INTERNAL: Creates a caller id entry from an in-game caller id instance.

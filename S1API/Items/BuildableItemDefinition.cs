@@ -46,7 +46,7 @@ namespace S1API.Items
         /// <returns>The wrapped game buildable item definition.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.BuildableItemDefinition ToS1() =>
-            S1BuildableItemDefinition;
+            this.S1BuildableItemDefinition;
 
         /// <summary>
         /// The sound type played when this item is built.

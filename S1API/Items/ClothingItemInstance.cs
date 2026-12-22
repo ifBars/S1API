@@ -32,7 +32,7 @@ namespace S1API.Items
         /// <returns>The wrapped game clothing instance.</returns>
         [DirectGameAccess]
         public new S1Clothing.ClothingInstance ToS1() =>
-            S1ClothingInstance;
+            this.S1ClothingInstance;
 
         /// <summary>
         /// INTERNAL: Creates a ClothingItemInstance wrapper.

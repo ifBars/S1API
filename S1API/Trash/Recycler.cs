@@ -38,7 +38,7 @@ namespace S1API.Trash
         /// <returns>The wrapped game recycler.</returns>
         [DirectGameAccess]
         public S1Recycler ToS1() =>
-            S1Recycler;
+            this.S1Recycler;
 
         internal Recycler(S1Recycler recycler)
         {

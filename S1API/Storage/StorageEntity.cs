@@ -54,7 +54,7 @@ namespace S1API.Storage
         /// <returns>The wrapped game storage entity.</returns>
         [DirectGameAccess]
         public S1Storage.StorageEntity ToS1() =>
-            S1StorageEntity;
+            this.S1StorageEntity;
 
         /// <summary>
         /// INTERNAL: Constructor for wrapping storage entities.

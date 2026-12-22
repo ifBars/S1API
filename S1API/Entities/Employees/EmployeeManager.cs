@@ -98,7 +98,7 @@ namespace S1API.Entities.Employees
         /// <returns>The wrapped game employee appearance.</returns>
         [DirectGameAccess]
         public S1Employees.EmployeeManager.EmployeeAppearance ToS1() =>
-            S1EmployeeAppearance;
+            this.S1EmployeeAppearance;
 
         /// <summary>
         /// Gets the avatar settings associated with this employee appearance.

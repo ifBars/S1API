@@ -35,7 +35,7 @@ namespace S1API.Growing
         /// <returns>The wrapped game seed definition.</returns>
         [DirectGameAccess]
         public new S1Growing.SeedDefinition ToS1() =>
-            S1SeedDefinition;
+            this.S1SeedDefinition;
 
         /// <summary>
         /// INTERNAL: Create a new wrapper around an existing SeedDefinition.

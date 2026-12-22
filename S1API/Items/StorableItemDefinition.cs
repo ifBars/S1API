@@ -47,7 +47,7 @@ namespace S1API.Items
         /// <returns>The wrapped game storable item definition.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.StorableItemDefinition ToS1() =>
-            S1StorableItemDefinition;
+            this.S1StorableItemDefinition;
 
         /// <summary>
         /// The base purchase price for this item in shops.

@@ -89,7 +89,7 @@ namespace S1API.Entities
         /// <returns>The wrapped game player.</returns>
         [DirectGameAccess]
         public S1PlayerScripts.Player ToS1() =>
-            S1Player;
+            this.S1Player;
 
         /// <summary>
         /// Gets the wrapper that tracks a game player object.

@@ -47,7 +47,7 @@ namespace S1API.Items
         /// <returns>The wrapped game additive definition.</returns>
         [DirectGameAccess]
         public new S1ItemFramework.AdditiveDefinition ToS1() =>
-            S1AdditiveDefinition;
+            this.S1AdditiveDefinition;
 
         /// <summary>
         /// Display material used for the additive (if applicable).

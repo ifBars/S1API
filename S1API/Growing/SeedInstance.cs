@@ -32,7 +32,7 @@ namespace S1API.Growing
         /// <returns>The wrapped game functional seed.</returns>
         [DirectGameAccess]
         public S1Growing.FunctionalSeed ToS1() =>
-            S1FunctionalSeed;
+            this.S1FunctionalSeed;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around the existing FunctionalSeed.

@@ -179,7 +179,7 @@ namespace S1API.Quests
         /// <returns>The wrapped game quest.</returns>
         [DirectGameAccess]
         public S1Quests.Quest ToS1() =>
-            S1Quest;
+            this.S1Quest;
 
         /// <summary>
         /// Gets the mod quest that drives a game quest.

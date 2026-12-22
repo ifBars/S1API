@@ -49,7 +49,7 @@ namespace S1API.Audio
         /// <returns>The wrapped game jukebox.</returns>
         [DirectGameAccess]
         public S1Jukebox ToS1() =>
-            S1Jukebox;
+            this.S1Jukebox;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper for a native jukebox component.

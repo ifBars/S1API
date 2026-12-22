@@ -40,7 +40,7 @@ namespace S1API.Products
         /// <returns>The wrapped game packaging definition.</returns>
         [DirectGameAccess]
         public new S1Packaging.PackagingDefinition ToS1() =>
-            S1PackagingDefinition;
+            this.S1PackagingDefinition;
 
         /// <summary>
         /// INTERNAL: Creates an instance of this packaging definition from the in-game packaging definition instance.

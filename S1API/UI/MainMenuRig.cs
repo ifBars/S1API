@@ -36,7 +36,7 @@ namespace S1API.UI
         /// <returns>The wrapped game main menu rig.</returns>
         [DirectGameAccess]
         public S1UIMainMenu.MainMenuRig ToS1() =>
-            S1MainMenuRig;
+            this.S1MainMenuRig;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game MainMenuRig instance.

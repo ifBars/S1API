@@ -40,7 +40,7 @@ namespace S1API.Growing
         /// <returns>The wrapped game shroom colony.</returns>
         [DirectGameAccess]
         public S1Growing.ShroomColony ToS1() =>
-            S1ShroomColony;
+            this.S1ShroomColony;
 
         /// <summary>
         /// INTERNAL: Create a wrapper around an existing ShroomColony.

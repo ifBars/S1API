@@ -33,7 +33,7 @@ namespace S1API.Products
         /// </returns>
         [DirectGameAccess]
         public S1Product.ShroomAppearanceSettings? ToS1() =>
-            S1AppearanceSettings;
+            this.S1AppearanceSettings;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around the game's ShroomAppearanceSettings.

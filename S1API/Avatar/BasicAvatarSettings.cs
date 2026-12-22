@@ -35,7 +35,7 @@ namespace S1API.Avatar
         /// <returns>The wrapped game basic avatar settings.</returns>
         [DirectGameAccess]
         public S1Customization.BasicAvatarSettings ToS1() =>
-            S1BasicAvatarSettings;
+            this.S1BasicAvatarSettings;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game BasicAvatarSettings instance.

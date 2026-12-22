@@ -65,7 +65,7 @@ namespace S1API.Storages
         /// <returns>The wrapped game storage entity.</returns>
         [DirectGameAccess]
         public S1Storage.StorageEntity ToS1() =>
-            S1Storage;
+            this.S1Storage;
 
         /// <summary>
         /// Creates a storage instance from the in-game storage instance.
