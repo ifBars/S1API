@@ -357,7 +357,7 @@ namespace S1API.Internal.Entities
             supplierData.DeliveryShopListings = listings;
         }
 
-        private static S1NPCFramework.NPCData? GetOriginalData(S1NPCs.NPC? npc)
+        internal static S1NPCFramework.NPCData? GetOriginalData(S1NPCs.NPC? npc)
         {
             return npc == null ? null : GetDataObject(npc)?.GetOriginalData();
         }

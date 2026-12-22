@@ -36,12 +36,58 @@ public sealed class NPCUnlockHintTests
     {
         DealerNPCData data = WithEmptyArrays(new DealerNPCData());
 
-        NpcUnlockHints.EnsurePresent(data);
+        NpcUnlockHints.EnsurePresent(data, () => null);
 
         Assert.NotNull(DealerHint(data));
         DealerNPCData copy = Assert.IsType<DealerNPCData>(data.GetDeepCopy());
         Assert.NotNull(DealerHint(copy));
         Assert.NotSame(DealerHint(data), DealerHint(copy));
+    }
+
+    // Customer.RecommendDealer shows Dealer.GetUnlockHint() for every dealer it recommends, custom ones included.
+    [Fact]
+    public void FreshDealerDataGetsACopyOfTheNativeDealerHint()
+    {
+        var data = new DealerNPCData();
+        LocalizableString nativeHint = LocalizableStrings.SetPlainText(null, "native dealer hint");
+
+        NpcUnlockHints.EnsurePresent(data, () => nativeHint);
+
+        LocalizableString? hint = DealerHint(data);
+        Assert.NotNull(hint);
+        Assert.NotSame(nativeHint, hint);
+        Assert.Equal("native dealer hint", hint!.Value);
+    }
+
+    [Fact]
+    public void FreshDealerDataFallsBackToThePlainHintWithoutANativeDealer()
+    {
+        var data = new DealerNPCData();
+
+        NpcUnlockHints.EnsurePresent(data, () => null);
+
+        LocalizableString? hint = DealerHint(data);
+        Assert.NotNull(hint);
+        Assert.Equal(LocalizableString.EMode.NonLocalized, hint!.Mode);
+        Assert.Equal(NpcUnlockHints.FallbackDealerHint, hint.Value);
+    }
+
+    [Fact]
+    public void ExistingDealerHintIsKeptWithoutLookingForANativeOne()
+    {
+        var dealer = new DealerNPCData();
+        LocalizableString dealerHint = LocalizableStrings.SetPlainText(null, "dealer hint");
+        DealerHintField.SetValue(dealer, dealerHint);
+        bool looked = false;
+
+        NpcUnlockHints.EnsurePresent(dealer, () =>
+        {
+            looked = true;
+            return null;
+        });
+
+        Assert.Same(dealerHint, DealerHint(dealer));
+        Assert.False(looked);
     }
 
     [Fact]
