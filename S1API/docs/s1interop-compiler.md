@@ -23,20 +23,22 @@ You do not install S1Interop yourself. The template pins the right version and t
 
 ## Create a project
 
-Install [S1APITemplate](https://github.com/ifBars/S1APITemplate) once:
+`dotnet new s1api` comes from [S1APITemplate](https://github.com/ifBars/S1APITemplate). Install the template once per computer, and keep its folder:
 
 ```powershell
 git clone https://github.com/ifBars/S1APITemplate
 dotnet new install .\S1APITemplate
 ```
 
-Then create a project with `--compiler` and set it up:
+Then go to the folder where you keep your mods, create a project with `--compiler` and set it up:
 
 ```powershell
 dotnet new s1api -n MyMod --compiler
 Set-Location .\MyMod
 .\setup.ps1 -Beta
 ```
+
+If one of these commands fails, see [If a command fails](quickstart.md#if-a-command-fails).
 
 The setup script finds your two game installs and prints them. If it picked the wrong ones, pass them yourself:
 

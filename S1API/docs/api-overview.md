@@ -19,6 +19,8 @@ S1API lets you support both from one codebase. How many DLLs you ship depends on
 | IL2CPP code to maintain | None | None | Yours |
 | What you ship | **One DLL** that runs on both runtimes | **Two DLLs**, one per runtime | **Two DLLs**, one per runtime |
 
+The `dotnet new s1api` commands work once you have [installed the template](quickstart.md#install-the-template).
+
 Start with S1API only. It is the simplest to build and to ship, and you can turn on the compiler later without changing your existing code.
 
 > [!NOTE]
