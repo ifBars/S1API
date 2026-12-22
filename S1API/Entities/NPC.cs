@@ -126,7 +126,7 @@ namespace S1API.Entities
     /// <see cref="Customer"/>, <see cref="Relationship"/>, <see cref="Inventory"/>, and <see cref="Movement"/>.
     /// Customer, relationship, and schedule configuration must be done in <see cref="ConfigurePrefab"/> for proper save/load behavior.
     /// </remarks>
-    public abstract class NPC : Saveable, IEntity, IHealth
+    public abstract partial class NPC : Saveable, IEntity, IHealth
     {
         private static readonly Log Logger = new Log("NPC");
         // Protected members intended to be used by modders.
@@ -2837,6 +2837,15 @@ namespace S1API.Entities
                 return;
             }
 
+            try
+            {
+                NPCConversationLifecycle.ReserveUnspawnedId(S1NPC);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"Could not give the conversation of unspawned NPC '{GetSafeNpcId()}' its own ID; saved responses may show on another contact: {ex.Message}");
+            }
+
             if (categories == null)
             {
                 Logger.Warning($"EnsureMessageConversationInstance: categories null for '{GetSafeNpcId()}'.");
@@ -3602,9 +3611,12 @@ namespace S1API.Entities
                     return (NPC?)ctor.Invoke(null);
 #endif
             }
-            catch
+            catch (System.Exception ex)
             {
-                // Swallow exceptions to avoid breaking prefab configuration when base NPCs are not yet available.
+                // Not rethrown, so prefab configuration keeps working when base NPCs are not yet available.
+                // Failing is normal before the scene loads, so this stays at debug level.
+                var cause = ex is TargetInvocationException { InnerException: { } inner } ? inner : ex;
+                Logger.Debug($"Creating the built-in NPC wrapper {npcType.Name} failed; no wrapper returned: {cause.GetType().Name}: {cause.Message}");
             }
 
             return null;
@@ -5416,6 +5428,7 @@ namespace S1API.Entities
             _dealer?.Cleanup();
             _messaging?.Cleanup();
             CleanupVehicleLifecycleHooks();
+            CleanupCombatEventHooks();
         }
 
         private void AddVehicleLifecycleHandler(

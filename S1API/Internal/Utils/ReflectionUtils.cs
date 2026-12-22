@@ -403,15 +403,19 @@ namespace S1API.Internal.Utils
         /// <summary>
         /// INTERNAL: Recursively gets fields from a class down to the object type.
         /// </summary>
+        /// <remarks>
+        /// Each type in the chain is read with <see cref="BindingFlags.DeclaredOnly"/>, so private base-class
+        /// fields are included and inherited public or protected fields are returned once, by their declaring type.
+        /// </remarks>
         /// <param name="type">The type you want to recursively search.</param>
         /// <param name="bindingFlags">The binding flags to apply during the search.</param>
-        /// <returns></returns>
+        /// <returns>Every matching field in the hierarchy, most-derived type first.</returns>
         internal static FieldInfo[] GetAllFields(Type? type, BindingFlags bindingFlags)
         {
             List<FieldInfo> fieldInfos = new List<FieldInfo>();
             while (type != null && type != typeof(object))
             {
-                fieldInfos.AddRange(type.GetFields(bindingFlags));
+                fieldInfos.AddRange(type.GetFields(bindingFlags | BindingFlags.DeclaredOnly));
                 type = type.BaseType;
             }
             return fieldInfos.ToArray();

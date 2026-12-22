@@ -289,6 +289,18 @@ namespace S1API.Entities
             && messageChainCount == 0
             && responseCount == 0;
 
+        /// <summary>
+        /// Chooses the dealer category badge text the way game 0.4.8's <c>MessagesApp.CreateConversationUI</c> does
+        /// (<c>CategoryInfo.TagLabel</c>), falling back to the first letter of the category name, then "D".
+        /// </summary>
+        internal static string ResolveCategoryBadgeLabel(string? tagLabel, string? categoryName)
+        {
+            if (!string.IsNullOrEmpty(tagLabel))
+                return tagLabel!;
+
+            return !string.IsNullOrEmpty(categoryName) ? categoryName![0].ToString() : "D";
+        }
+
         internal static bool ShouldEnsureConversationUi(bool relationshipUnlocked) =>
             relationshipUnlocked;
 
@@ -334,7 +346,8 @@ namespace S1API.Entities
                     return;
                 }
 
-                var categoryRect = entry.Find("Category") as RectTransform;
+                // GetComponent instead of an `as` cast: on IL2CPP, Find returns a Transform wrapper that never casts.
+                var categoryRect = entry.Find("Category")?.GetComponent<RectTransform>();
                 if (categoryRect == null)
                 {
                     try
@@ -344,7 +357,7 @@ namespace S1API.Entities
                             var child = entry.GetChild(i);
                             if (child.name != null && child.name.Contains("Category"))
                             {
-                                categoryRect = child as RectTransform;
+                                categoryRect = child.GetComponent<RectTransform>();
                             }
                         }
                     }
@@ -352,16 +365,18 @@ namespace S1API.Entities
                     if (categoryRect == null)
                         return;
                 }
-                var label = categoryRect.Find("Label")?.GetComponent<Text>();
+                // Game 0.4.8 draws the entry's Name and Category/Label with TextMeshPro, so look them up through
+                // UiTextUtils, which also accepts the legacy Text component.
+                var label = categoryRect.Find("Label")?.GetComponent<RectTransform>();
                 var image = categoryRect.GetComponent<Image>();
-                var nameText = entry.Find("Name")?.GetComponent<Text>();
-                if (label == null || image == null || nameText == null)
+                if (label == null || image == null
+                    || !Internal.Utils.UiTextUtils.TryGetPreferredWidth(entry.Find("Name"), out float nameWidth)
+                    || !Internal.Utils.UiTextUtils.TrySetText(label, ResolveCategoryBadgeLabel(info.TagLabel, info.Name)))
                     return;
 
-                label.text = info.Name != null && info.Name.Length > 0 ? info.Name[0].ToString() : "D";
-                LayoutRebuilder.ForceRebuildLayoutImmediate(label.rectTransform);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(label);
                 image.color = info.Color;
-                categoryRect.anchoredPosition = new Vector2(225f + nameText.preferredWidth, categoryRect.anchoredPosition.y);
+                categoryRect.anchoredPosition = new Vector2(225f + nameWidth, categoryRect.anchoredPosition.y);
                 categoryRect.gameObject.SetActive(true);
             }
             catch
