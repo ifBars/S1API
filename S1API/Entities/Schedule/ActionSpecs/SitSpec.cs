@@ -27,9 +27,8 @@ namespace S1API.Entities.Schedule
     /// use <see cref="SeatSetPath"/> to target a specific one by its full hierarchy path
     /// (e.g. "Map/Hyland Point/Region_Docks/WaterFront/OutdoorBench (1)"). Name lookups return the first match found.</para>
     ///
-    /// <para><strong>Duration:</strong> You must set <see cref="DurationMinutes"/> to a positive value.
-    /// The game's <c>NPCEvent_Sit</c> uses Duration to calculate its end time. With Duration=0 the action
-    /// has a zero-width time range and will never be matched by the schedule manager.</para>
+    /// <para><strong>Duration:</strong> <see cref="DurationMinutes"/> is in in-game minutes. If it is 0 or negative,
+    /// 60 is used.</para>
     ///
     /// <para><strong>Seat set resolution failure:</strong> If the seat set cannot be resolved, the action
     /// is disabled to prevent a NullReferenceException in <c>NPCEvent_Sit.Started()</c> which would
@@ -44,7 +43,7 @@ namespace S1API.Entities.Schedule
 
         /// <summary>
         /// Gets or sets the duration of the sit action in minutes.
-        /// If not set (0 or negative), defaults to 60 minutes. Must be positive for the action to trigger.
+        /// If not set (0 or negative), defaults to 60 minutes.
         /// </summary>
         public int DurationMinutes { get; set; }
 

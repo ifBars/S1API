@@ -22,7 +22,7 @@ namespace S1API.GameTime
         public int Time;
 
         /// <summary>
-        /// Constructs a GameDateTime from elapsed days and 24-hour time.
+        /// Constructs a GameDateTime from elapsed days and 24-hour HHMM time (e.g. 1330 for 1:30 PM).
         /// </summary>
         public GameDateTime(int elapsedDays, int time)
         {
@@ -31,7 +31,7 @@ namespace S1API.GameTime
         }
 
         /// <summary>
-        /// Constructs a GameDateTime from total minutes.
+        /// Constructs a GameDateTime from total in-game minutes (days * 1440 + minutes from midnight).
         /// </summary>
         public GameDateTime(int minSum)
         {

@@ -34,15 +34,13 @@ plan.LocationBased(destination, startTime, durationMinutes)
 
 The call to `.LocationBased(...)` returns a `LocationBasedActionSpecBuilder`. You chain modifier methods on it and close with one of the `OnArrive*()` terminals. The terminal commits the action and returns the parent `PrefabScheduleBuilder` so you can keep chaining other schedule actions.
 
-> **Note:** `startTime` uses the same **minutes-from-midnight** format as all other schedule times:
-> - `8 * 60` = 8:00 AM (480)
-> - `14 * 60` = 2:00 PM (840)
+> **Note:** `startTime` uses the same 24-hour `HHMM` format as all other [schedule times](scheduling-system.md#time-format): `800` is 8:00 AM and `1430` is 2:30 PM. It is not minutes from midnight, so `8 * 60` (480) starts at about 5 AM.
 
 ---
 
 ## Prefab Requirements
 
-Each arrive behaviour requires a matching component to be added to the NPC's prefab inside `ConfigurePrefab`. Call the appropriate `Ensure*` method before `.WithSchedule(...)`:
+Each arrive behaviour requires a matching component to be added to the NPC's prefab inside `ConfigurePrefab`. Call the matching `Ensure*` method there:
 
 | Arrive behaviour | Required `Ensure*` call |
 |---|---|
@@ -72,8 +70,8 @@ Starts a location-based action sub-builder.
 | Parameter | Type | Description |
 |---|---|---|
 | `destination` | `Vector3` | World position the NPC walks to |
-| `startTime` | `int` | Start time in minutes from midnight (e.g. `9 * 60`) |
-| `durationMinutes` | `int` | How long the NPC stays at the destination |
+| `startTime` | `int` | Start time in 24-hour `HHMM` format (e.g. `930` for 9:30 AM) |
+| `durationMinutes` | `int` | Length of the action in in-game minutes. It starts at `startTime`, so it includes the walk |
 
 ### Modifier Methods
 
@@ -83,7 +81,7 @@ All modifiers are optional and can be chained in any order before the terminal.
 Distance (world units) within which the NPC is considered to have arrived. Default: `1f`.
 
 ```csharp
-.LocationBased(spot, 8 * 60, 20)
+.LocationBased(spot, 800, 20)
     .Within(1.5f)
     .OnArriveSmokeBreak()
 ```
@@ -92,16 +90,16 @@ Distance (world units) within which the NPC is considered to have arrived. Defau
 Assigns a debug/event name to this schedule action.
 
 ```csharp
-.LocationBased(spot, 8 * 60, 20)
+.LocationBased(spot, 800, 20)
     .Named("MorningSmoke")
     .OnArriveSmokeBreak()
 ```
 
 #### `.FaceDestinationDirection(bool value = true)`
-Whether the NPC faces the destination direction while walking. Default: `true`.
+Whether the NPC turns to a fixed direction when it arrives. That direction is always world +Z and can't be changed, so pass `false` to leave the NPC facing the way it walked in. Default: `true`.
 
 #### `.WarpIfSkipped(bool value = true)`
-Whether the NPC warps to the destination if this action is skipped (e.g. when loading a save mid-action). Default: `false`.
+Whether the NPC warps to the destination if the whole action was skipped, for example by sleeping through it. If a save loads or time jumps to the middle of an action, the NPC is moved to the destination either way. Default: `false`.
 
 ---
 
@@ -117,7 +115,7 @@ The NPC walks to the destination, lights a cigarette, and smokes until the durat
 builder.EnsureSmokeBreak()
        .WithSchedule(plan =>
        {
-           plan.LocationBased(smokeSpot, 8 * 60, 15)
+           plan.LocationBased(smokeSpot, 800, 30)
                .Within(1.5f)
                .Named("MorningSmoke")
                .OnArriveSmokeBreak();
@@ -141,49 +139,46 @@ builder.EnsureSmokeBreak(debugMode: true);
 
 ### Graffiti
 
-The NPC walks to the destination, finds a spray surface, and tags it until the duration expires. The action uses the game's `GraffitiBehaviour` and awards the appropriate XP/cartel influence when complete.
+The NPC walks to the destination, takes out a spray can and sprays toward a surface, using the game's `GraffitiBehaviour`.
+
+- **The NPC sprays from the destination.** It turns to the surface but does not walk to it, so pick a destination right next to the wall.
+- **Allow at least 3 hours plus the walk.** The game picks a random length of 120 to 180 in-game minutes. If the action ends sooner, the graffiti counts as interrupted. While the cartel is hostile, an interruption gives the player 50 XP and lowers cartel influence in that region.
+
+> [!WARNING]
+> Custom NPCs currently don't leave a drawing on the wall when they finish. See [issue #532](https://github.com/ifBars/S1API/issues/532).
 
 **Prefab requirement:** `builder.EnsureGraffiti()`
 
 **Spray surface resolution — priority order:**
 
 1. `.WithSpraySurface(guid)` — exact surface by GUID (highest priority)
-2. `.WithSpraySurfaceInRegion(region)` — random available surface in the region
+2. `.WithSpraySurfaceInRegion(region)` — random available surface in the region, which can be far from the destination
 3. Nearest available surface to the destination (automatic fallback)
 
-A surface is "available" if `CanBeSprayedByNPCs == true` and `CanBeEdited(checkEditor: true) == true` (not already being edited, not already fully painted).
+A surface is "available" if `CanBeSprayedByNPCs == true` and `CanBeEdited(checkEditor: true) == true` (nobody is editing it and it has no drawing yet).
 
 ```csharp
 builder.EnsureGraffiti()
        .WithSchedule(plan =>
        {
-           // Pick any available surface in Northtown
-           plan.LocationBased(graffitiSpot, 14 * 60, 45)
-               .WithSpraySurfaceInRegion(Region.Northtown)
-               .Named("AfternoonGraffiti")
+           // Nearest available surface to the destination
+           plan.LocationBased(graffitiSpot, 1400, 240)
                .OnArriveGraffiti();
 
-           // Target a specific surface by GUID
-           var surface = GraffitiManager.FindNearestUntaggedSurface(somePos);
-           plan.LocationBased(graffitiSpot, 14 * 60, 45)
-               .WithSpraySurface(surface)
-               .OnArriveGraffiti();
-
-           // Or pass the GUID directly
-           plan.LocationBased(graffitiSpot, 14 * 60, 45)
-               .WithSpraySurface(new System.Guid("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"))
+           // A specific surface, by its GUID
+           plan.LocationBased(otherSpot, 1900, 240)
+               .WithSpraySurface(new System.Guid("94eefdfa-f52e-4a9d-9131-f6f2fd8597bd"))
                .OnArriveGraffiti();
        });
 ```
 
+To find a surface's GUID, stand next to it with a save loaded and log `GraffitiManager.FindNearestUntaggedSurface(Player.Local.Position)?.GUID`. Don't look surfaces up in `ConfigurePrefab`: the world isn't loaded yet, so none are found.
+
 **`EnsureGraffiti` options:**
 
 ```csharp
-// Default spray paint equippable (resolved from existing scene SprayPaint components)
+// The game's own spray can
 builder.EnsureGraffiti();
-
-// Explicit spray paint equippable path
-builder.EnsureGraffiti(EquippablePath.SprayPaint);
 
 // Custom mod spray paint
 builder.EnsureGraffiti(EquippablePath.Custom("MyMod/SprayPaint_AvatarEquippable"));
@@ -197,19 +192,19 @@ The NPC walks to the destination, equips a drink, and plays the drinking animati
 
 **Prefab requirement:** `builder.EnsureDrinking()`
 
-Use `.WithDrink(EquippablePath)` to specify which drink the NPC holds **for this particular schedule slot**. Each `LocationBased` action can use a different drink; the slot-specific drink overrides the prefab default at runtime.
+Use `.WithDrink(EquippablePath)` to specify which drink the NPC holds **for this particular schedule slot**. Each `LocationBased` action can use a different drink; set it on every drinking slot, because [the last drink carries over](#set-the-drink-or-item-on-every-slot).
 
 ```csharp
 builder.EnsureDrinking()
        .WithSchedule(plan =>
        {
            // Morning coffee
-           plan.LocationBased(coffeeSpot, 11 * 60, 15)
+           plan.LocationBased(coffeeSpot, 1100, 30)
                .WithDrink(EquippablePath.Coffee)
                .OnArriveDrinking();
 
            // Evening beer
-           plan.LocationBased(barSpot, 18 * 60, 30)
+           plan.LocationBased(barSpot, 1830, 60)
                .WithDrink(EquippablePath.Beer)
                .OnArriveDrinking();
        });
@@ -221,7 +216,7 @@ builder.EnsureDrinking()
 // Default drink (Beer)
 builder.EnsureDrinking();
 
-// Prefab-level default drink (used when no .WithDrink() is set on the action)
+// Starting drink, used until an action sets another one with .WithDrink()
 builder.EnsureDrinking(EquippablePath.Coffee);
 
 // Custom drink path
@@ -236,19 +231,19 @@ The NPC walks to the destination and equips any `AvatarEquippable` item for the 
 
 **Prefab requirement:** `builder.EnsureItemHolding()`
 
-Use `.WithItem(EquippablePath)` to specify which item the NPC holds **for this particular schedule slot**. Each slot can use a different item.
+Use `.WithItem(EquippablePath)` to specify which item the NPC holds **for this particular schedule slot**. Set it on every slot, because [the last item carries over](#set-the-drink-or-item-on-every-slot).
 
 ```csharp
 builder.EnsureItemHolding()
        .WithSchedule(plan =>
        {
            // Hold phone during the day
-           plan.LocationBased(phoneSpot, 9 * 60 + 30, 20)
+           plan.LocationBased(phoneSpot, 930, 30)
                .WithItem(EquippablePath.Phone_Lowered)
                .OnArriveHoldItem();
 
            // Hold flashlight at night
-           plan.LocationBased(patrolSpot, 22 * 60, 30)
+           plan.LocationBased(patrolSpot, 2200, 30)
                .WithItem(EquippablePath.Flashlight)
                .OnArriveHoldItem();
        });
@@ -260,7 +255,7 @@ builder.EnsureItemHolding()
 // Default item (Phone_Lowered)
 builder.EnsureItemHolding();
 
-// Prefab-level default (used when no .WithItem() is set on the action)
+// Starting item, used until an action sets another one with .WithItem()
 builder.EnsureItemHolding(EquippablePath.Flashlight);
 
 // Custom item path
@@ -274,7 +269,7 @@ builder.EnsureItemHolding(EquippablePath.Custom("MyMod/MyWeapon_AvatarEquippable
 Makes the NPC walk to a destination and stand there for the duration without performing any activity.
 
 ```csharp
-plan.LocationBased(destination, 12 * 60, 30)
+plan.LocationBased(destination, 1200, 30)
     .Within(1f)
     .OnArriveNone();
 ```
@@ -336,7 +331,9 @@ using S1API.Entities.Equippables;
 
 | Value | Item |
 |---|---|
-| `EquippablePath.SprayPaint` | Spray paint can |
+| `EquippablePath.Custom("Tools/SprayPaint/SprayPaint_Spray")` | Spray paint can |
+
+`EquippablePath.SprayPaint` points to an asset that isn't in the game ([issue #533](https://github.com/ifBars/S1API/issues/533)). Use the path above to hold a can. `EnsureGraffiti()` finds the can by itself.
 
 ### Custom paths
 
@@ -352,7 +349,7 @@ using S1API.Entities.Equippables;
 
 ## Complete Example
 
-The following NPC exercises all four arrive behaviours with varied parameters across a full day schedule.
+This NPC uses all four activities, plus a building stay, across one day.
 
 ```csharp
 using S1API.Entities;
@@ -369,60 +366,57 @@ public sealed class MyScheduledNPC : NPC
     protected override void ConfigurePrefab(NPCPrefabBuilder builder)
     {
         var northApartments = Building.Get<NorthApartments>();
-        Vector3 spawnPos    = new(-53.57f, 1.065f, 67.8f);
-        Vector3 smokeSpot   = new(-28.06f, 1.065f, 62.07f);
-        Vector3 phoneSpot   = new(-35f,    1.065f, 58f);
-        Vector3 coffeeSpot  = new(-42f,    1.065f, 65f);
-        Vector3 graffitiSpot = new(-50f,   1.065f, 55f);
-        Vector3 nightSpot   = new(-55f,    1.065f, 70f);
-        Vector3 barSpot     = new(-60f,    1.065f, 62f);
+        Vector3 spawnPos     = new(-53.57f, 1.065f, 67.8f);
+        Vector3 smokeSpot    = new(-28.06f, 1.065f, 62.07f);
+        Vector3 phoneSpot    = new(-35f,    1.065f, 58f);
+        Vector3 coffeeSpot   = new(-42f,    1.065f, 65f);
+        Vector3 graffitiSpot = new(-50f,    1.065f, 55f);
+        Vector3 barSpot      = new(-60f,    1.065f, 62f);
+        Vector3 nightSpot    = new(-55f,    1.065f, 70f);
 
         builder
             .WithIdentity("my_scheduled_npc", "Sam", "Actions")
             .WithSpawnPosition(spawnPos)
-            // Declare which behaviours this NPC can perform
+            // Declare which activities this NPC can perform
             .EnsureSmokeBreak()
             .EnsureGraffiti()
             .EnsureDrinking()
             .EnsureItemHolding()
             .WithSchedule(plan =>
             {
-                plan.EnsureDealSignal()
-
-                    // 08:00 — smoke break for 15 min (no extra params, nearest surface auto-selected)
-                    .LocationBased(smokeSpot, 8 * 60, 15)
+                // 08:00: smoke break
+                plan.LocationBased(smokeSpot, 800, 30)
                         .Within(1.5f)
                         .Named("MorningSmoke")
                         .OnArriveSmokeBreak()
 
-                    // 09:30 — hold phone for 20 min
-                    .LocationBased(phoneSpot, 9 * 60 + 30, 20)
+                    // 09:30: hold a phone
+                    .LocationBased(phoneSpot, 930, 30)
                         .WithItem(EquippablePath.Phone_Lowered)
                         .OnArriveHoldItem()
 
-                    // 11:00 — drink coffee for 15 min
-                    .LocationBased(coffeeSpot, 11 * 60, 15)
+                    // 11:00: drink coffee
+                    .LocationBased(coffeeSpot, 1100, 30)
                         .WithDrink(EquippablePath.Coffee)
                         .OnArriveDrinking()
 
-                    // 12:00 — lunch inside a building
-                    .StayInBuilding(northApartments, 12 * 60, 60)
+                    // 12:00: lunch inside a building
+                    .StayInBuilding(northApartments, 1200, 60)
 
-                    // 14:00 — graffiti: pick an available surface in Northtown
-                    .LocationBased(graffitiSpot, 14 * 60, 45)
-                        .WithSpraySurfaceInRegion(Region.Northtown)
+                    // 14:00: graffiti, with enough time to finish the drawing
+                    .LocationBased(graffitiSpot, 1400, 240)
                         .Named("AfternoonTag")
                         .OnArriveGraffiti()
 
-                    // 16:00 — hold flashlight for 25 min
-                    .LocationBased(nightSpot, 16 * 60, 25)
-                        .WithItem(EquippablePath.Flashlight)
-                        .OnArriveHoldItem()
-
-                    // 18:00 — drink beer for 30 min
-                    .LocationBased(barSpot, 18 * 60, 30)
+                    // 18:30: drink a beer
+                    .LocationBased(barSpot, 1830, 60)
                         .WithDrink(EquippablePath.Beer)
-                        .OnArriveDrinking();
+                        .OnArriveDrinking()
+
+                    // 20:00: hold a flashlight
+                    .LocationBased(nightSpot, 2000, 60)
+                        .WithItem(EquippablePath.Flashlight)
+                        .OnArriveHoldItem();
             });
     }
 
@@ -440,21 +434,13 @@ public sealed class MyScheduledNPC : NPC
 
 ## Best Practices
 
-### Always declare components before the schedule
+### Add the component for every activity you schedule
 
-`Ensure*` methods must be called **before** `.WithSchedule(...)`. The components are added to the NPC prefab at configuration time; the schedule actions reference them at runtime.
-
-```csharp
-// Correct
-builder.EnsureItemHolding().WithSchedule(plan => { ... });
-
-// Incorrect — HoldItem component not present when schedule runs
-builder.WithSchedule(plan => { ... }).EnsureItemHolding();
-```
+Without the matching `Ensure*` call, the NPC usually just stands at the destination. The order of `Ensure*` and `.WithSchedule(...)` inside `ConfigurePrefab` doesn't matter.
 
 ### Use `EquippablePath` instead of raw strings
 
-`EquippablePath` provides IDE autocomplete and compile-time safety. Typos in raw strings only appear as silent failures at runtime.
+`EquippablePath` provides IDE autocomplete and compile-time safety. A typo in a raw string gives no error: the NPC uses its previous item instead.
 
 ```csharp
 // Preferred
@@ -464,23 +450,22 @@ builder.WithSchedule(plan => { ... }).EnsureItemHolding();
 .WithItem("Tools/Flashlight/Flashlight_AvatarEquippable")
 ```
 
-### Graffiti surfaces are consumed
+### Graffiti surfaces can only be used once
 
-Once a `WorldSpraySurface` is fully painted, `CanBeEdited` returns `false` and it is no longer eligible for selection. If no surface is available (all painted, too close to players, etc.) the behaviour silently skips. Use `WithSpraySurfaceInRegion` rather than a hard-coded GUID to give the action the most options.
+A surface that already has a drawing is not eligible until it is cleaned. If a region has no free surface, S1API falls back to the nearest free one anywhere, then logs a warning if there are none.
 
-### Slot-level drink/item overrides the prefab default
+### Set the drink or item on every slot
 
-`EnsureDrinking(EquippablePath.Beer)` sets the prefab default. `.WithDrink(EquippablePath.Coffee)` on a specific slot overrides it **only for that action**. Subsequent actions without `.WithDrink()` revert to the prefab default.
+`.WithDrink()` and `.WithItem()` replace what the NPC uses from then on. After a slot with `.WithDrink(EquippablePath.Coffee)`, a later slot without `.WithDrink()` also uses coffee, not the drink passed to `EnsureDrinking`.
 
-### Duration vs. action overlap
+### Leave time for the walk
 
-Make sure action durations do not overlap with the next scheduled action's start time:
+The duration counts from `startTime`, not from arrival, and one in-game minute is one real second by default. An NPC that needs 20 seconds to walk there uses up 20 minutes of the action. Make the action long enough, and don't let it overlap the next one:
 
 ```csharp
-// Smoke at 08:00 for 15 min ends at 08:15
-// Phone at 09:30 starts at 09:30 — safe gap of 1h15m
-.LocationBased(smokeSpot, 8 * 60, 15).OnArriveSmokeBreak()
-.LocationBased(phoneSpot, 9 * 60 + 30, 20).OnArriveHoldItem()
+// 08:00 to 08:30, then free until 09:30
+.LocationBased(smokeSpot, 800, 30).OnArriveSmokeBreak()
+.LocationBased(phoneSpot, 930, 30).WithItem(EquippablePath.Phone_Lowered).OnArriveHoldItem()
 ```
 
 ---

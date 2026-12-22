@@ -70,12 +70,6 @@ public class MyDealerNPC : NPC
         Schedule.Enable();
     }
 
-    protected override void OnDestroyed()
-    {
-        base.OnDestroyed();
-        UnwireDealerEvents();
-    }
-
     private void WireDealerEvents()
     {
         if (Dealer == null) return;
@@ -83,15 +77,6 @@ public class MyDealerNPC : NPC
         Dealer.OnRecruited += HandleRecruited;
         Dealer.OnContractAccepted += HandleContractAccepted;
         Dealer.OnRecommended += HandleRecommended;
-    }
-
-    private void UnwireDealerEvents()
-    {
-        if (Dealer == null) return;
-
-        Dealer.OnRecruited -= HandleRecruited;
-        Dealer.OnContractAccepted -= HandleContractAccepted;
-        Dealer.OnRecommended -= HandleRecommended;
     }
 
     private void HandleRecruited()
@@ -302,12 +287,6 @@ public sealed class ProfessionalDealer : NPC
         }
     }
 
-    protected override void OnDestroyed()
-    {
-        base.OnDestroyed();
-        UnwireDealerEvents();
-    }
-
     private void WireDealerEvents()
     {
         if (Dealer == null)
@@ -328,20 +307,6 @@ public sealed class ProfessionalDealer : NPC
 
         Dealer.OnRecommended -= _dealerRecommendedHandler;
         Dealer.OnRecommended += _dealerRecommendedHandler;
-    }
-
-    private void UnwireDealerEvents()
-    {
-        if (Dealer == null) return;
-
-        if (_dealerRecruitedHandler != null)
-            Dealer.OnRecruited -= _dealerRecruitedHandler;
-
-        if (_dealerContractAcceptedHandler != null)
-            Dealer.OnContractAccepted -= _dealerContractAcceptedHandler;
-
-        if (_dealerRecommendedHandler != null)
-            Dealer.OnRecommended -= _dealerRecommendedHandler;
     }
 
     private void HandleDealerRecruited()
@@ -383,7 +348,7 @@ Without `EnsureDealSignal()`, the dealer won't be able to accept or complete con
 
 1. **Always Include EnsureDealSignal()**: Dealers need this in their schedule to function properly
 
-2. **Event Cleanup**: Unsubscribe from dealer events in `OnDestroyed()` to prevent memory leaks
+2. **Event Cleanup**: Dealer events go away with the NPC. Only static events need [unsubscribing](runtime-management.md#unsubscribing-from-events)
 
 3. **Quality Control**: Configure `AllowInsufficientQuality` and `AllowExcessQuality` based on dealer personality
    - Professional dealers should reject low quality (`AllowInsufficientQuality(false)`)

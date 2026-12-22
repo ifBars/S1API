@@ -4,14 +4,22 @@ Create a small Schedule One mod with S1API, subscribe to a lifecycle event, and 
 
 ## Create a mod project
 
-The fastest path is [S1APITemplate](https://github.com/ifBars/S1APITemplate). Clone it and install it as a `dotnet new` template:
+The fastest path is [S1APITemplate](https://github.com/ifBars/S1APITemplate). You need [Git](https://git-scm.com/downloads) and the [.NET SDK](https://dotnet.microsoft.com/download), version 8 or later.
+
+### Install the template
+
+`dotnet new s1api` is not built into .NET. It works after you install the template, which you do once per computer:
 
 ```powershell
 git clone https://github.com/ifBars/S1APITemplate
 dotnet new install .\S1APITemplate
 ```
 
-Then create a project and let the setup script find your game installs:
+Keep the `S1APITemplate` folder, because `dotnet new` reads the template from it.
+
+### Create the project
+
+Go to the folder where you keep your mods. Then create a project and let its setup script find your game installs:
 
 ```powershell
 dotnet new s1api -n MyMod
@@ -25,6 +33,25 @@ This project uses S1API only and builds **one DLL that runs on both Mono and IL2
 > If you already know that your mod needs the game's own `ScheduleOne` types, add `--compiler` to `dotnet new s1api`. That project builds two DLLs from one source with the S1Interop compiler. [Cross-Compatibility](api-overview.md#pick-an-approach) compares the approaches, and you can switch later.
 
 To build against an S1API beta, run `.\setup.ps1 -Beta` instead of `.\setup.ps1`.
+
+### If a command fails
+
+| Message | What to do |
+| --- | --- |
+| "No templates or subcommands found matching: 's1api'" | The template isn't installed. [Install it](#install-the-template), then try again. Searching NuGet, as the message suggests, won't find it. |
+| "'--compiler' is not a valid option" | Your template is too old. Update it as shown below. |
+| `git` or `dotnet` is "not recognized" | Install Git or the .NET SDK, then open a new terminal. |
+| "running scripts is disabled on this system" | Windows blocks PowerShell scripts by default. Run `powershell -ExecutionPolicy Bypass -File .\setup.ps1`, with any options such as `-Beta` at the end. |
+| "Could not find a Schedule I install" | Run the setup script with `-MonoPath "<mono-install>"` and `-Il2CppPath "<il2cpp-install>"`. One of them is enough unless you use `--compiler`. |
+
+To update the template, run this in the folder that contains `S1APITemplate`. Projects you already created don't change:
+
+```powershell
+git -C .\S1APITemplate pull
+dotnet new install .\S1APITemplate --force
+```
+
+### Without the template
 
 For a manual project, reference `S1API.Forked` and your mod loader packages:
 

@@ -17,6 +17,11 @@ The scheduling system allows NPCs to follow complex daily routines, including mo
 NPCs can follow complex schedules using the scheduling system. Schedules are defined in `ConfigurePrefab` and can include various actions:
 
 ```csharp
+using S1API.Entities;
+using S1API.Map;
+using S1API.Map.Buildings; // Building identifiers such as NorthApartments
+using UnityEngine;
+
 protected override void ConfigurePrefab(NPCPrefabBuilder builder)
 {
     builder.WithSchedule(plan => {
@@ -24,7 +29,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
         plan.WalkTo(new Vector3(10, 0, 10), 900, faceDestinationDir: true);
         
         // Stay in building from 10:00 AM for 60 minutes (preferred wrapper method)
-        plan.StayInBuilding(Building.Get<Buildings.NorthApartments>(), 1000, 60);
+        plan.StayInBuilding(Building.Get<NorthApartments>(), 1000, 60);
         
         // Use vending machine at 2:00 PM
         plan.UseVendingMachine(1400);
@@ -60,6 +65,15 @@ All schedule times use 24-hour integer format:
 - `1800` = 6:00 PM
 - `2359` = 11:59 PM
 
+The last two digits are minutes, so they go up to `59`: use `1030`, not `1050`, for half past ten. Don't add or subtract these values directly. `TimeManager.GetMinutesFrom24HourTime(...)` and `TimeManager.Get24HourTimeFromMinutes(...)` convert to and from minutes.
+
+Durations are different: they are plain in-game minutes, so `90` is an hour and a half.
+
+How the game clock works:
+- One in-game minute is one real second by default, and a full day is 24 real minutes.
+- The clock stops at 4:00 AM until the player sleeps. Sleeping always ends at 7:00 AM, so an action that falls entirely between `400` and `700` doesn't run in normal play.
+- The day counter goes up at midnight, or on waking if the player slept through midnight.
+
 ## Available Schedule Actions
 
 The scheduling system provides both convenient wrapper methods and the flexible `.Add()` method for custom specifications. **Prefer the wrapper methods for common actions** as they provide better type safety and cleaner code.
@@ -75,9 +89,9 @@ plan.WalkTo(destination, startTime, faceDestinationDir, within, warpIfSkipped, n
 **Parameters:**
 - `destination`: Vector3 world position
 - `startTime`: Time to start walking (24h format)
-- `faceDestinationDir`: Whether to face the destination (default: true)
+- `faceDestinationDir`: Whether to turn to the destination marker's direction on arrival (default: true)
 - `within`: Distance threshold for arrival (default: 1f)
-- `warpIfSkipped`: Whether to warp if time is missed (default: false)
+- `warpIfSkipped`: Whether to warp there if the whole action was skipped, for example by sleeping (default: false)
 - `name`: Optional name for the action
 
 **Example:**
@@ -103,7 +117,7 @@ plan.StayInBuilding(building, startTime, durationMinutes, doorIndex, name);
 **Examples:**
 ```csharp
 // Using strongly-typed building identifier (preferred)
-plan.StayInBuilding(Building.Get<Buildings.NorthApartments>(), 900, 480);
+plan.StayInBuilding(Building.Get<NorthApartments>(), 900, 480);
 
 // Using name-based lookup
 plan.StayInBuilding(Building.GetByName("North apartments"), 900, 480);
@@ -127,7 +141,7 @@ plan.DriveToCarPark(parkingLot, vehicle, startTime, alignment, overrideParkingTy
 
 **Example:**
 ```csharp
-var parkingLot = ParkingLots.GetByGUID("parking-lot-guid");
+var parkingLot = ParkingLotRegistry.GetByGUID("parking-lot-guid");
 var vehicle = VehicleRegistry.GetByGUID("vehicle-guid");
 plan.DriveToCarPark(parkingLot, vehicle, 1700, ParkingAlignment.FrontToKerb);
 ```
@@ -174,9 +188,9 @@ plan.LocationDialogue(destination, startTime, faceDestinationDir, within, warpIf
 **Parameters:**
 - `destination`: Vector3 location for dialogue
 - `startTime`: Time to start the dialogue (24h format)
-- `faceDestinationDir`: Whether to face the destination (default: true)
+- `faceDestinationDir`: Whether to turn to the destination marker's direction on arrival (default: true)
 - `within`: Distance threshold for arrival (default: 1f)
-- `warpIfSkipped`: Whether to warp if time is missed (default: false)
+- `warpIfSkipped`: Whether to warp there if the whole action was skipped, for example by sleeping (default: false)
 - `greetingOverrideToEnable`: Greeting override ID to enable (default: -1)
 - `choiceToEnable`: Choice ID to enable (default: -1)
 - `name`: Optional name for the action
@@ -230,12 +244,12 @@ plan.LocationBased(destination, startTime, durationMinutes)
 **Behaviour-specific parameters (chain before the terminal):**
 
 ```csharp
-// Graffiti — pick a surface in a region
+// Graffiti — pick a random surface in a region (may be far from the NPC)
 .WithSpraySurfaceInRegion(Region.Northtown)
 
 // Graffiti — target a specific surface
 .WithSpraySurface(mySurface)           // SpraySurface object
-.WithSpraySurface(new Guid("..."))     // by GUID
+.WithSpraySurface(surfaceGuid)         // by GUID
 
 // Drinking — override the drink equippable for this slot
 .WithDrink(EquippablePath.Coffee)
@@ -271,7 +285,7 @@ plan.SitAtSeatSet(null, 1650, durationMinutes: 130,
 **Parameters:**
 - `seatSetName`: GameObject name of the `AvatarSeatSet`. Can be `null` if `seatSetPath` is provided.
 - `startTime`: Time to begin the seating action (24h HHMM format)
-- `durationMinutes`: How long the NPC sits in minutes (default: 60). **Must be positive** — with duration 0 the action will never trigger.
+- `durationMinutes`: How long the NPC sits in minutes (default: 60). 0 or a negative value also uses 60.
 - `warpIfSkipped`: Whether to warp the NPC to the seat if the action is skipped (default: false)
 - `name`: Optional action name; defaults to "Sit"
 - `seatSetPath`: Optional full hierarchy path to the seat set GameObject (e.g. `"Map/Hyland Point/Region_Docks/WaterFront/OutdoorBench (1)"`). Use this when multiple seat sets share the same name.
@@ -305,7 +319,7 @@ Remain inside a building for a duration (use wrapper method when possible):
 
 ```csharp
 // Preferred: Use wrapper method
-plan.StayInBuilding(Building.Get<Buildings.NorthApartments>(), 1000, 60);
+plan.StayInBuilding(Building.Get<NorthApartments>(), 1000, 60);
 
 // Advanced: Use spec for complex requirements
 plan.Add(new StayInBuildingSpec { 
@@ -324,7 +338,7 @@ plan.Add(new StayInBuildingSpec {
 - `DoorIndex`: Which door to use (optional)
 - `Name`: Optional name for the action
 - Use the building registry (`docs/building-registry.md`) to discover building names and resolve door indices
-- Prefer strongly-typed identifiers: `plan.StayInBuilding(Building.Get<Buildings.NorthApartments>(), 900);`
+- Prefer strongly-typed identifiers: `plan.StayInBuilding(Building.Get<NorthApartments>(), 900);`
 
 ### UseVendingMachineSpec
 
@@ -375,9 +389,9 @@ plan.Add(new LocationDialogueSpec {
 **Properties:**
 - `Destination`: Vector3 location for dialogue
 - `StartTime`: Time to start the dialogue
-- `FaceDestinationDirection`: Whether to face the destination
+- `FaceDestinationDirection`: Whether to turn to the destination marker's direction on arrival
 - `Within`: Distance threshold for arrival
-- `WarpIfSkipped`: Whether to warp if time is missed
+- `WarpIfSkipped`: Whether to warp there if the whole action was skipped, for example by sleeping
 - `GreetingOverrideToEnable`: Greeting override ID to enable
 - `ChoiceToEnable`: Choice ID to enable
 - `Name`: Optional name for the action
@@ -414,7 +428,7 @@ plan.Add(new SitSpec {
 
 **Properties:**
 - `StartTime`: Time to begin the action (24h HHMM format)
-- `DurationMinutes`: How long the NPC sits in minutes. **Must be positive** — with duration 0 the action has a zero-width time range and will never be matched by the schedule manager. Defaults to 60 if not set.
+- `DurationMinutes`: How long the NPC sits in minutes. Defaults to 60 if not set, or if it is 0 or negative.
 - `SeatSetName`: GameObject name of the target `AvatarSeatSet` (case-insensitive, returns first match)
 - `SeatSetPath`: Full hierarchy path to the seat set (e.g. `"Map/Hyland Point/Region_Docks/WaterFront/OutdoorBench (1)"`). Use when multiple seat sets share the same name. Supports suffix matching.
 - `SeatSetReference`: Direct Unity object reference — can be an `AvatarSeatSet`, `GameObject`, or any `Component` in the seat set hierarchy
@@ -432,7 +446,7 @@ Drive to a car park and park a vehicle (use wrapper method when possible):
 
 ```csharp
 // Preferred: Use wrapper method with wrapper objects
-var parkingLot = ParkingLots.GetByGUID("parking-lot-guid");
+var parkingLot = ParkingLotRegistry.GetByGUID("parking-lot-guid");
 var vehicle = VehicleRegistry.GetByGUID("vehicle-guid");
 plan.DriveToCarPark(parkingLot, vehicle, 1700, ParkingAlignment.FrontToKerb, true, "ParkCar");
 
@@ -474,7 +488,6 @@ protected override void OnCreated()
     
     // Enable schedule system
     Schedule.Enable();
-    Schedule.InitializeActions();
 }
 ```
 
@@ -493,23 +506,37 @@ Schedule.Disable();
 Schedule.SetCurfewMode(true);
 ```
 
-### Schedule Events
+### Reacting to Schedule Changes
 
-Subscribe to schedule events:
+There are no events for the start or end of an action. To react to one, check the active action at an interval, for example every in-game hour:
 
 ```csharp
+private string _lastAction = "";
+
 protected override void OnCreated()
 {
     base.OnCreated();
     
-    // Subscribe to schedule events
-    Schedule.OnActionStarted += (actionName) => {
-        Debug.Log($"Started action: {actionName}");
-    };
+    // TimeManager is in S1API.GameTime, GameLifecycle in S1API.Lifecycle
+    TimeManager.OnHourPass += CheckAction;
+    GameLifecycle.OnPreSceneChange += StopChecking;
+}
+
+// TimeManager keeps its subscribers when the player leaves the save
+private void StopChecking()
+{
+    TimeManager.OnHourPass -= CheckAction;
+    GameLifecycle.OnPreSceneChange -= StopChecking;
+}
+
+private void CheckAction()
+{
+    string action = Schedule.GetActiveActionName();
+    if (action == _lastAction)
+        return;
     
-    Schedule.OnActionCompleted += (actionName) => {
-        Debug.Log($"Completed action: {actionName}");
-    };
+    _lastAction = action;
+    Debug.Log($"Current action: {action}");
 }
 ```
 
@@ -526,7 +553,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
     builder.WithSchedule(plan => {
         // Morning routine
         plan.WalkTo(workPos, 800); // 8:00 AM - Go to work
-        plan.StayInBuilding(Building.Get<Buildings.NorthApartments>(), 900, 480); // 8 hours
+        plan.StayInBuilding(Building.Get<NorthApartments>(), 900, 480); // 8 hours
         
         // Evening routine
         plan.WalkTo(homePos, 1800); // 6:00 PM - Go home
@@ -543,7 +570,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
     Vector3 homePos = new Vector3(-53.5701f, 1.065f, 67.7955f);
     Vector3 workPos = new Vector3(-28.060f, 1.065f, 62.070f);
     Vector3 parkPos = new Vector3(-40.0f, 1.065f, 50.0f);
-    var northApts = Building.Get<Buildings.NorthApartments>();
+    var northApts = Building.Get<NorthApartments>();
     
     builder.WithSchedule(plan => {
         // Morning
@@ -574,7 +601,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
 {
     Vector3 homePos = new Vector3(-53.5701f, 1.065f, 67.7955f);
     Vector3 shopPos = new Vector3(-28.060f, 1.065f, 62.070f);
-    var northApts = Building.Get<Buildings.NorthApartments>();
+    var northApts = Building.Get<NorthApartments>();
     
     builder.WithSchedule(plan => {
         // Enable customer behavior
@@ -600,7 +627,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
 
 - **Configure schedules in `ConfigurePrefab`** - required for save/load compatibility
 - **Prefer wrapper methods** over `.Add()` for common actions (better type safety and cleaner code)
-- **Use strongly-typed building identifiers** like `Building.Get<Buildings.NorthApartments>()`
+- **Use strongly-typed building identifiers** like `Building.Get<NorthApartments>()`
 - **Use wrapper objects** when available (see `docs/building-registry.md`)
 - **Use meaningful action names** for debugging and events
 - **Test schedule timing** to ensure actions don't overlap
@@ -612,7 +639,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
 - **Don't modify schedules at runtime** (except through proper APIs)
 - **Don't use invalid building names** or GUIDs
 - **Don't create overlapping actions** at the same time
-- **Don't forget to call `Schedule.Enable()`** and `Schedule.InitializeActions()`
+- **Don't forget to call `Schedule.Enable()`** in `OnCreated`
 - **Don't use `.Add()` with specs when wrapper methods are available** - reserve for complex scenarios
 
 ### Error Handling
@@ -627,7 +654,7 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
         builder.WithSchedule(plan => {
             // Schedule configuration using wrapper methods
             plan.WalkTo(new Vector3(0, 0, 0), 900);
-            plan.StayInBuilding(Building.Get<Buildings.NorthApartments>(), 1000, 60);
+            plan.StayInBuilding(Building.Get<NorthApartments>(), 1000, 60);
             plan.EnsureDealSignal();
         });
     }

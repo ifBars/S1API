@@ -89,9 +89,9 @@ namespace S1API.Entities.Schedule
         internal Type? BuildingIdentifierType { get; set; }
         
         /// <summary>
-        /// Gets or sets the time when this action should start, in minutes from midnight.
+        /// Gets or sets the time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).
         /// </summary>
-        /// <value>The start time in minutes (0-1439 for a 24-hour day).</value>
+        /// <value>The start time as HHMM (0-2359).</value>
         public int StartTime { get; set; }
         
         /// <summary>

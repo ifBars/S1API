@@ -34,9 +34,9 @@ namespace S1API.Entities.Schedule
     {
         private static readonly Log Logger = new Log("UseSlotMachineSpec");
         /// <summary>
-        /// Gets or sets the time when this action should start, in minutes from midnight.
+        /// Gets or sets the time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).
         /// </summary>
-        /// <value>The start time in minutes (0-1439 for a 24-hour day).</value>
+        /// <value>The start time as HHMM (0-2359).</value>
         public int StartTime { get; set; }
         
         /// <summary>
@@ -79,9 +79,9 @@ namespace S1API.Entities.Schedule
         public int SpinCount { get; set; } = 1;
         
         /// <summary>
-        /// Gets or sets the end time in minutes from midnight when using time-based session modes.
+        /// Gets or sets the end time, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM), when using time-based session modes.
         /// </summary>
-        /// <value>The end time in minutes (0-1439 for a 24-hour day). Default is 0.</value>
+        /// <value>The end time as HHMM (0-2359). Default is 0.</value>
         /// <remarks>
         /// Used with <see cref="GamblingSessionMode.UntilTime"/> and <see cref="GamblingSessionMode.UntilTimeOrBroke"/>.
         /// </remarks>

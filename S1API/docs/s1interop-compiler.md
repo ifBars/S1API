@@ -23,20 +23,22 @@ You do not install S1Interop yourself. The template pins the right version and t
 
 ## Create a project
 
-Install [S1APITemplate](https://github.com/ifBars/S1APITemplate) once:
+`dotnet new s1api` comes from [S1APITemplate](https://github.com/ifBars/S1APITemplate). Install the template once per computer, and keep its folder:
 
 ```powershell
 git clone https://github.com/ifBars/S1APITemplate
 dotnet new install .\S1APITemplate
 ```
 
-Then create a project with `--compiler` and set it up:
+Then go to the folder where you keep your mods, create a project with `--compiler` and set it up:
 
 ```powershell
 dotnet new s1api -n MyMod --compiler
 Set-Location .\MyMod
 .\setup.ps1 -Beta
 ```
+
+If one of these commands fails, see [If a command fails](quickstart.md#if-a-command-fails).
 
 The setup script finds your two game installs and prints them. If it picked the wrong ones, pass them yourself:
 
@@ -157,22 +159,69 @@ Your editor completes the Mono game API. To see how the game uses a member, open
 
 ## Move an existing mod
 
-### From a `CrossCompat` template project
+The compiler needs files from [S1APITemplate](https://github.com/ifBars/S1APITemplate): a `.csproj` that runs it, the `.s1interop` and `.config` folders, and the `setup.ps1` script. How you get them depends on your project.
 
-Your code does not change. Set this in the `.csproj`, run `.\setup.ps1 -Beta -Force`, and build the `.csproj` with `-c DualRuntime`:
+Open your project folder and look for `setup.ps1`:
 
-```xml
-<UseS1InteropCompiler>true</UseS1InteropCompiler>
-```
+| What you find | What to do |
+| --- | --- |
+| A `setup.ps1` with `$Beta` in its `param(...)` list at the top | Your project already has everything. [Turn the compiler on](#turn-the-compiler-on). |
+| A `setup.ps1` without `$Beta` | Your project comes from an older template. [Move your code into a new project](#move-your-code-into-a-new-project). |
+| No `setup.ps1` | Your project didn't come from the template. [Move your code into a new project](#move-your-code-into-a-new-project). |
 
-If the project came from an older template without that property, follow the next section.
+### Turn the compiler on
 
-### From any other project
+1. In your `.csproj`, change `UseS1InteropCompiler` to `true`:
 
-1. Create a new project with `--compiler` and delete its `Core.cs` and `Utils` folder.
-2. Copy your source files and embedded resources into it. Leave out `bin`, `obj` and old build scripts.
-3. Add your third-party references. The game, Unity, MelonLoader and Harmony are already referenced.
-4. Build with `DualRuntime`.
+   ```xml
+   <UseS1InteropCompiler>true</UseS1InteropCompiler>
+   ```
+
+2. Run the setup script again. `-Force` lets it replace the `local.build.props` file it wrote the first time:
+
+   ```powershell
+   .\setup.ps1 -Beta -Force
+   ```
+
+3. Build the project file instead of the solution, which doesn't list `DualRuntime`:
+
+   ```powershell
+   dotnet build .\MyMod.csproj -c DualRuntime
+   ```
+
+Your code does not change.
+
+### Move your code into a new project
+
+Your old project stays as it is, so you can go back to it.
+
+1. Get the current template. If you never installed it, do that as shown in [Create a project](#create-a-project). If you did, update your copy from the folder that contains it:
+
+   ```powershell
+   git -C .\S1APITemplate pull
+   dotnet new install .\S1APITemplate --force
+   ```
+
+2. Create a project with your mod's name in a new, empty location. `--compiler` is the template's option that turns the compiler on:
+
+   ```powershell
+   dotnet new s1api -n MyMod --compiler
+   Set-Location .\MyMod
+   .\setup.ps1 -Beta
+   ```
+
+3. In the **new** project, delete `Core.cs` and the `Utils` folder. They are the template's example mod, and your own code replaces them.
+4. Copy your source files and embedded resources from the old project into the new one. Don't copy `bin`, `obj`, or the old `.csproj`, `.sln`, `setup.ps1` and `local.build.props`.
+5. In the new `.csproj`, add your embedded resources and third-party references. The game, Unity, MelonLoader, Harmony and S1API are already referenced.
+6. Build it:
+
+   ```powershell
+   dotnet build .\MyMod.csproj -c DualRuntime
+   ```
+
+If the build reports `CS0579` (duplicate attribute), your old project has an `AssemblyInfo.cs`. Keep its `Melon...` lines and delete the `Assembly...` ones.
+
+### Code with `#if MONO` or `#if IL2CPP`
 
 **The compiler uses your Mono code for both runtimes.** Inside `#if MONO` / `#else` blocks it takes the `MONO` side, and it skips `#if IL2CPP` blocks. If an IL2CPP block contains a feature the Mono side lacks, move that feature into the shared code. You can then delete the IL2CPP blocks.
 

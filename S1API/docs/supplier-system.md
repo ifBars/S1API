@@ -121,12 +121,6 @@ protected override void OnCreated()
     Supplier.OnDeadDropReady += HandleDeadDropReady;
 }
 
-protected override void OnDestroyed()
-{
-    Supplier.OnDeadDropReady -= HandleDeadDropReady;
-    base.OnDestroyed();
-}
-
 private void HandleDeadDropReady()
 {
     SendTextMessage("Your order is ready.");

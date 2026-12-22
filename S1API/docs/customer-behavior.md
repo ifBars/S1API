@@ -204,20 +204,21 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Subscribe to customer events
-    Customer.OnUnlocked(() => {
+    Customer.OnUnlocked += () => {
         Debug.Log("Customer unlocked!");
         SendTextMessage("Hey, I'm looking for some products...");
-    });
+    };
     
-    Customer.OnDealCompleted(() => {
+    Customer.OnDealCompleted += () => {
         Debug.Log("Deal completed with customer!");
         SendTextMessage("Thanks for the business!");
-    });
+    };
     
-    Customer.OnContractAssigned((payment, quantity, startTime, endTime) => {
+    Customer.OnContractAssigned += (payment, quantity, startTime, endTime) => {
         Debug.Log($"Contract: ${payment} for {quantity} items between {startTime}-{endTime}");
-        SendTextMessage($"I need {quantity} items by {endTime}. Can you help?");
-    });
+        // startTime and endTime are 24-hour HHMM values, such as 1800 for 6:00 PM
+        SendTextMessage($"I need {quantity} items by {endTime / 100:00}:{endTime % 100:00}. Can you help?");
+    };
 }
 ```
 
@@ -225,9 +226,7 @@ protected override void OnCreated()
 
 - **OnUnlocked**: Customer becomes available for deals
 - **OnDealCompleted**: A deal has been completed
-- **OnContractAssigned**: A contract has been assigned
-- **OnProductRequested**: Customer requests a specific product
-- **OnDeliveryRequested**: Customer requests delivery
+- **OnContractAssigned**: A contract has been assigned. Passes the payment, the total quantity, and the start and end of the delivery window as 24-hour `HHMM` values.
 
 ## Runtime Customer Management
 
@@ -252,14 +251,11 @@ protected override void OnCreated()
 Check customer state:
 
 ```csharp
-// Check if customer is unlocked
-bool isUnlocked = Customer.IsUnlocked;
+// Check if this NPC is a customer
+bool isCustomer = Customer.IsCustomer;
 
-// Check if customer is awaiting delivery
-bool awaitingDelivery = Customer.IsAwaitingDelivery;
-
-// Get customer's current contract
-var contract = Customer.CurrentContract;
+// Check if the customer is unlocked
+bool isUnlocked = Relationship.IsUnlocked;
 ```
 
 ## Customer Examples
@@ -346,24 +342,23 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Set up customer events
-    Customer.OnUnlocked(() => {
+    Customer.OnUnlocked += () => {
         SendTextMessage("Hey, I heard you have some products. Can we talk?");
         Relationship.Add(0.5f); // Increase relationship
-    });
+    };
     
-    Customer.OnDealCompleted(() => {
+    Customer.OnDealCompleted += () => {
         SendTextMessage("Great doing business with you!");
         Relationship.Add(1.0f); // Increase relationship more
-    });
+    };
     
-    Customer.OnContractAssigned((payment, quantity, startTime, endTime) => {
-        var timeLeft = endTime - startTime;
-        SendTextMessage($"I need {quantity} items in {timeLeft} hours. ${payment} if you can deliver.");
-    });
-    
-    Customer.OnProductRequested((productType, quantity) => {
-        SendTextMessage($"Do you have any {productType}? I need {quantity}.");
-    });
+    Customer.OnContractAssigned += (payment, quantity, startTime, endTime) => {
+        // Convert the HHMM values to minutes before subtracting. A window can also end after midnight.
+        int minutes = TimeManager.GetMinutesFrom24HourTime(endTime) - TimeManager.GetMinutesFrom24HourTime(startTime);
+        if (minutes < 0)
+            minutes += 1440;
+        SendTextMessage($"I need {quantity} items within a {minutes / 60f:0.#} hour window. ${payment} if you can deliver.");
+    };
 }
 ```
 

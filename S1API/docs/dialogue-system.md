@@ -333,11 +333,11 @@ Navigate based on game state:
 
 ```csharp
 Dialogue.OnChoiceSelected("CHECK_INVENTORY", () => {
-    var hasItem = Inventory.HasItem("SpecialItem");
-    if (hasItem) {
-        Dialogue.JumpTo("QuestDialogue", "HAS_ITEM");
+    // Check whether this NPC has room for the item
+    if (Inventory.CanItemFit("ogkush")) {
+        Dialogue.JumpTo("QuestDialogue", "HAS_ROOM");
     } else {
-        Dialogue.JumpTo("QuestDialogue", "NO_ITEM");
+        Dialogue.JumpTo("QuestDialogue", "NO_ROOM");
     }
 });
 ```
@@ -363,7 +363,7 @@ Dialogue.OnChoiceSelected("LEAVE", () => {
 
 // When any interaction handled by this NPC ends
 Dialogue.OnDialogueEnded(() => {
-    Quest.Advance("talked-to-shopkeeper");
+    Debug.Log("Conversation ended");
 });
 
 // Enable or disable a controller-level choice by its destination container
@@ -487,15 +487,16 @@ Dialogue.OnChoiceSelected("CHECK_STATUS", () => {
 
 ### Dynamic Text
 
-Use dynamic text based on game state:
+Node text is fixed when the container is built. To show current game state, build the container again when a conversation starts:
 
 ```csharp
-Dialogue.BuildAndRegisterContainer("DynamicDialogue", c => {
-    c.AddNode("ENTRY", () => {
-        var cash = Money.GetCashBalance();
-        return $"You have ${cash:F2}. What would you like to do?";
-    }, ch => {
-        ch.Add("SPEND", "Spend money", "SPEND_MENU");
+Dialogue.OnConversationStart(() => {
+    float cash = Money.GetCashBalance();
+    Dialogue.BuildAndRegisterContainer("DynamicDialogue", c => {
+        c.AddNode("ENTRY", $"You have ${cash:F2}. What would you like to do?", ch => {
+            ch.Add("SPEND", "Spend money", "SPEND_MENU");
+        });
+        c.AddNode("SPEND_MENU", "Take a look.");
     });
 });
 ```

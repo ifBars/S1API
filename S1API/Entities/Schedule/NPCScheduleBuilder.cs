@@ -30,9 +30,9 @@ namespace S1API.Entities.Schedule
         /// Adds a walk-to action that moves the NPC to a specific world position at the given start time.
         /// </summary>
         /// <param name="destination">The world position where the NPC should walk to.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).
         /// <strong>Avoid using 0</strong> to prevent sort comparison issues.</param>
-        /// <param name="faceDestinationDir">Whether the NPC should face the destination direction when walking. Default is <c>true</c>.</param>
+        /// <param name="faceDestinationDir">Whether the NPC should turn to the destination marker's forward direction on arrival. Default is <c>true</c>.</param>
         /// <param name="within">The distance threshold within which the NPC is considered to have arrived. Default is 1.0f.</param>
         /// <param name="warpIfSkipped">Whether the NPC should be warped to the destination if the action is skipped. Default is <c>false</c>.</param>
         /// <param name="forward">The optional forward direction vector for the destination marker. If <c>null</c>, the direction will be calculated from the NPC's position to the destination.</param>
@@ -57,7 +57,7 @@ namespace S1API.Entities.Schedule
         /// </summary>
         /// <param name="seatSetName">The GameObject name of the <c>AvatarSeatSet</c> to use. Can be <c>null</c> if <paramref name="seatSetPath"/> is provided.</param>
         /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
-        /// <param name="durationMinutes">Duration of the sit action in minutes. Defaults to 60. Must be positive for the action to trigger.</param>
+        /// <param name="durationMinutes">Duration of the sit action in in-game minutes. Defaults to 60, which is also used for 0 or a negative value.</param>
         /// <param name="warpIfSkipped">Whether the NPC should be warped to the seat if the action is skipped. Default is <c>false</c>.</param>
         /// <param name="name">Optional custom name for this action; defaults to "Sit".</param>
         /// <param name="seatSetPath">Optional full hierarchy path to the seat set GameObject (e.g. "Map/Hyland Point/Region_Docks/WaterFront/OutdoorBench (1)"). Use this when multiple seat sets share the same name to target a specific one.</param>
@@ -130,7 +130,7 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds a vending machine usage action at the specified time.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="machineGUID">Optional GUID of a specific vending machine to use; if null, the nearest reachable machine will be used.</param>
         /// <param name="name">Optional custom name for this action; defaults to "UseVending".</param>
         /// <returns>This builder instance for method chaining.</returns>
@@ -147,7 +147,7 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds a slot machine usage action at the specified time.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="machinePosition">The world position of the slot machine to use.</param>
         /// <param name="betAmount">The amount to bet in dollars (default: 10).</param>
         /// <param name="sessionMode">The gambling session mode (default: single spin).</param>
@@ -182,7 +182,7 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds a slot machine usage action that plays multiple spins.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="machinePosition">The world position of the slot machine to use.</param>
         /// <param name="spinCount">The number of spins to play.</param>
         /// <param name="betAmount">The amount to bet per spin in dollars (default: 10).</param>
@@ -220,8 +220,8 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds a slot machine usage action that plays until a specific time.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
-        /// <param name="endTime">The time when gambling should stop, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
+        /// <param name="endTime">The time when gambling should stop, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="machinePosition">The world position of the slot machine to use.</param>
         /// <param name="betAmount">The amount to bet per spin in dollars (default: 10).</param>
         /// <param name="timeBetweenSpins">Time to wait between spins in seconds (default: 10.0).</param>
@@ -265,7 +265,7 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds a slot machine usage action that plays until the NPC runs out of cash.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="machinePosition">The world position of the slot machine to use.</param>
         /// <param name="betAmount">The amount to bet per spin in dollars (default: 10).</param>
         /// <param name="timeBetweenSpins">Time to wait between spins in seconds (default: 10.0).</param>
@@ -301,7 +301,7 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds an ATM usage action at the specified time.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="atmGUID">Optional GUID of a specific ATM to use; if null, the ATM should be resolved by gameplay systems.</param>
         /// <param name="name">Optional custom name for this action; defaults to "UseATM".</param>
         /// <returns>This builder instance for method chaining.</returns>
@@ -319,8 +319,8 @@ namespace S1API.Entities.Schedule
         /// Adds a location-dialogue action that moves to a destination and enables dialogue.
         /// </summary>
         /// <param name="destination">The world position where the NPC should walk to.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
-        /// <param name="faceDestinationDir">Whether the NPC should face the destination direction when walking. Default is <c>true</c>.</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
+        /// <param name="faceDestinationDir">Whether the NPC should turn to the destination marker's forward direction on arrival. Default is <c>true</c>.</param>
         /// <param name="within">The distance threshold (in world units) within which the NPC is considered to have arrived. Default is 1.0f.</param>
         /// <param name="warpIfSkipped">Whether to warp the NPC to the destination if the action is skipped. Default is <c>false</c>.</param>
         /// <param name="greetingOverrideToEnable">Greeting override index to enable upon arrival; use -1 to disable. Default is -1.</param>
@@ -353,7 +353,7 @@ namespace S1API.Entities.Schedule
         /// Starts building a location-based action that moves to a destination, then triggers a typed arrive behavior.
         /// </summary>
         /// <param name="destination">The world position where the NPC should walk to.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="durationMinutes">The duration for this action in minutes. Default is 60.</param>
         /// <returns>A fluent sub-builder used to configure and finalize the action.</returns>
         /// <remarks>
@@ -369,7 +369,7 @@ namespace S1API.Entities.Schedule
         /// <summary>
         /// Adds a handle-deal action for dealer-type NPCs.
         /// </summary>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="name">Optional custom name for this action; defaults to "HandleDeal".</param>
         /// <returns>This builder instance for method chaining.</returns>
         /// <remarks>
@@ -388,7 +388,7 @@ namespace S1API.Entities.Schedule
         /// Adds a "Stay in Building" action that makes the NPC remain inside a building for a specified duration.
         /// </summary>
         /// <param name="building">The building wrapper where the NPC should stay.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).
         /// <strong>Avoid using 0</strong> to prevent sort comparison issues.</param>
         /// <param name="durationMinutes">The duration for which the NPC should remain in the building. Default is 60 minutes.</param>
         /// <param name="doorIndex">The optional door index to use when entering the building.</param>
@@ -435,7 +435,7 @@ namespace S1API.Entities.Schedule
         /// </summary>
         /// <param name="lot">The parking lot wrapper where the vehicle should be parked.</param>
         /// <param name="vehicle">The vehicle wrapper that should be driven to the parking lot.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="alignment">The optional parking alignment to use when parking the vehicle.</param>
         /// <param name="overrideParkingType">Whether to override the default parking type behavior.</param>
         /// <param name="name">The optional name for this action. If <c>null</c>, uses "DriveToCarPark".</param>
@@ -464,7 +464,7 @@ namespace S1API.Entities.Schedule
         /// </summary>
         /// <param name="parkingLotGUID">The GUID of the parking lot where the vehicle should be parked.</param>
         /// <param name="vehicleGUID">The GUID of the vehicle that should be driven to the parking lot.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="alignment">The optional parking alignment to use when parking the vehicle.</param>
         /// <param name="overrideParkingType">Whether to override the default parking type behavior.</param>
         /// <param name="name">The optional name for this action. If <c>null</c>, uses "DriveToCarPark".</param>
@@ -495,7 +495,7 @@ namespace S1API.Entities.Schedule
         /// </summary>
         /// <param name="parkingLotName">The GameObject name of the parking lot where the vehicle should be parked.</param>
         /// <param name="vehicleName">The GameObject name of the vehicle that should be driven.</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="alignment">The optional parking alignment to use when parking the vehicle.</param>
         /// <param name="overrideParkingType">Whether to override the default parking type behavior.</param>
         /// <param name="name">The optional name for this action. If <c>null</c>, uses "DriveToCarPark".</param>
@@ -525,7 +525,7 @@ namespace S1API.Entities.Schedule
         /// </summary>
         /// <param name="parkingLotName">The GameObject name of the parking lot where the vehicle should be parked.</param>
         /// <param name="vehicleCode">The vehicle code to create (e.g., "Sedan", "SUV", etc.).</param>
-        /// <param name="startTime">The time when this action should start, in minutes from midnight (0-1439).</param>
+        /// <param name="startTime">The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
         /// <param name="vehicleSpawnPosition">The world position where the vehicle should spawn.</param>
         /// <param name="vehicleSpawnRotation">The optional rotation for the vehicle spawn. If not specified, uses identity rotation.</param>
         /// <param name="alignment">The optional parking alignment to use when parking the vehicle.</param>
