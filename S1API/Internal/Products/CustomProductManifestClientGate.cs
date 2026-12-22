@@ -7,7 +7,7 @@ namespace S1API.Internal.Products
     /// </summary>
     internal sealed class CustomProductManifestClientGate
     {
-        private Action? _deferredPlayerDataRequest;
+        private Action? _heldPlayerData;
         private bool _acknowledged;
 
         internal bool IsWaiting { get; private set; }
@@ -16,28 +16,28 @@ namespace S1API.Internal.Products
         {
             IsWaiting = requiresValidation;
             _acknowledged = false;
-            _deferredPlayerDataRequest = null;
+            _heldPlayerData = null;
         }
 
-        internal bool AuthorizePlayerDataRequest(Action request)
+        internal bool AuthorizePlayerData(Action apply)
         {
-            if (request == null)
-                throw new ArgumentNullException(nameof(request));
+            if (apply == null)
+                throw new ArgumentNullException(nameof(apply));
 
             if (!IsWaiting)
                 return true;
 
-            if (_deferredPlayerDataRequest == null)
-                _deferredPlayerDataRequest = request;
+            if (_heldPlayerData == null)
+                _heldPlayerData = apply;
             return false;
         }
 
         internal CustomProductManifestAcceptance Accept(
             string hostCompatibilityHash,
             string localCompatibilityHash,
-            out Action? deferredPlayerDataRequest)
+            out Action? heldPlayerData)
         {
-            deferredPlayerDataRequest = null;
+            heldPlayerData = null;
             if (!string.Equals(
                     hostCompatibilityHash,
                     localCompatibilityHash,
@@ -54,8 +54,8 @@ namespace S1API.Internal.Products
 
             _acknowledged = true;
             IsWaiting = false;
-            deferredPlayerDataRequest = _deferredPlayerDataRequest;
-            _deferredPlayerDataRequest = null;
+            heldPlayerData = _heldPlayerData;
+            _heldPlayerData = null;
             return CustomProductManifestAcceptance.Accepted;
         }
 
@@ -63,7 +63,7 @@ namespace S1API.Internal.Products
         {
             IsWaiting = false;
             _acknowledged = false;
-            _deferredPlayerDataRequest = null;
+            _heldPlayerData = null;
         }
     }
 

@@ -19,7 +19,7 @@ public sealed class CustomProductManifestClientGateTests
         bool requested = false;
         gate.Begin(requiresValidation: true);
 
-        Assert.False(gate.AuthorizePlayerDataRequest(() => requested = true));
+        Assert.False(gate.AuthorizePlayerData(() => requested = true));
         Assert.False(requested);
 
         CustomProductManifestAcceptance acceptance = gate.Accept(
@@ -41,7 +41,7 @@ public sealed class CustomProductManifestClientGateTests
         var gate = new CustomProductManifestClientGate();
         bool requested = false;
         gate.Begin(requiresValidation: true);
-        Assert.False(gate.AuthorizePlayerDataRequest(() => requested = true));
+        Assert.False(gate.AuthorizePlayerData(() => requested = true));
 
         CustomProductManifestAcceptance acceptance = gate.Accept(
             new string('a', 64),
@@ -55,7 +55,7 @@ public sealed class CustomProductManifestClientGateTests
 
         gate.End();
         Assert.False(gate.IsWaiting);
-        Assert.True(gate.AuthorizePlayerDataRequest(() => requested = true));
+        Assert.True(gate.AuthorizePlayerData(() => requested = true));
     }
 
     [Fact]
@@ -64,11 +64,11 @@ public sealed class CustomProductManifestClientGateTests
         var gate = new CustomProductManifestClientGate();
         int firstSessionRequests = 0;
         gate.Begin(requiresValidation: true);
-        Assert.False(gate.AuthorizePlayerDataRequest(() => firstSessionRequests++));
+        Assert.False(gate.AuthorizePlayerData(() => firstSessionRequests++));
         gate.End();
 
         gate.Begin(requiresValidation: true);
-        Assert.False(gate.AuthorizePlayerDataRequest(() => { }));
+        Assert.False(gate.AuthorizePlayerData(() => { }));
         Assert.Equal(
             CustomProductManifestAcceptance.Accepted,
             gate.Accept("hash", "hash", out Action? deferred));
@@ -88,7 +88,7 @@ public sealed class CustomProductManifestClientGateTests
         gate.Begin(requiresValidation: false);
 
         Assert.False(gate.IsWaiting);
-        Assert.True(gate.AuthorizePlayerDataRequest(() => { }));
+        Assert.True(gate.AuthorizePlayerData(() => { }));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class CustomProductManifestClientGateTests
         // client itself had nothing to validate (host fallback products restored over the network).
         var gate = new CustomProductManifestClientGate();
         gate.Begin(requiresValidation: false);
-        Assert.True(gate.AuthorizePlayerDataRequest(() => { }));
+        Assert.True(gate.AuthorizePlayerData(() => { }));
 
         Assert.Equal(
             CustomProductManifestAcceptance.Accepted,
@@ -117,8 +117,8 @@ public sealed class CustomProductManifestClientGateTests
         int second = 0;
         gate.Begin(requiresValidation: true);
 
-        Assert.False(gate.AuthorizePlayerDataRequest(() => first++));
-        Assert.False(gate.AuthorizePlayerDataRequest(() => second++));
+        Assert.False(gate.AuthorizePlayerData(() => first++));
+        Assert.False(gate.AuthorizePlayerData(() => second++));
         Assert.Equal(
             CustomProductManifestAcceptance.Accepted,
             gate.Accept("hash", "hash", out Action? deferred));

@@ -1,3 +1,5 @@
+using System.Reflection;
+using S1API.Internal.Patches;
 using S1API.Internal.Products;
 
 namespace S1API.Tests.Products;
@@ -5,7 +7,7 @@ namespace S1API.Tests.Products;
 public sealed class CustomProductManifestRuntimeContractTests
 {
     [Fact]
-    public void ClientManifestDeadlineStartsOnlyForFirstDeferredRequest()
+    public void ClientManifestDeadlineStartsOnlyForFirstHeldPlayerData()
     {
         Assert.True(CustomProductManifestRuntime.ShouldStartClientManifestDeadline(
             authorized: false,
@@ -33,6 +35,34 @@ public sealed class CustomProductManifestRuntimeContractTests
             manifestReceived: false,
             now: deadline,
             deadline: deadline));
+    }
+
+    // DedicatedServerMod starts transports itself, so a transport start is the only signal both join flows share.
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void ClientTransportOpensASessionOnlyForAnUnopenedRemoteJoin(
+        bool sessionActive,
+        bool isServer,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            CustomProductManifestRuntime.ShouldOpenClientSession(sessionActive, isServer));
+    }
+
+    // IL2CPP inlines RequestPlayerData_Server and its writer, so only the receiving side can hold the data.
+    [Fact]
+    public void ClientHoldsPlayerDataWhereItArrives()
+    {
+        MethodBase target = CustomProductManifestPlayerPatches.ReceivePlayerDataPatch.TargetMethod();
+
+        Assert.StartsWith("RpcLogic___SetPlayerData_Client_", target.Name);
+        Assert.Equal(
+            new[] { "NetworkConnection", "FullPlayerData" },
+            target.GetParameters().Select(parameter => parameter.ParameterType.Name));
     }
 
     [Fact]
