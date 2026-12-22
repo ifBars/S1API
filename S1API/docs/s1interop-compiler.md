@@ -5,7 +5,7 @@ The S1Interop compiler lets you use the game's own `ScheduleOne` types next to S
 This page has everything you need to use it in an S1API mod: setup, writing code, releasing, limits and troubleshooting.
 
 > [!IMPORTANT]
-> The compiler needs S1API 3.3.0 or later and is experimental. 3.3.0 is still in beta, so for now add `-Beta` to the setup script, as shown below.
+> The compiler needs S1API 3.3.0 or later and is experimental.
 
 ## Do you need it?
 
@@ -34,7 +34,7 @@ Then go to the folder where you keep your mods, create a project with `--compile
 ```powershell
 dotnet new s1api -n MyMod --compiler
 Set-Location .\MyMod
-.\setup.ps1 -Beta
+.\setup.ps1
 ```
 
 If one of these commands fails, see [If a command fails](quickstart.md#if-a-command-fails).
@@ -42,10 +42,10 @@ If one of these commands fails, see [If a command fails](quickstart.md#if-a-comm
 The setup script finds your two game installs and prints them. If it picked the wrong ones, pass them yourself:
 
 ```powershell
-.\setup.ps1 -Beta -MonoPath "<mono-install>" -Il2CppPath "<il2cpp-install>" -Force
+.\setup.ps1 -MonoPath "<mono-install>" -Il2CppPath "<il2cpp-install>" -Force
 ```
 
-`-Beta` downloads the newest S1API beta from GitHub and builds against it, because betas are not on NuGet. Your installs have to be on the game's beta branches. Once S1API 3.3.0 is released, leave `-Beta` out.
+To build against an S1API beta for a beta version of the game, add `-Beta` to the setup script. It downloads the newest beta from GitHub, because betas are not on NuGet. Your installs then have to be on the game's beta branches.
 
 ## Build
 
@@ -179,7 +179,7 @@ Open your project folder and look for `setup.ps1`:
 2. Run the setup script again. `-Force` lets it replace the `local.build.props` file it wrote the first time:
 
    ```powershell
-   .\setup.ps1 -Beta -Force
+   .\setup.ps1 -Force
    ```
 
 3. Build the project file instead of the solution, which doesn't list `DualRuntime`:
@@ -201,7 +201,7 @@ Your old project stays as it is, so you can go back to it.
    ```powershell
    dotnet new s1api -n MyMod --compiler
    Set-Location .\MyMod
-   .\setup.ps1 -Beta
+   .\setup.ps1
    ```
 
 3. In the **new** project, delete `Core.cs` and the `Utils` folder. They are the template's example mod, and your own code replaces them.
@@ -248,7 +248,7 @@ The compiler puts no license requirements on your mod. You can release it under 
 
 1. Update both installs to the same game version.
 2. Launch the IL2CPP install once with MelonLoader, then close it.
-3. Update S1API: for a beta, run `.\setup.ps1 -Beta -Force`.
+3. Update S1API: raise the `S1API.Forked` version in your `.csproj`. If you build against a beta, run `.\setup.ps1 -Beta -Force` instead.
 4. Rebuild and test again on both runtimes.
 
 ## Limits
@@ -269,7 +269,6 @@ Start with the first error in the build output or in `MelonLoader/Latest.log`.
 
 | Problem | What to do |
 | --- | --- |
-| `NU1102`: unable to find `S1API.Forked` 3.3.0 | S1API 3.3.0 is not on NuGet yet. Run `.\setup.ps1 -Beta -Force`. |
 | "The S1Interop compiler needs both game installs" | Run the setup script again with `-MonoPath`, `-Il2CppPath` and `-Force`. |
 | "UseS1InteropCompiler is on, so build ... with '-c DualRuntime'" | Build with `-c DualRuntime`. If your solution does not list it, build the `.csproj`. |
 | The `s1interop` tool is missing | Run `dotnet tool restore` in the project folder. |

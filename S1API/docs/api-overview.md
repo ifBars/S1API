@@ -24,7 +24,7 @@ The `dotnet new s1api` commands work once you have [installed the template](quic
 Start with S1API only. It is the simplest to build and to ship, and you can turn on the compiler later without changing your existing code.
 
 > [!NOTE]
-> The compiler approach is new in S1API 3.3.0 and is experimental. To use it with a 3.3.0 beta, see [S1Interop Compiler](s1interop-compiler.md).
+> The compiler approach is new in S1API 3.3.0 and is experimental. See [S1Interop Compiler](s1interop-compiler.md).
 
 ### `CrossCompat` and `DualRuntime` are not the same thing
 
