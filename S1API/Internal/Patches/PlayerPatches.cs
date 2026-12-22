@@ -312,7 +312,10 @@ namespace S1API.Internal.Patches
         /// <param name="flinch">Whether player should flinch.</param>
         /// <param name="playBloodMist">Whether blood mist VFX should play.</param>
         /// <returns>False to skip original when invincible, true to apply damage.</returns>
-        [HarmonyPatch(typeof(S1PlayerScripts.Health.PlayerHealth), "TakeDamage")]
+        /// <remarks>
+        /// <c>TakeDamage</c> only calls this RPC writer, and 0.4.8 IL2CPP inlines it into every caller.
+        /// </remarks>
+        [HarmonyPatch(typeof(S1PlayerScripts.Health.PlayerHealth), "RpcWriter___Observers_TakeDamage_3505310624")]
         [HarmonyPrefix]
         private static bool PlayerHealth_TakeDamage(S1PlayerScripts.Health.PlayerHealth __instance, float damage, bool flinch = true, bool playBloodMist = true)
         {
