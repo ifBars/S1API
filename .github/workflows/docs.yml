@@ -25,11 +25,9 @@ on:
 permissions:
   contents: read
   issues: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || format('docs-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -463,10 +461,17 @@ jobs:
           dotnet run --project tools/S1APISourceCompatibility --configuration Release -- \
             --review "$base" "$HEAD_SHA" "$RUNNER_TEMP/review.json"
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      # docs-deploy.yml combines the stable and beta sites and deploys them.
+      - name: Upload documentation site
+        if: >-
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          ((github.ref == 'refs/heads/stable' && steps.assembly-branch.outputs.branch == 'main') ||
+          (github.ref == 'refs/heads/beta' && steps.assembly-branch.outputs.branch == 'beta'))
+        uses: actions/upload-artifact@v4
         with:
+          name: docs-site
           path: ./S1API/_site
+<<<<<<< HEAD
         if: github.event_name != 'pull_request' && github.ref != 'refs/heads/beta'
 
   # Mods built with the S1Interop source compiler are written against the Mono S1API and then compiled against the
@@ -590,3 +595,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+=======
+          if-no-files-found: error
+          retention-days: 90
+>>>>>>> 15814232 (ci(docs): publish the beta docs next to the stable ones)
