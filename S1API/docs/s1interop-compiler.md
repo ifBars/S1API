@@ -23,11 +23,10 @@ You do not install S1Interop yourself. The template pins the right version and t
 
 ## Create a project
 
-`dotnet new s1api` comes from [S1APITemplate](https://github.com/ifBars/S1APITemplate). Install the template once per computer, and keep its folder:
+`dotnet new s1api` comes from [S1APITemplate](https://github.com/ifBars/S1APITemplate). Install the template once per computer:
 
 ```powershell
-git clone https://github.com/ifBars/S1APITemplate
-dotnet new install .\S1APITemplate
+dotnet new install S1API.Templates
 ```
 
 Then go to the folder where you keep your mods, create a project with `--compiler` and set it up:
@@ -195,12 +194,7 @@ Your code does not change.
 
 Your old project stays as it is, so you can go back to it.
 
-1. Get the current template. If you never installed it, do that as shown in [Create a project](#create-a-project). If you did, update your copy from the folder that contains it:
-
-   ```powershell
-   git -C .\S1APITemplate pull
-   dotnet new install .\S1APITemplate --force
-   ```
+1. Get the current template. If you never installed it, do that as shown in [Create a project](#create-a-project). If you did, [update it](quickstart.md#update-the-template).
 
 2. Create a project with your mod's name in a new, empty location. `--compiler` is the template's option that turns the compiler on:
 
