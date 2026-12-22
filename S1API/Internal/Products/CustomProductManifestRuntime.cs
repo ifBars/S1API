@@ -81,6 +81,41 @@ namespace S1API.Internal.Products
             CustomProductManifestAckBroadcast>? _acknowledgementReader;
 #endif
 
+        /// <summary>
+        /// Opens a host session when a server transport starts and the native load has not opened one already.
+        /// </summary>
+        internal static void OnServerTransportStarting()
+        {
+            lock (Gate)
+            {
+                if (_hostActive)
+                    return;
+            }
+
+            BeginHostSession();
+        }
+
+        /// <summary>
+        /// Opens a client session when a client transport starts and the native join has not opened one already.
+        /// </summary>
+        internal static void OnClientTransportStarting()
+        {
+            lock (Gate)
+            {
+                if (!ShouldOpenClientSession(_clientSessionActive, FishNetInstanceFinder.IsServer))
+                    return;
+            }
+
+            BeginClientSession();
+        }
+
+        /// <remarks>
+        /// A host and a dedicated server also connect a client to themselves. It shares the server's registrations,
+        /// so it has nothing to validate.
+        /// </remarks>
+        internal static bool ShouldOpenClientSession(bool sessionActive, bool isServer) =>
+            !sessionActive && !isServer;
+
         internal static void BeginHostSession()
         {
             ConfigureSerializers();
@@ -449,7 +484,8 @@ namespace S1API.Internal.Products
                     }
                     return false;
                 }
-                if (!_hostRequiresValidation)
+                // The host's own client never receives a manifest, so nothing would release its data.
+                if (!_hostRequiresValidation || connection.IsLocalClient)
                     return true;
 
                 if (AcceptedConnections.Contains(connectionId))

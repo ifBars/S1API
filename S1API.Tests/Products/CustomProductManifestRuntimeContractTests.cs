@@ -35,6 +35,22 @@ public sealed class CustomProductManifestRuntimeContractTests
             deadline: deadline));
     }
 
+    // DedicatedServerMod starts transports itself, so a transport start is the only signal both join flows share.
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void ClientTransportOpensASessionOnlyForAnUnopenedRemoteJoin(
+        bool sessionActive,
+        bool isServer,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            CustomProductManifestRuntime.ShouldOpenClientSession(sessionActive, isServer));
+    }
+
     [Fact]
     public void EmptyManifestDoesNotRequireValidation()
     {

@@ -1,9 +1,15 @@
 #if IL2CPPMELON
+using S1ClientManager = Il2CppFishNet.Managing.Client.ClientManager;
 using S1Connection = Il2CppFishNet.Connection.NetworkConnection;
+using S1ServerManager = Il2CppFishNet.Managing.Server.ServerManager;
+using S1Transporting = Il2CppFishNet.Transporting;
 using S1Persistence = Il2CppScheduleOne.Persistence;
 using S1Player = Il2CppScheduleOne.PlayerScripts.Player;
 #elif MONOMELON
+using S1ClientManager = FishNet.Managing.Client.ClientManager;
 using S1Connection = FishNet.Connection.NetworkConnection;
+using S1ServerManager = FishNet.Managing.Server.ServerManager;
+using S1Transporting = FishNet.Transporting;
 using S1Persistence = ScheduleOne.Persistence;
 using S1Player = ScheduleOne.PlayerScripts.Player;
 #endif
@@ -60,6 +66,34 @@ namespace S1API.Internal.Patches
         private static void UpdatePostfix()
         {
             CustomProductManifestRuntime.Tick();
+        }
+    }
+
+    /// <summary>
+    /// INTERNAL: Opens manifest sessions for servers and joins that do not go through <c>LoadManager.StartGame</c> or
+    /// <c>LoadManager.JoinGame</c>, such as DedicatedServerMod, which runs its own copy of both.
+    /// </summary>
+    /// <remarks>
+    /// FishNet reports every transport start here, however it was started. The server's report comes before the save
+    /// is restored, and the client's before the pre-load event and before any broadcast can arrive.
+    /// </remarks>
+    [HarmonyPatch]
+    internal static class CustomProductManifestConnectionPatches
+    {
+        [HarmonyPatch(typeof(S1ServerManager), "Transport_OnServerConnectionState")]
+        [HarmonyPostfix]
+        private static void ServerConnectionStatePostfix(S1Transporting.ServerConnectionStateArgs __0)
+        {
+            if (__0.ConnectionState == S1Transporting.LocalConnectionState.Starting)
+                CustomProductManifestRuntime.OnServerTransportStarting();
+        }
+
+        [HarmonyPatch(typeof(S1ClientManager), "Transport_OnClientConnectionState")]
+        [HarmonyPostfix]
+        private static void ClientConnectionStatePostfix(S1Transporting.ClientConnectionStateArgs __0)
+        {
+            if (__0.ConnectionState == S1Transporting.LocalConnectionState.Starting)
+                CustomProductManifestRuntime.OnClientTransportStarting();
         }
     }
 
