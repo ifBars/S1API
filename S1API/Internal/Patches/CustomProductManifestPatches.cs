@@ -101,27 +101,33 @@ namespace S1API.Internal.Patches
     [HarmonyPatch]
     internal static class CustomProductManifestPlayerPatches
     {
+        /// <remarks>
+        /// Holds the local player's data when it arrives instead of when it is requested. IL2CPP inlines the whole
+        /// request into <c>Player.OnStartClient</c>, so a patch on <c>RequestPlayerData_Server</c> never runs there.
+        /// </remarks>
         [HarmonyPatch]
-        private static class RequestPlayerDataPatch
+        internal static class ReceivePlayerDataPatch
         {
-            private static MethodBase TargetMethod() =>
-                AccessTools.DeclaredMethod(
-                    typeof(S1Player),
-                    "RequestPlayerData_Server") ??
+            private const string TargetPrefix = "RpcLogic___SetPlayerData_Client_";
+
+            internal static MethodBase TargetMethod() =>
+                AccessTools.GetDeclaredMethods(typeof(S1Player))
+                    .Find(method => method.Name.StartsWith(TargetPrefix, StringComparison.Ordinal)) ??
                 throw new MissingMethodException(
                     typeof(S1Player).FullName,
-                    "RequestPlayerData_Server");
+                    TargetPrefix);
 
             private static bool Prefix(
                 S1Player __instance,
-                string playerCode,
-                bool isHost,
+                object[] __args,
                 MethodBase __originalMethod)
             {
-                return CustomProductManifestRuntime.AuthorizeClientPlayerDataRequest(
-                    () => __originalMethod.Invoke(
-                        __instance,
-                        new object[] { playerCode, isHost }));
+                if (!__instance.IsOwner)
+                    return true;
+
+                object[] arguments = (object[])__args.Clone();
+                return CustomProductManifestRuntime.AuthorizeClientPlayerData(
+                    () => __originalMethod.Invoke(__instance, arguments));
             }
         }
 

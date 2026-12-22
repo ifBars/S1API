@@ -418,10 +418,10 @@ namespace S1API.Internal.Products
             }
         }
 
-        internal static bool AuthorizeClientPlayerDataRequest(Action request)
+        internal static bool AuthorizeClientPlayerData(Action apply)
         {
-            if (request == null)
-                throw new ArgumentNullException(nameof(request));
+            if (apply == null)
+                throw new ArgumentNullException(nameof(apply));
 
             lock (Gate)
             {
@@ -430,13 +430,13 @@ namespace S1API.Internal.Products
                     return true;
                 }
 
-                bool authorized = ClientGate.AuthorizePlayerDataRequest(request);
+                bool authorized = ClientGate.AuthorizePlayerData(apply);
                 if (ShouldStartClientManifestDeadline(
                         authorized,
                         _clientDeadline))
                 {
                     _clientDeadline = DateTime.UtcNow.AddSeconds(ClientManifestTimeoutSeconds);
-                    Info("client player-data request deferred until manifest validation");
+                    Info("client player data held until manifest validation");
                 }
                 return authorized;
             }
@@ -885,14 +885,14 @@ namespace S1API.Internal.Products
             }
 
             string localHash = localManifest.CompatibilityHash;
-            Action? deferredRequest;
+            Action? heldPlayerData;
             CustomProductManifestAcceptance acceptance;
             lock (Gate)
             {
                 acceptance = ClientGate.Accept(
                     manifest.CompatibilityHash,
                     localHash,
-                    out deferredRequest);
+                    out heldPlayerData);
             }
 
             if (acceptance == CustomProductManifestAcceptance.AlreadyAccepted)
@@ -933,9 +933,9 @@ namespace S1API.Internal.Products
                 },
                 FishNetTransporting.Channel.Reliable);
 #endif
-            Info("client manifest accepted before player-data request; entries=" +
+            Info("client manifest accepted before player data was applied; entries=" +
                  manifest.Entries.Length);
-            deferredRequest?.Invoke();
+            heldPlayerData?.Invoke();
         }
 
         private static void ReceiveAcknowledgement(
