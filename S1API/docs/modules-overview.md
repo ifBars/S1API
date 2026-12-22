@@ -507,7 +507,7 @@ Reflection and cross-runtime utilities.
 
 1. **New to S1API?** Start with [Installation](installation.md), then [Quickstart](quickstart.md)
 2. **Want to understand runtime support?** Read [Cross-Compatibility](api-overview.md)
-   - **Need a game type S1API does not wrap?** Read [Direct Game Access](direct-game-access.md)
+   - **Need a game type S1API does not wrap?** Read [Direct Game Access](direct-game-access.md) and [S1Interop Compiler](s1interop-compiler.md)
 3. **Want to create NPCs?** Read [Custom NPCs](custom-npcs.md)
 4. **Building a phone app?** See [Phone Apps](phone-app.md)
 5. **Need to save data?** Check [Save System](save-system.md)

@@ -18,7 +18,7 @@ Yes. If your code uses only S1API and .NET types, one DLL runs on both. If it us
 
 ## What is S1Interop, and do I need it?
 
-[S1Interop](https://ifbars.github.io/S1Interop/) is a compiler that turns ordinary Mono `ScheduleOne` code into a Mono DLL and an IL2CPP DLL. S1API works with it from version 3.3.0. You only need it if your mod uses game types and you do not want to write the IL2CPP version yourself. See [Direct Game Access](direct-game-access.md#building-with-s1interop).
+S1Interop is a compiler that turns ordinary Mono `ScheduleOne` code into a Mono DLL and an IL2CPP DLL. S1API works with it from version 3.3.0. You only need it if your mod uses game types and you do not want to write the IL2CPP version yourself. [S1Interop Compiler](s1interop-compiler.md) covers everything; you do not need S1Interop's own documentation.
 
 ## Why do I get warning `S1IC050`?
 

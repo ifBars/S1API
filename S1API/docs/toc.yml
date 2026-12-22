@@ -12,6 +12,8 @@
       href: api-overview.md
     - name: Direct Game Access
       href: direct-game-access.md
+    - name: S1Interop Compiler
+      href: s1interop-compiler.md
     - name: Saveables
       href: save-system.md
 - name: API Modules

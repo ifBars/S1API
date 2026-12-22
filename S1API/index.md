@@ -48,7 +48,11 @@ _layout: landing
     </a>
     <a class="s1-card" href="docs/direct-game-access.md">
       <h3>Direct game access</h3>
-      <p>Use the game's own types next to S1API, and let the S1Interop compiler build your mod for both runtimes.</p>
+      <p>Get the game's own objects from S1API's wrappers when no wrapper covers what you need.</p>
+    </a>
+    <a class="s1-card" href="docs/s1interop-compiler.md">
+      <h3>S1Interop compiler</h3>
+      <p>Write mods that use game types once, and build them for Mono and IL2CPP without IL2CPP code.</p>
     </a>
     <a class="s1-card" href="docs/save-system.md">
       <h3>Saveables</h3>

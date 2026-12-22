@@ -4,7 +4,7 @@ S1API can be installed as a runtime dependency for players or referenced as a Nu
 
 ## For mod users
 
-1. Install MelonLoader for Schedule One.
+1. Install MelonLoader for Schedule One, following the [official MelonLoader guide](https://melonwiki.xyz/#/README).
 2. Download the latest stable S1API release from one of the release channels:
    - [GitHub Releases](https://github.com/ifBars/S1API/releases)
    - [Nexus Mods](https://www.nexusmods.com/schedule1/mods/1194)
@@ -32,7 +32,7 @@ dotnet add package S1API.Forked
 > [!WARNING]
 > Do not reference Schedule One's `Assembly-CSharp.dll` in a mod that should ship as one DLL. A DLL that uses the game's own types runs on one runtime only.
 
-If your mod needs those types, use the S1Interop compiler. It builds a Mono DLL and an IL2CPP DLL from one source. [Cross-Compatibility](api-overview.md#pick-an-approach) helps you choose, and [Direct Game Access](direct-game-access.md#building-with-s1interop) covers the setup.
+If your mod needs those types, use the S1Interop compiler. It builds a Mono DLL and an IL2CPP DLL from one source. [Cross-Compatibility](api-overview.md#pick-an-approach) helps you choose, and [S1Interop Compiler](s1interop-compiler.md) covers the setup.
 
 ## How S1APILoader works
 
