@@ -78,14 +78,14 @@ namespace S1API.Internal.Patches
 
 		/// <summary>
 		/// Loads saveables marked with BeforeBaseGame load order BEFORE base game loaders run.
-		/// This runs as a prefix to LoadManager.QueueLoadRequest on the first LoadRequest creation,
-		/// before base game loaders start processing.
+		/// This runs as a prefix to the first LoadRequest constructor, before base game loaders start processing.
+		/// LoadManager.QueueLoadRequest is not patched: 0.4.8 IL2CPP inlines it into that constructor.
 		/// Uses an internal sameSession flag to detect new load cycles. sameSession is reset by
 		/// onLoadComplete so subsequent load cycles can be detected.
 		/// </summary>
-		[HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.QueueLoadRequest))]
+		[HarmonyPatch(typeof(S1Persistence.LoadRequest), MethodType.Constructor, typeof(string), typeof(S1Loaders.Loader))]
 		[HarmonyPrefix]
-		private static void BeforeBaseLoaders(S1Persistence.LoadRequest request)
+		private static void BeforeBaseLoaders()
 		{
 			try
 			{
@@ -93,11 +93,11 @@ namespace S1API.Internal.Patches
 				if (lm == null || string.IsNullOrEmpty(lm.LoadedGameFolderPath))
 					return;
 
-				// QueueLoadRequest may be called multiple times before loading into a save
+				// Several load requests are created before loading into a save
 				// this flag makes sure we only load once - it's cleared by onLoadComplete
 				if (sameSession) return;
 
-				// Lock before loading so a failure below cannot make every later QueueLoadRequest retry the load
+				// Lock before loading so a failure below cannot make every later load request retry the load
 				sameSession = true;
 				// Clear the lock once the game is loaded to allow loading again in future sessions without restarting the game
 				void ClearLockOnLoadComplete()

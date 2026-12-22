@@ -16,6 +16,26 @@ public sealed class HarmonyPatchTargetTests
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
 
+    // 0.4.8 IL2CPP inlines these into every caller, so a patch on them compiles and applies but never runs.
+    [Theory]
+    [InlineData("LoadManager", "QueueLoadRequest")]
+    [InlineData("PlayerHealth", "TakeDamage")]
+    public void MethodsInlinedOnIl2CppAreNotPatched(string typeName, string methodName)
+    {
+        IEnumerable<string> patches =
+            from patchClass in AllTypes(typeof(global::S1API.Internal.Patches.NPCPatches).Assembly)
+            let classInfo = HarmonyMethodExtensions.GetFromType(patchClass)
+            where classInfo.Count > 0
+            from patch in patchClass.GetMethods(AllDeclared)
+            let methodInfo = HarmonyMethodExtensions.GetFromMethod(patch)
+            where methodInfo.Count > 0
+            let info = HarmonyMethod.Merge(classInfo.Concat(methodInfo).ToList())
+            where info.declaringType?.Name == typeName && info.methodName == methodName
+            select $"{patchClass.FullName}.{patch.Name}";
+
+        Assert.Empty(patches);
+    }
+
     private static List<string> FindUnresolvablePatchTargets()
     {
         var problems = new List<string>();
