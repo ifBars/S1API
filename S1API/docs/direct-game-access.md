@@ -132,21 +132,24 @@ The IL2CPP DLL needs `S1Interop.Runtime.dll` in the game's `UserLibs` folder. S1
 
 ### Using a beta release
 
-S1API betas are not on NuGet. Until 3.3.0 is released, a compiler project fails to restore with `NU1102`. Reference the DLLs from the beta's zip instead:
+S1API betas are not on NuGet. Until 3.3.0 is released, a compiler project fails to restore with `NU1102`. Use the beta's DLLs from GitHub instead.
+
+In a template project, let the setup script do it:
+
+```powershell
+.\setup.ps1 -Beta
+dotnet build .\MyMod.csproj -c DualRuntime
+```
+
+It downloads the newest S1API beta and points the project at it. Add `-Force` if you already ran the script once. If `setup.ps1` has no `-Beta` option, copy the current one from [S1APITemplate](https://github.com/ifBars/S1APITemplate).
+
+In your own compiler project:
 
 1. Download the `S1API-Forked-...zip` of 3.3.0-beta.3 or later from [GitHub Releases](https://github.com/ifBars/S1API/releases).
 2. Copy its two S1API DLLs into your project and give both the same file name. The compiler pairs them by name, and stops with `S1C900` if the names differ.
    - `Mods/S1API.Mono.MelonLoader.dll` to `lib/mono/S1API.dll`
    - `Mods/S1API.Il2Cpp.MelonLoader.dll` to `lib/il2cpp/S1API.dll`
-3. In a template project, add this to the `PropertyGroup` in `local.build.props`:
-
-```xml
-<UseLocalS1APIForked>true</UseLocalS1APIForked>
-<LocalS1APIForkedPath>lib\mono\S1API.dll</LocalS1APIForkedPath>
-<LocalS1APIIl2CppPath>lib\il2cpp\S1API.dll</LocalS1APIIl2CppPath>
-```
-
-In your own compiler project, replace the `S1API.Forked` package reference with these items:
+3. Replace the `S1API.Forked` package reference with these items:
 
 ```xml
 <ItemGroup>
@@ -157,7 +160,7 @@ In your own compiler project, replace the `S1API.Forked` package reference with 
 
 Keep the path in `Include` as shown. With `Include="S1API"` and a `HintPath`, the Mono build can pick up the IL2CPP DLL from your project folder and fail with `CS7069`.
 
-Both game installs have to be on the beta that the S1API release targets. Go back to the package once 3.3.0 is on NuGet.
+Either way, both game installs have to be on the beta that the S1API release targets. Go back to the package once 3.3.0 is on NuGet. In a template project, `.\setup.ps1 -Force` does that.
 
 ## Limits
 

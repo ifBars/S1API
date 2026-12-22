@@ -24,6 +24,8 @@ This project uses S1API only and builds **one DLL that runs on both Mono and IL2
 > [!TIP]
 > If you already know that your mod needs the game's own `ScheduleOne` types, add `--compiler` to `dotnet new s1api`. That project builds two DLLs from one source with the S1Interop compiler. [Cross-Compatibility](api-overview.md#pick-an-approach) compares the approaches, and you can switch later.
 
+To build against an S1API beta, run `.\setup.ps1 -Beta` instead of `.\setup.ps1`.
+
 For a manual project, reference `S1API.Forked` and your mod loader packages:
 
 ```xml
