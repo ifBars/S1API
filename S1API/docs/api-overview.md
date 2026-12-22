@@ -56,4 +56,5 @@ Use these rules when you want one mod to work across runtime builds:
 - Install the framework in [Installation](installation.md).
 - Build a minimal mod in [Quickstart](quickstart.md).
 - Browse available modules in [S1API Module Overview](modules-overview.md).
+- Reach past the wrappers with [Direct Game Access](direct-game-access.md) when S1API does not cover what you need.
 - Read the generated [API reference](../api/S1API.yml) when you need exact type members.

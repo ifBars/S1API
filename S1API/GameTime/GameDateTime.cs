@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1GameDateTime = Il2CppScheduleOne.GameTime.GameDateTime;
 using S1TimeManager = Il2CppScheduleOne.GameTime.TimeManager;
@@ -80,6 +81,7 @@ namespace S1API.GameTime
         /// <summary>
         /// Converts this wrapper to the internal GameDateTime struct.
         /// </summary>
+        [DirectGameAccess]
         public S1GameDateTime ToS1()
         {
             return new S1GameDateTime(ElapsedDays, Time);

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Product = Il2CppScheduleOne.Product;
 #elif MONOMELON
@@ -17,6 +18,22 @@ namespace S1API.Products
         /// INTERNAL: The underlying game appearance settings.
         /// </summary>
         internal readonly S1Product.ShroomAppearanceSettings S1AppearanceSettings;
+
+        /// <summary>
+        /// Gets the game's shroom appearance settings that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>
+        /// The wrapped game shroom appearance settings, or <see langword="null"/> when the definition has none,
+        /// as with the base game's own shroom definition.
+        /// </returns>
+        [DirectGameAccess]
+        public S1Product.ShroomAppearanceSettings? ToS1() =>
+            this.S1AppearanceSettings;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around the game's ShroomAppearanceSettings.

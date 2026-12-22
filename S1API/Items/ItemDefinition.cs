@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 using S1CoreItemFramework = Il2CppScheduleOne.Core.Items.Framework;
@@ -34,6 +35,42 @@ namespace S1API.Items
         {
             S1ItemDefinition = definition;
         }
+
+        /// <summary>
+        /// Gets the game's item definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game item definition.</returns>
+        [DirectGameAccess]
+        public S1ItemFramework.ItemDefinition ToS1() =>
+            this.S1ItemDefinition;
+
+        /// <summary>
+        /// Wraps a game item definition in the most specific S1API wrapper for its type.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The result is a new wrapper of the same type that <see cref="ItemManager.GetDefinition"/> returns for
+        /// that item, such as <see cref="Storable.StorableItemDefinition"/> or
+        /// <see cref="Quality.QualityItemDefinition"/>.
+        /// </para>
+        /// <para>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </para>
+        /// </remarks>
+        /// <param name="definition">The game item definition to wrap.</param>
+        /// <returns>
+        /// The wrapper, or <see langword="null"/> when <paramref name="definition"/> is <see langword="null"/>.
+        /// </returns>
+        [DirectGameAccess]
+        public static ItemDefinition? FromS1(S1ItemFramework.ItemDefinition? definition) =>
+            definition is null ? null : ItemManager.WrapDefinition(definition);
 
         /// <summary>
         /// The unique ID of this item.

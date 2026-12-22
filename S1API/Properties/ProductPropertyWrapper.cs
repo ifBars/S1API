@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Properties = Il2CppScheduleOne.Effects;
 #elif MONOMELON
@@ -59,5 +60,18 @@ namespace S1API.Properties
         /// INTERNAL: Gets the underlying Schedule One property.
         /// </summary>
         internal S1Properties.Effect InnerProperty => _innerProperty;
+
+        /// <summary>
+        /// Gets the game's effect that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game effect.</returns>
+        [DirectGameAccess]
+        public S1Properties.Effect ToS1() =>
+            _innerProperty;
     }
 }

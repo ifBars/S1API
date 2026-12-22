@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using Il2CppInterop.Runtime;
 using NativeSlotAction = Il2CppSystem.Action;
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
@@ -31,6 +32,19 @@ namespace S1API.Items
         /// INTERNAL: The reference to the item slot in the game.
         /// </summary>
         internal readonly S1ItemFramework.ItemSlot S1ItemSlot;
+
+        /// <summary>
+        /// Gets the game's item slot that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game item slot.</returns>
+        [DirectGameAccess]
+        public S1ItemFramework.ItemSlot ToS1() =>
+            this.S1ItemSlot;
 
         private ManagedEventRegistrationTracker<NativeSlotAction>? _lockedHandlers;
         private ManagedEventRegistrationTracker<NativeSlotAction>? _unlockedHandlers;
@@ -139,19 +153,8 @@ namespace S1API.Items
         {
             get
             {
-                if (CrossType.Is(S1ItemSlot.ItemInstance,
-                        out S1Product.ProductItemInstance productItemInstance))
-                    return new ProductInstance(productItemInstance);
-
-                if (CrossType.Is(S1ItemSlot.ItemInstance,
-                        out S1ItemFramework.CashInstance cashInstance))
-                    return new CashInstance(cashInstance);
-
-                if (CrossType.Is(S1ItemSlot.ItemInstance,
-                        out S1ItemFramework.ItemInstance itemInstance))
-                    return new ItemInstance(itemInstance);
-
-                return null;
+                var instance = S1ItemSlot.ItemInstance;
+                return instance == null ? null : Items.ItemInstance.Wrap(instance);
             }
         }
 

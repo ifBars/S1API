@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using S1API.GameAccess;
+using System.Collections.Generic;
 #if MONOMELON
 using ScheduleOne.Money;
 using S1Property = ScheduleOne.Property;
@@ -25,6 +26,19 @@ namespace S1API.Property
         /// operations to the actual business property instance.
         /// </summary>
         internal readonly S1Property.Business InnerBusiness;
+
+        /// <summary>
+        /// Gets the game's business that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game business.</returns>
+        [DirectGameAccess]
+        public new S1Property.Business ToS1() =>
+            InnerBusiness;
 
         /// <summary>
         /// A wrapper class that extends the functionality of <see cref="PropertyWrapper"/>

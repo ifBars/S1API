@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Localization = Il2CppScheduleOne.Localization;
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Dev = Il2CppScheduleOne.DevUtilities;
@@ -166,6 +167,53 @@ namespace S1API.Quests
 
         internal readonly S1Quests.Quest S1Quest;
         private readonly GameObject _gameObject;
+
+        /// <summary>
+        /// Gets the game's quest object that this quest drives.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game quest.</returns>
+        [DirectGameAccess]
+        public S1Quests.Quest ToS1() =>
+            this.S1Quest;
+
+        /// <summary>
+        /// Gets the mod quest that drives a game quest.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Only quests created through S1API are tracked. For a base-game quest use
+        /// <see cref="QuestWrapper.FromS1"/>.
+        /// </para>
+        /// <para>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </para>
+        /// </remarks>
+        /// <param name="quest">The game quest to look up.</param>
+        /// <returns>
+        /// The tracked mod quest, or <see langword="null"/> when <paramref name="quest"/> is
+        /// <see langword="null"/> or was not created through S1API.
+        /// </returns>
+        [DirectGameAccess]
+        public static Quest? FromS1(S1Quests.Quest? quest)
+        {
+            if (quest is null)
+                return null;
+
+            foreach (Quest tracked in QuestManager.Quests)
+            {
+                if (tracked.S1Quest == quest)
+                    return tracked;
+            }
+
+            return null;
+        }
 
         /// <summary>
         /// INTERNAL: Public constructor used for instancing the quest.

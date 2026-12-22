@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
@@ -34,6 +35,19 @@ namespace S1API.Items
         /// INTERNAL: A reference to the native game additive definition.
         /// </summary>
         internal S1ItemFramework.AdditiveDefinition S1AdditiveDefinition { get; }
+
+        /// <summary>
+        /// Gets the game's additive definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game additive definition.</returns>
+        [DirectGameAccess]
+        public new S1ItemFramework.AdditiveDefinition ToS1() =>
+            this.S1AdditiveDefinition;
 
         /// <summary>
         /// Display material used for the additive (if applicable).

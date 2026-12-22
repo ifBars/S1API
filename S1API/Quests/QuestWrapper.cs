@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Quests = Il2CppScheduleOne.Quests;
 #elif MONOMELON
@@ -34,6 +35,41 @@ namespace S1API.Quests
             _modQuest = null;
             _baseGameQuest = baseGameQuest;
             _isBaseGameQuest = true;
+        }
+
+        /// <summary>
+        /// Gets the game's quest that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped base-game quest, or the game quest that a wrapped mod quest drives.</returns>
+        [DirectGameAccess]
+        public S1Quests.Quest ToS1() =>
+            _isBaseGameQuest ? _baseGameQuest! : _modQuest!.S1Quest;
+
+        /// <summary>
+        /// Wraps a game quest, whether it is a base-game quest or one created through S1API.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <param name="quest">The game quest to wrap.</param>
+        /// <returns>
+        /// A new wrapper, or <see langword="null"/> when <paramref name="quest"/> is <see langword="null"/>.
+        /// </returns>
+        [DirectGameAccess]
+        public static QuestWrapper? FromS1(S1Quests.Quest? quest)
+        {
+            if (quest is null)
+                return null;
+
+            Quest? modQuest = Quest.FromS1(quest);
+            return modQuest is null ? new QuestWrapper(quest) : new QuestWrapper(modQuest);
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using S1Delivery = Il2CppScheduleOne.Delivery;
 #elif MONOMELON
@@ -30,6 +31,19 @@ namespace S1API.Deliveries
         /// INTERNAL: Gets the native delivery represented by this wrapper.
         /// </summary>
         internal S1Delivery.DeliveryInstance NativeDelivery { get; }
+
+        /// <summary>
+        /// Gets the game's delivery instance that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game delivery instance.</returns>
+        [DirectGameAccess]
+        public S1Delivery.DeliveryInstance ToS1() =>
+            NativeDelivery;
 
         /// <summary>
         /// Gets the delivery's unique identifier.

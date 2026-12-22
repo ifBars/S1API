@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2Cpp;
 using S1Cartel = Il2CppScheduleOne.Cartel;
@@ -31,6 +32,19 @@ namespace S1API.Cartel
         /// INTERNAL: Reference to the game Cartel instance.
         /// </summary>
         internal readonly S1Cartel.Cartel S1Cartel;
+
+        /// <summary>
+        /// Gets the game's cartel that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game cartel.</returns>
+        [DirectGameAccess]
+        public S1Cartel.Cartel ToS1() =>
+            this.S1Cartel;
 
         /// <summary>
         /// INTERNAL: Constructor to create a wrapper from a game Cartel instance.

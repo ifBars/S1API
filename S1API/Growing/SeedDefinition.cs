@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Growing = Il2CppScheduleOne.Growing;
 #elif MONOMELON
@@ -22,6 +23,19 @@ namespace S1API.Growing
         /// </summary>
         internal S1Growing.SeedDefinition S1SeedDefinition =>
             CrossType.As<S1Growing.SeedDefinition>(S1ItemDefinition);
+
+        /// <summary>
+        /// Gets the game's seed definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game seed definition.</returns>
+        [DirectGameAccess]
+        public new S1Growing.SeedDefinition ToS1() =>
+            this.S1SeedDefinition;
 
         /// <summary>
         /// INTERNAL: Create a new wrapper around an existing SeedDefinition.

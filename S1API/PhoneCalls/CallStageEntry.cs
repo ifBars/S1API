@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1ScriptableObjects = Il2CppScheduleOne.ScriptableObjects;
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Variables = Il2CppScheduleOne.Variables;
@@ -35,6 +36,19 @@ namespace S1API.PhoneCalls
         /// INTERNAL: The stored reference to the Stage entry in-game;
         /// </summary>
         internal readonly S1ScriptableObjects.PhoneCallData.Stage S1Stage;
+
+        /// <summary>
+        /// Gets the game's phone call stage that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game phone call stage.</returns>
+        [DirectGameAccess]
+        public S1ScriptableObjects.PhoneCallData.Stage ToS1() =>
+            this.S1Stage;
 
         // ReSharper disable once MemberCanBePrivate.Global
         /// <summary>

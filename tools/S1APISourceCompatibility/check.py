@@ -34,7 +34,10 @@ def main():
         report = result.stdout.decode("utf-8")
         print(report)
         annotate(report)
-        sys.exit("Expose a managed S1API wrapper for the new native game type.")
+        sys.exit(
+            "Expose a managed S1API wrapper for the new native game type. "
+            "Only ToS1 and FromS1 members marked [DirectGameAccess] may carry one."
+        )
     if result.returncode != 2 or not result.stdout.strip():
         sys.exit("Source compatibility comparison could not complete.")
 

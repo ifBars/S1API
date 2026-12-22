@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
 using S1ItemFramework = ScheduleOne.ItemFramework;
@@ -20,6 +21,19 @@ namespace S1API.Money
         /// </summary>
         internal S1ItemFramework.CashInstance S1CashInstance =>
             CrossType.As<S1ItemFramework.CashInstance>(S1ItemInstance);
+
+        /// <summary>
+        /// Gets the game's cash instance that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game cash instance.</returns>
+        [DirectGameAccess]
+        public new S1ItemFramework.CashInstance ToS1() =>
+            this.S1CashInstance;
 
         /// <summary>
         /// INTERNAL: Creates an instance of cash from the in-game item instance.

@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Economy = Il2CppScheduleOne.Economy;
 #elif MONOMELON
 using S1Economy = ScheduleOne.Economy;
@@ -22,6 +23,19 @@ namespace S1API.DeadDrops
         /// INTERNAL: Stores a reference to the game dead drop instance.
         /// </summary>
         internal readonly S1Economy.DeadDrop S1DeadDrop;
+
+        /// <summary>
+        /// Gets the game's dead drop that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game dead drop.</returns>
+        [DirectGameAccess]
+        public S1Economy.DeadDrop ToS1() =>
+            this.S1DeadDrop;
 
         /// <summary>
         /// The cached storage instance.

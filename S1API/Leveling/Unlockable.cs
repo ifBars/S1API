@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Levelling = Il2CppScheduleOne.Levelling;
 #elif MONOMELON
@@ -17,6 +18,19 @@ namespace S1API.Leveling
         /// INTERNAL: The native unlockable reference.
         /// </summary>
         internal S1Levelling.Unlockable Native { get; }
+
+        /// <summary>
+        /// Gets the game's unlockable that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game unlockable.</returns>
+        [DirectGameAccess]
+        public S1Levelling.Unlockable ToS1() =>
+            Native;
 
         /// <summary>
         /// Creates an unlockable tied to a specific rank and tier.

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppScheduleOne.Product;
 using S1MethDefinition = Il2CppScheduleOne.Product.MethDefinition;
@@ -26,6 +27,19 @@ namespace S1API.Products
         /// </summary>
         internal S1MethDefinition S1MethDefinition =>
             CrossType.As<S1MethDefinition>(S1ItemDefinition);
+
+        /// <summary>
+        /// Gets the game's meth definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game meth definition.</returns>
+        [DirectGameAccess]
+        public new S1MethDefinition ToS1() =>
+            this.S1MethDefinition;
 
         /// <summary>
         /// Represents the definition of a Meth product in the product framework.

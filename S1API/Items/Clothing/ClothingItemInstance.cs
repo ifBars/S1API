@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Clothing = Il2CppScheduleOne.Clothing;
 #elif MONOMELON
 using S1Clothing = ScheduleOne.Clothing;
@@ -18,6 +19,19 @@ namespace S1API.Items.Clothing
         /// INTERNAL: Reference to the in-game clothing item instance.
         /// </summary>
         internal readonly S1Clothing.ClothingInstance S1ClothingInstance;
+
+        /// <summary>
+        /// Gets the game's clothing instance that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game clothing instance.</returns>
+        [DirectGameAccess]
+        public new S1Clothing.ClothingInstance ToS1() =>
+            this.S1ClothingInstance;
 
         /// <summary>
         /// INTERNAL: Creates a ClothingItemInstance wrapper.

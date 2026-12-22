@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1NPCBehaviour = Il2CppScheduleOne.NPCs.Behaviour;
 using S1NPCs = Il2CppScheduleOne.NPCs;
@@ -18,6 +19,19 @@ namespace S1API.Law
     public sealed class PatrolGroup
     {
         internal readonly S1NPCBehaviour.PatrolGroup S1PatrolGroup;
+
+        /// <summary>
+        /// Gets the game's patrol group that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game patrol group.</returns>
+        [DirectGameAccess]
+        public S1NPCBehaviour.PatrolGroup ToS1() =>
+            this.S1PatrolGroup;
 
         internal PatrolGroup(S1NPCBehaviour.PatrolGroup s1PatrolGroup)
         {

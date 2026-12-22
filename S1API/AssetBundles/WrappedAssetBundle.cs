@@ -136,6 +136,51 @@ namespace S1API.AssetBundles
         /// </summary>
         /// <param name="unloadAllLoadedObjects">Whether to unload all loaded objects as well.</param>
         public void Unload(bool unloadAllLoadedObjects) => _realBundle.Unload(unloadAllLoadedObjects);
+
+#if IL2CPPMELON
+        /// <summary>
+        /// Loads an asset by name using a managed <see cref="System.Type"/>.
+        /// </summary>
+        /// <param name="name">The asset name.</param>
+        /// <param name="type">The managed type of the asset.</param>
+        /// <returns>The loaded asset.</returns>
+        public Object Load(string name, System.Type type) => LoadAsset(name, type);
+
+        /// <summary>
+        /// Loads an asset by name using a managed <see cref="System.Type"/>.
+        /// </summary>
+        /// <param name="name">The asset name.</param>
+        /// <param name="type">The managed type of the asset.</param>
+        /// <returns>The loaded asset.</returns>
+        public Object LoadAsset(string name, System.Type type) =>
+            LoadAsset(name, Il2CppInterop.Runtime.Il2CppType.From(type));
+
+        /// <summary>
+        /// Asynchronously loads an asset by name using a managed <see cref="System.Type"/>.
+        /// </summary>
+        /// <param name="name">The asset name.</param>
+        /// <param name="type">The managed type of the asset.</param>
+        /// <returns>The pending request.</returns>
+        public WrappedAssetBundleRequest LoadAssetAsync(string name, System.Type type) =>
+            LoadAssetAsync(name, Il2CppInterop.Runtime.Il2CppType.From(type));
+
+        /// <summary>
+        /// Loads all assets from the bundle using a managed <see cref="System.Type"/>.
+        /// </summary>
+        /// <param name="type">The managed type of the assets.</param>
+        /// <returns>The loaded assets.</returns>
+        public Object[] LoadAllAssets(System.Type type) =>
+            LoadAllAssets(Il2CppInterop.Runtime.Il2CppType.From(type));
+
+        /// <summary>
+        /// Loads an asset and its sub-assets by name using a managed <see cref="System.Type"/>.
+        /// </summary>
+        /// <param name="name">The asset name.</param>
+        /// <param name="type">The managed type of the assets.</param>
+        /// <returns>The loaded assets.</returns>
+        public Object[] LoadAssetWithSubAssets(string name, System.Type type) =>
+            LoadAssetWithSubAssets(name, Il2CppInterop.Runtime.Il2CppType.From(type));
+#endif
     }
 }
 

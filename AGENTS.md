@@ -51,7 +51,7 @@ These pass Mono and unit tests but break on IL2CPP. Check for them in every chan
 - **Folded native bodies (ICF).** IL2CPP folds identical trivial methods (`return true`, one-line getters/setters) into one native function. A Harmony detour on a folded body runs for every sharer and crashes before the patch body executes. Check every new IL2CPP patch target for shared RVAs. Restrict an unsafe target to Mono with Harmony `Prepare(MethodBase)` and observe the state another way on IL2CPP (for example, polling).
 - **Inlining.** A small native method can be inlined into its caller, so a patch on it never fires on IL2CPP. Check the caller's disassembly when behavior depends on the patch running.
 - **Delegates and events.** Share event-registration state by native component identity so a handler added through one wrapper instance can be removed through another.
-- **Leaking native types.** Public signatures, event args and generic arguments must never expose `ScheduleOne.*`, `Il2CppScheduleOne.*` or Il2CppInterop types. CI fails the build when they do.
+- **Leaking native types.** Public signatures, event args and generic arguments must never expose `ScheduleOne.*`, `Il2CppScheduleOne.*` or Il2CppInterop types. CI fails the build when they do. The only exception is a wrapper's `ToS1()` or `FromS1()` member marked `[DirectGameAccess]`.
 
 ## Build and Test
 
