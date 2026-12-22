@@ -44,7 +44,7 @@ jobs:
           for branch in stable beta; do
             found=""
             for event in push workflow_dispatch; do
-              runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docs.yml/runs?branch=$branch&event=$event&status=success&per_page=20" \
+              runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docs.yml/runs?branch=$branch&event=$event&status=success&per_page=100" \
                 --jq '.workflow_runs[] | "\(.created_at) \(.id)"')"
               found+="$runs"$'\n'
             done
