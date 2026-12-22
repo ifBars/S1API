@@ -1,7 +1,7 @@
 # S1API - A Schedule One Mono / Il2Cpp Cross Compatibility Layer
 
 [![IL2CPP Build Check](https://github.com/ifBars/S1API/actions/workflows/il2cpp-build-check.yml/badge.svg?branch=stable)](https://github.com/ifBars/S1API/actions/workflows/il2cpp-build-check.yml)
-[![Build and Deploy Documentation](https://github.com/ifBars/S1API/actions/workflows/docs.yml/badge.svg)](https://github.com/ifBars/S1API/actions/workflows/docs.yml)
+[![Deploy Documentation](https://github.com/ifBars/S1API/actions/workflows/docs-deploy.yml/badge.svg)](https://github.com/ifBars/S1API/actions/workflows/docs-deploy.yml)
 [![GitHub stars](https://img.shields.io/github/stars/ifBars/S1API)](https://github.com/ifBars/S1API/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/ifBars/S1API)](https://github.com/ifBars/S1API/network/members)
 [![GitHub issues](https://img.shields.io/github/issues/ifBars/S1API)](https://github.com/ifBars/S1API/issues)

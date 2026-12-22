@@ -11,10 +11,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   deploy:
     # A pull request can come from a fork branch that is also called `stable` or `beta`.
@@ -22,6 +18,10 @@ jobs:
       github.ref == 'refs/heads/stable' &&
       (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'))
+    # Set on the job, not the workflow: a skipped run (such as after a failed build) must not replace a waiting deploy.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
