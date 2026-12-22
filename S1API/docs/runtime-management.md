@@ -49,12 +49,10 @@ public sealed class MyCustomNPC : NPC
     
     protected override void OnResponseLoaded(Response response)
     {
-        // Called for each saved text message response
-        if (response.ID == "DEAL_RESPONSE")
+        // Called for each saved text message response. Callbacks are not saved, so attach them again.
+        if (response.Label == "DEAL_RESPONSE")
         {
-            response.OnSelected(() => {
-                // Re-attach callback to loaded response
-            });
+            response.OnTriggered = () => Debug.Log("Player chose to make a deal!");
         }
     }
 }
@@ -155,12 +153,9 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Subscribe to health events
-    OnHealthChanged += (oldHealth, newHealth) => {
-        Debug.Log($"Health changed from {oldHealth} to {newHealth}");
-        if (newHealth <= 0) {
-            Debug.Log($"{FullName} has died!");
-        }
-    };
+    OnAttackedByPlayer += player => Debug.Log($"{FullName} was attacked, health is now {CurrentHealth}");
+    OnKnockedOut += () => Debug.Log($"{FullName} was knocked out");
+    OnDeath += () => Debug.Log($"{FullName} has died!");
 }
 ```
 
@@ -184,8 +179,11 @@ var movement = Movement;
 
 // Movement state
 bool isMoving = movement.IsMoving;
-Vector3 destination = movement.Destination;
-float speed = movement.Speed;
+Vector3 destination = movement.CurrentDestination;
+
+// Movement speed
+float walkSpeed = movement.DefaultWalkSpeed;
+movement.SpeedMultiplier = 1.5f;
 ```
 
 ## Messaging System
@@ -198,8 +196,8 @@ SendTextMessage("Hello! How are you today?");
 
 // Message with responses
 SendTextMessage("Want to make a deal?", new[] {
-    new Response("YES_DEAL", "Yes, let's make a deal!"),
-    new Response("NO_DEAL", "Not interested")
+    new Response { Label = "YES_DEAL", Text = "Yes, let's make a deal!" },
+    new Response { Label = "NO_DEAL", Text = "Not interested" }
 }, responseDelay: 2f);
 ```
 
@@ -207,11 +205,13 @@ SendTextMessage("Want to make a deal?", new[] {
 
 ```csharp
 // Set up response callbacks
-var response = new Response("DEAL_RESPONSE", "Let's make a deal!");
-response.OnSelected(() => {
-    Debug.Log("Player chose to make a deal!");
-    // Handle deal logic
-});
+var response = new Response
+{
+    Label = "DEAL_RESPONSE",
+    Text = "Let's make a deal!",
+    OnTriggered = () => Debug.Log("Player chose to make a deal!")
+};
+SendTextMessage("What do you say?", new[] { response });
 ```
 
 ### Conversation Settings
@@ -257,9 +257,9 @@ protected override void OnCreated()
 ### Available Components
 
 ```csharp
-// Appearance system
+// Appearance system (Height is in S1API.Entities.Appearances.CustomizationFields)
 var appearance = Appearance;
-appearance.Set<CustomizationFields.Height>(1.1f);
+appearance.Set<Height>(1.1f);
 appearance.Build();
 
 // Dialogue system
@@ -271,7 +271,6 @@ dialogue.BuildAndRegisterContainer("MyDialogue", c => {
 // Schedule system
 var schedule = Schedule;
 schedule.Enable();
-schedule.InitializeActions();
 
 // Customer system
 var customer = Customer;
@@ -283,11 +282,11 @@ relationship.Add(1.0f);
 
 // Inventory system
 var inventory = Inventory;
-bool hasItem = inventory.HasItem("SpecialItem");
+bool hasRoom = inventory.CanItemFit("ogkush");
 
 // Movement system
 var movement = Movement;
-movement.Goto(new Vector3(10, 0, 10));
+movement.SetDestination(new Vector3(10, 0, 10));
 ```
 
 ### Component Events
@@ -298,16 +297,16 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Subscribe to component events
-    Customer.OnDealCompleted(() => {
-        Debug.Log("Deal completed!");
-    });
+    Customer.OnDealCompleted += () => {
+        Debug.Log($"Deal completed with {FullName}!");
+    };
     
-    Relationship.OnChanged(delta => {
+    Relationship.OnChanged += delta => {
         Debug.Log($"Relationship changed by {delta}");
-    });
+    };
     
     OnInventoryChanged += () => {
-        Debug.Log("Inventory changed!");
+        Debug.Log($"Inventory of {FullName} changed!");
     };
 }
 ```
@@ -330,13 +329,12 @@ protected override void OnCreated()
     
     // Enable systems
     Schedule.Enable();
-    Schedule.InitializeActions();
     
     // Set up events
-    Customer.OnDealCompleted(() => {
+    Customer.OnDealCompleted += () => {
         SendTextMessage("Thanks for the business!");
         Relationship.Add(0.5f);
-    });
+    };
 }
 ```
 
@@ -347,9 +345,9 @@ protected override void OnCreated()
 {
     base.OnCreated();
     
-    // Set up dynamic behavior based on time
-    var currentTime = GameTime.CurrentTime;
-    if (currentTime.Hour >= 18) { // Evening
+    // Set up dynamic behavior based on the time when the NPC is created.
+    // TimeManager is in S1API.GameTime and its times are 24-hour HHMM values.
+    if (TimeManager.CurrentTime >= 1800) { // Evening
         SendTextMessage("Good evening! How can I help?");
         Aggressiveness = 2f; // Less aggressive in evening
     } else { // Daytime
@@ -357,9 +355,9 @@ protected override void OnCreated()
         Aggressiveness = 4f; // More aggressive during day
     }
     
-    // Set up health monitoring
-    OnHealthChanged += (oldHealth, newHealth) => {
-        if (newHealth < 50) {
+    // React to being attacked
+    OnAttackedByPlayer += player => {
+        if (CurrentHealth < MaxHealth / 2f) {
             SendTextMessage("I'm not feeling well...");
             Aggressiveness = 1f; // Less aggressive when injured
         }
@@ -375,12 +373,12 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Set up event-driven interactions
-    Customer.OnUnlocked(() => {
+    Customer.OnUnlocked += () => {
         SendTextMessage("Hey, I'm looking for some products...");
         Relationship.Add(0.5f);
-    });
+    };
     
-    Customer.OnDealCompleted(() => {
+    Customer.OnDealCompleted += () => {
         SendTextMessage("Great doing business with you!");
         Relationship.Add(1.0f);
         
@@ -389,15 +387,15 @@ protected override void OnCreated()
             Relationship.UnlockConnections();
             SendTextMessage("I can introduce you to some friends!");
         }
-    });
+    };
     
-    Relationship.OnChanged(delta => {
+    Relationship.OnChanged += delta => {
         if (delta > 0) {
             SendTextMessage("I appreciate your help!");
         } else if (delta < 0) {
             SendTextMessage("I'm not happy about this...");
         }
-    });
+    };
 }
 ```
 
@@ -412,14 +410,9 @@ protected override void OnCreated()
     if (IsPhysical) {
         // Physical NPC behavior
         Schedule.Enable();
-        Schedule.InitializeActions();
         
-        // Set up movement-based interactions
-        OnPositionChanged += (oldPos, newPos) => {
-            if (Vector3.Distance(newPos, Player.Position) < 5f) {
-                SendTextMessage("Hey there!");
-            }
-        };
+        // Check once per in-game hour whether the player is close
+        TimeManager.OnHourPass += GreetNearbyPlayer;
     } else {
         // Non-physical NPC behavior
         SendTextMessage("I'm here if you need me.");
@@ -429,10 +422,25 @@ protected override void OnCreated()
     }
 }
 
+protected override void OnDestroyed()
+{
+    // TimeManager keeps its subscribers when the player leaves the save
+    TimeManager.OnHourPass -= GreetNearbyPlayer;
+    base.OnDestroyed();
+}
+
+private void GreetNearbyPlayer()
+{
+    Player player = Player.Local;
+    if (player != null && Vector3.Distance(Position, player.Position) < 5f) {
+        SendTextMessage("Hey there!");
+    }
+}
+
 private IEnumerator PeriodicMessages()
 {
     while (true) {
-        yield return new WaitForSeconds(300f); // 5 minutes
+        yield return new WaitForSeconds(300f); // 5 real minutes, about 5 in-game hours
         
         string[] messages = {
             "Hey, I heard some interesting news...",
@@ -479,9 +487,9 @@ protected override void OnCreated()
         Aggressiveness = 3f;
         
         // Set up events
-        Customer.OnDealCompleted(() => {
+        Customer.OnDealCompleted += () => {
             // Event handling
-        });
+        };
     }
     catch (Exception ex)
     {

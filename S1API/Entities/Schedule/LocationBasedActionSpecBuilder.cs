@@ -19,8 +19,8 @@ namespace S1API.Entities.Schedule
         /// </summary>
         /// <param name="plan">Owning schedule builder.</param>
         /// <param name="destination">Destination position for the location-based action.</param>
-        /// <param name="startTime">Action start time in minutes from midnight.</param>
-        /// <param name="durationMinutes">Action duration in minutes.</param>
+        /// <param name="startTime">Action start time in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).</param>
+        /// <param name="durationMinutes">Action duration in in-game minutes, counted from the start time and including the walk.</param>
         internal LocationBasedActionSpecBuilder(PrefabScheduleBuilder plan, Vector3 destination, int startTime, int durationMinutes)
         {
             _plan = plan;
@@ -44,9 +44,9 @@ namespace S1API.Entities.Schedule
         }
 
         /// <summary>
-        /// Sets whether the NPC should face destination direction while walking.
+        /// Sets whether the NPC should turn to the destination marker's forward direction on arrival. The marker always points along world +Z.
         /// </summary>
-        /// <param name="value">Whether to face destination direction.</param>
+        /// <param name="value">Whether to turn on arrival.</param>
         /// <returns>This sub-builder for chaining.</returns>
         public LocationBasedActionSpecBuilder FaceDestinationDirection(bool value = true)
         {

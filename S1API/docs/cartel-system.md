@@ -298,7 +298,7 @@ if (cartel?.GoonPool != null)
     CartelGoon goon = goonPool.SpawnGoon(new Vector3(10, 0, 20));
 
     // Spawn multiple goons
-    List<CartelGoon> goons = goonPool.SpawnGoons(3);
+    List<CartelGoon> goons = goonPool.SpawnGoons(new Vector3(10, 0, 20), 3);
 
     // Spawn goons at specific positions
     Vector3[] positions = new Vector3[]

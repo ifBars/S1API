@@ -21,12 +21,12 @@ namespace S1API.GameTime
         public static Action OnHourPass = delegate { };
 
         /// <summary>
-        /// Called when a new in-game day starts.
+        /// Called when a new in-game day starts: at midnight, or on waking if the player slept through midnight.
         /// </summary>
         public static Action OnDayPass = delegate { };
 
         /// <summary>
-        /// Called when a new in-game week starts.
+        /// Called when a new in-game week starts, on the change to Monday.
         /// </summary>
         public static Action OnWeekPass = delegate { };
 
@@ -37,12 +37,13 @@ namespace S1API.GameTime
 
         /// <summary>
         /// Called when the player finishes sleeping.
-        /// Parameter: total minutes skipped during sleep.
+        /// Parameter: the difference in minutes between the two times of day, as the game reports it. This is the time
+        /// slept only if the player went to sleep after midnight; sleeping from 22:00 to 7:00 reports 900, not 540.
         /// </summary>
         public static Action<int> OnSleepEnd = delegate { };
 
         /// <summary>
-        /// Called at every tick of gametime.
+        /// Called on every game tick, about every half second of real time. This is not once per in-game minute.
         /// </summary>
         public static Action OnTick = delegate { };
 
@@ -174,12 +175,12 @@ namespace S1API.GameTime
         public static int CurrentTime => S1GameTime.TimeManager.Instance.CurrentTime;
 
         /// <summary>
-        /// Whether it is currently nighttime in-game.
+        /// Whether it is currently nighttime in-game (6:00 PM to 6:00 AM).
         /// </summary>
         public static bool IsNight => S1GameTime.TimeManager.Instance.IsNight;
 
         /// <summary>
-        /// Whether the game is currently at the end of the day (4:00 AM).
+        /// Whether the game is currently at the end of the day (4:00 AM), when the clock stops until the player sleeps.
         /// </summary>
         public static bool IsEndOfDay => S1GameTime.TimeManager.Instance.IsEndOfDay;
 
@@ -189,7 +190,7 @@ namespace S1API.GameTime
         public static bool SleepInProgress => S1GameTime.SleepController.Instance?.IsSleepInProgress ?? false;
 
         /// <summary>
-        /// The current normalized time of day (0.0 = start, 1.0 = end).
+        /// The current normalized time of day (0.0 = midnight, 0.5 = noon).
         /// </summary>
         public static float NormalizedTime => S1GameTime.TimeManager.Instance.NormalizedTimeOfDay;
 
@@ -200,8 +201,9 @@ namespace S1API.GameTime
 
         /// <summary>
         /// Sets the current time manually and synchronizes across the network.
-        /// This can only be called by the host.
+        /// This can only be called by the host. It does not change the day.
         /// </summary>
+        /// <param name="time24h">The time in 24-hour HHMM format (e.g. 1330 for 1:30 PM).</param>
         public static void SetTime(int time24h) => S1GameTime.TimeManager.Instance.SetTime_Server(time24h);
 
         /// <summary>
@@ -221,7 +223,7 @@ namespace S1API.GameTime
         }
 
         /// <summary>
-        /// Converts 24-hour time to total minutes.
+        /// Converts 24-hour HHMM time to minutes from midnight (e.g. 1330 to 810).
         /// </summary>
         public static int GetMinutesFrom24HourTime(int time24h)
         {
@@ -229,7 +231,7 @@ namespace S1API.GameTime
         }
 
         /// <summary>
-        /// Converts total minutes into 24-hour time format.
+        /// Converts minutes from midnight to 24-hour HHMM time (e.g. 810 to 1330).
         /// </summary>
         public static int Get24HourTimeFromMinutes(int minutes)
         {

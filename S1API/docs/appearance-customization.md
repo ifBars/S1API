@@ -31,7 +31,16 @@ These IDs can also be passed to the appearance layer helpers.
 
 ## Overview
 
-The appearance system uses a builder pattern to configure various aspects of the NPC's visual appearance:
+The appearance system uses a builder pattern to configure various aspects of the NPC's visual appearance. The samples on this page use these `using` lines:
+
+```csharp
+using AccessoryFields = S1API.Entities.Appearances.AccessoryFields;
+using BodyLayerFields = S1API.Entities.Appearances.BodyLayerFields;
+using CustomizationFields = S1API.Entities.Appearances.CustomizationFields;
+using FaceLayerFields = S1API.Entities.Appearances.FaceLayerFields;
+```
+
+Each field class has constants for the game's assets, such as `BodyLayerFields.Shirts.TShirt`. Use them instead of typing asset paths, so that a mistake is a compile error.
 
 ```csharp
 protected override void OnCreated()
@@ -42,8 +51,8 @@ protected override void OnCreated()
         .Set<CustomizationFields.Gender>(0.5f)
         .Set<CustomizationFields.Height>(1.1f)
         .Set<CustomizationFields.SkinColor>(new Color32(150, 120, 95, 255))
-        .WithFaceLayer<FaceLayerFields.Eyes>("Avatar/Layers/Face/Eyes_Happy", Color.black)
-        .WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/T-Shirt", Color.red)
+        .WithFaceLayer<FaceLayerFields.Eyes>(FaceLayerFields.Eyes.TiredEyes, Color.black)
+        .WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.TShirt, Color.red)
         .Build(); // Generates mugshot and applies appearance
 }
 ```
@@ -106,10 +115,10 @@ Appearance.Set<CustomizationFields.SkinColor>(new Color32(150, 120, 95, 255));
 Appearance.Set<CustomizationFields.EyeBallTint>(Color.blue);
 
 // Hair color
-Appearance.Set<CustomizationFields.HairColor>(Color.brown);
+Appearance.Set<CustomizationFields.HairColor>(new Color(0.35f, 0.2f, 0.1f));
 
-// Hair style (path to hair asset)
-Appearance.Set<CustomizationFields.HairStyle>("Avatar/Hair/Spiky/Spiky");
+// Hair style
+Appearance.Set<CustomizationFields.HairStyle>(CustomizationFields.HairStyle.Spiky);
 ```
 
 ### Facial Features
@@ -125,7 +134,7 @@ Appearance.Set<CustomizationFields.EyebrowThickness>(0.6f);
 Appearance.Set<CustomizationFields.EyebrowRestingHeight>(0.1f);
 Appearance.Set<CustomizationFields.EyebrowRestingAngle>(0.05f);
 
-// Eyelid states (left, right)
+// Eyelid states (top lid, bottom lid)
 Appearance.Set<CustomizationFields.EyeLidRestingStateLeft>((0.5f, 0.5f));
 Appearance.Set<CustomizationFields.EyeLidRestingStateRight>((0.5f, 0.5f));
 ```
@@ -148,38 +157,22 @@ Appearance.Set<CustomizationFields.HairColor>(new Color(0.1f, 0.1f, 0.1f));
 Face layers control facial features and expressions:
 
 ```csharp
-// Eyes with expression and color
-Appearance.WithFaceLayer<FaceLayerFields.Eyes>("Avatar/Layers/Face/Face_Agitated", Color.black);
+// Face expression
+Appearance.WithFaceLayer<FaceLayerFields.Face>(FaceLayerFields.Face.Smile, Color.black);
+
+// Details around the eyes
+Appearance.WithFaceLayer<FaceLayerFields.Eyes>(FaceLayerFields.Eyes.TiredEyes, Color.black);
 
 // Facial hair
-Appearance.WithFaceLayer<FaceLayerFields.FacialHair>("Avatar/Layers/Face/Beard", Color.brown);
-
-// Face expressions
-Appearance.WithFaceLayer<FaceLayerFields.Face>("Avatar/Layers/Face/Face_Happy", Color.white);
+Appearance.WithFaceLayer<FaceLayerFields.FacialHair>(FaceLayerFields.FacialHair.Goatee, new Color(0.35f, 0.2f, 0.1f));
 ```
 
 ### Available Face Layer Fields
 
-- `FaceLayerFields.Eyes`: Eye expressions and styles
-- `FaceLayerFields.FacialHair`: Beards, mustaches, etc.
-- `FaceLayerFields.Face`: Face expressions and overlays
-
-### Face Layer Paths
-
-Common face layer paths:
-
-```csharp
-// Eye expressions
-"Avatar/Layers/Face/Face_Agitated"
-"Avatar/Layers/Face/Face_Happy"
-"Avatar/Layers/Face/Face_Neutral"
-"Avatar/Layers/Face/Face_Sad"
-
-// Facial hair
-"Avatar/Layers/Face/Beard"
-"Avatar/Layers/Face/Mustache"
-"Avatar/Layers/Face/Goatee"
-```
+- `FaceLayerFields.Face`: Expressions, such as `Neutral`, `Smile` and `Agitated`
+- `FaceLayerFields.Eyes`: Details around the eyes, such as `TiredEyes`, `EyeShadow` and `Freckles`
+- `FaceLayerFields.FacialHair`: `Goatee`, `Stubble` and `Swirl`
+- `FaceLayerFields.FaceTattoos`: Face tattoos
 
 ## Body Layers
 
@@ -187,41 +180,24 @@ Body layers control clothing and body appearance:
 
 ```csharp
 // Shirts
-Appearance.WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/T-Shirt", Color.red);
-Appearance.WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/Shirt", Color.white);
-Appearance.WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/RolledButtonUp", Color.blue);
+Appearance.WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.TShirt, Color.red);
+Appearance.WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.Buttonup, Color.white);
+Appearance.WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.RolledButtonUp, Color.blue);
 
 // Pants
-Appearance.WithBodyLayer<BodyLayerFields.Pants>("Avatar/Layers/Bottom/Jeans", Color.blue);
-Appearance.WithBodyLayer<BodyLayerFields.Pants>("Avatar/Layers/Bottom/Jorts", new Color(0.15f, 0.2f, 0.3f));
+Appearance.WithBodyLayer<BodyLayerFields.Pants>(BodyLayerFields.Pants.Jeans, Color.blue);
+Appearance.WithBodyLayer<BodyLayerFields.Pants>(BodyLayerFields.Pants.Jorts, new Color(0.15f, 0.2f, 0.3f));
 
-// Undergarments
-Appearance.WithBodyLayer<BodyLayerFields.Undergarments>("Avatar/Layers/Underwear/Boxers", Color.white);
+// Gloves
+Appearance.WithBodyLayer<BodyLayerFields.Accessories>(BodyLayerFields.Accessories.FingerlessGloves, Color.black);
 ```
 
 ### Available Body Layer Fields
 
-- `BodyLayerFields.Shirts`: Tops, shirts, jackets
-- `BodyLayerFields.Pants`: Bottoms, pants, shorts
-- `BodyLayerFields.Undergarments`: Underwear, bras, etc.
-
-### Body Layer Paths
-
-Common body layer paths:
-
-```csharp
-// Tops
-"Avatar/Layers/Top/T-Shirt"
-"Avatar/Layers/Top/Shirt"
-"Avatar/Layers/Top/RolledButtonUp"
-"Avatar/Layers/Top/Hoodie"
-
-// Bottoms
-"Avatar/Layers/Bottom/Jeans"
-"Avatar/Layers/Bottom/Jorts"
-"Avatar/Layers/Bottom/Shorts"
-"Avatar/Layers/Bottom/Sweatpants"
-```
+- `BodyLayerFields.Shirts`: Tops, such as `TShirt`, `VNeck` and `Overalls`
+- `BodyLayerFields.Pants`: Bottoms, such as `Jeans`, `CargoPants` and `FemaleUnderwear`
+- `BodyLayerFields.Accessories`: `Gloves` and `FingerlessGloves`
+- `BodyLayerFields.ChestTattoos`, `LeftArmTattoos` and `RightArmTattoos`: Tattoos
 
 ## Accessory Layers
 
@@ -229,39 +205,26 @@ Accessory layers control shoes, hats, and other accessories:
 
 ```csharp
 // Shoes
-Appearance.WithAccessoryLayer<AccessoryFields.Feet>("Avatar/Accessories/Feet/Sneakers/Sneakers", Color.red);
-Appearance.WithAccessoryLayer<AccessoryFields.Feet>("Avatar/Accessories/Feet/Boots", Color.brown);
+Appearance.WithAccessoryLayer<AccessoryFields.Feet>(AccessoryFields.Feet.Sneakers, Color.red);
+Appearance.WithAccessoryLayer<AccessoryFields.Feet>(AccessoryFields.Feet.CombatBoots, new Color(0.35f, 0.2f, 0.1f));
 
 // Hats
-Appearance.WithAccessoryLayer<AccessoryFields.Head>("Avatar/Accessories/Head/BaseballCap", Color.blue);
+Appearance.WithAccessoryLayer<AccessoryFields.Head>(AccessoryFields.Head.Cap, Color.blue);
 
 // Jewelry
-Appearance.WithAccessoryLayer<AccessoryFields.Neck>("Avatar/Accessories/Neck/Necklace", Color.gold);
+Appearance.WithAccessoryLayer<AccessoryFields.Neck>(AccessoryFields.Neck.GoldChain, new Color(1f, 0.84f, 0f));
 ```
 
 ### Available Accessory Fields
 
-- `AccessoryFields.Feet`: Shoes, boots, sneakers
-- `AccessoryFields.Head`: Hats, caps, helmets
-- `AccessoryFields.Neck`: Necklaces, scarves
-- `AccessoryFields.Hands`: Gloves, rings
-- `AccessoryFields.Waist`: Belts, holsters
-
-### Accessory Paths
-
-Common accessory paths:
-
-```csharp
-// Shoes
-"Avatar/Accessories/Feet/Sneakers/Sneakers"
-"Avatar/Accessories/Feet/Boots"
-"Avatar/Accessories/Feet/Sandals"
-
-// Hats
-"Avatar/Accessories/Head/BaseballCap"
-"Avatar/Accessories/Head/Beanie"
-"Avatar/Accessories/Head/Hat"
-```
+- `AccessoryFields.Head`: Hats and glasses, such as `Cap`, `Beanie` and `RectangleFrameGlasses`
+- `AccessoryFields.FacialHair`: `Chevron`
+- `AccessoryFields.Neck`: `GoldChain`
+- `AccessoryFields.Chest`: Jackets and vests, such as `Blazer` and `OpenVest`
+- `AccessoryFields.Hands`: `Polex`
+- `AccessoryFields.Waist`: Belts and aprons, such as `Belt` and `Apron`
+- `AccessoryFields.Bottom`: `LongSkirt` and `MediumSkirt`
+- `AccessoryFields.Feet`: Shoes, such as `Sneakers`, `CombatBoots` and `Sandals`
 
 ## Random Appearance Generation
 
@@ -282,13 +245,13 @@ protected override void OnCreated()
 
 ### Partial Random Generation
 
-You can set some properties and randomize others:
+`GenerateRandomAppearance` overwrites earlier settings, so call it first and then set the properties you want to choose yourself:
 
 ```csharp
+Appearance.GenerateRandomAppearance();
 Appearance
     .Set<CustomizationFields.Gender>(0.0f) // Force male
     .Set<CustomizationFields.Height>(1.0f) // Force height
-    .GenerateRandomAppearance() // Randomize everything else
     .Build();
 ```
 
@@ -326,17 +289,17 @@ protected override void OnCreated()
         
         // Hair
         .Set<CustomizationFields.HairColor>(new Color(0.1f, 0.1f, 0.1f))
-        .Set<CustomizationFields.HairStyle>("Avatar/Hair/Spiky/Spiky")
+        .Set<CustomizationFields.HairStyle>(CustomizationFields.HairStyle.Spiky)
         
         // Face layers
-        .WithFaceLayer<FaceLayerFields.Eyes>("Avatar/Layers/Face/Face_Agitated", Color.black)
+        .WithFaceLayer<FaceLayerFields.Face>(FaceLayerFields.Face.Agitated, Color.black)
         
         // Body layers
-        .WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/T-Shirt", Color.red)
-        .WithBodyLayer<BodyLayerFields.Pants>("Avatar/Layers/Bottom/Jeans", new Color(0.15f, 0.2f, 0.3f))
+        .WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.TShirt, Color.red)
+        .WithBodyLayer<BodyLayerFields.Pants>(BodyLayerFields.Pants.Jeans, new Color(0.15f, 0.2f, 0.3f))
         
         // Accessories
-        .WithAccessoryLayer<AccessoryFields.Feet>("Avatar/Accessories/Feet/Sneakers/Sneakers", Color.red)
+        .WithAccessoryLayer<AccessoryFields.Feet>(AccessoryFields.Feet.Sneakers, Color.red)
         
         .Build(); // Always call Build() at the end
 }
@@ -359,14 +322,14 @@ protected override void OnCreated()
     if (gender < 0.5f) // Male
     {
         Appearance
-            .Set<CustomizationFields.HairStyle>("Avatar/Hair/Spiky/Spiky")
-            .WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/T-Shirt", Color.blue);
+            .Set<CustomizationFields.HairStyle>(CustomizationFields.HairStyle.Spiky)
+            .WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.TShirt, Color.blue);
     }
     else // Female
     {
         Appearance
-            .Set<CustomizationFields.HairStyle>("Avatar/Hair/Long/Long")
-            .WithBodyLayer<BodyLayerFields.Shirts>("Avatar/Layers/Top/Blouse", Color.pink);
+            .Set<CustomizationFields.HairStyle>(CustomizationFields.HairStyle.LongCurly)
+            .WithBodyLayer<BodyLayerFields.Shirts>(BodyLayerFields.Shirts.VNeck, new Color(1f, 0.75f, 0.8f));
     }
     
     Appearance.Build();
@@ -384,13 +347,13 @@ Appearance configuration is a dynamic process and must be handled during the run
 -   **Configure Appearance in `OnCreated()`**: Always apply appearance changes (using the `Appearance` property) within the `protected override void OnCreated()` method of your custom NPC class.
 -   **Finalize Configuration with `Build()`**: The `Build()` method is mandatory to apply all pending changes to the NPC's visual state. Always call it once after defining all customization fields.
 -   **Provide Error Fallbacks**: Use `GenerateRandomAppearance()` within a `catch` block to ensure the NPC is visually stable even if customization parameters fail to apply.
--   **Use Appropriate Value Types**: Ensure you pass float or Color types for customization values, as required by the specific `CustomizationFields` enum.
+-   **Use Appropriate Value Types**: Ensure you pass float or Color types for customization values, as required by the specific `CustomizationFields` type.
 
 ### Don'ts
 
--   **Don't Configure in `ConfigurePrefab()`**: Never attempt to set appearance or dynamic visual properties within the static `ConfigurePrefab()` method. This method is reserved for identity, schedule, and static defaults.
+-   **Don't Use `Appearance` in `ConfigurePrefab()`**: The property is for `OnCreated()` and later. To set a default look on the prefab, use `builder.WithAppearanceDefaults(...)`.
 -   **Don't Omit `Build()`**: Appearance changes will not take effect unless `Build()` is explicitly called.
--   **Don't Use Invalid Assets/Paths**: Ensure all asset bundle paths or direct asset references are validated before deployment.
+-   **Don't Guess Asset Paths**: Use the constants in the field classes.
 
 ### Error Handling
 

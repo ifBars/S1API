@@ -119,20 +119,20 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Subscribe to relationship changes
-    Relationship.OnChanged(delta => {
+    Relationship.OnChanged += delta => {
         Debug.Log($"Relationship changed by {delta}");
         if (delta > 0) {
             SendTextMessage("I appreciate your help!");
         } else if (delta < 0) {
             SendTextMessage("I'm not happy about this...");
         }
-    });
+    };
     
     // Subscribe to unlock events
-    Relationship.OnUnlocked((type, notify) => {
+    Relationship.OnUnlocked += (type, notify) => {
         Debug.Log($"NPC unlocked via {type}, notify: {notify}");
         SendTextMessage("Hey, I'm available now!");
-    });
+    };
 }
 ```
 
@@ -140,7 +140,6 @@ protected override void OnCreated()
 
 - **OnChanged**: Relationship level changed
 - **OnUnlocked**: NPC was unlocked
-- **OnConnectionUnlocked**: A connected NPC was unlocked
 
 ## Runtime Relationship Management
 
@@ -247,7 +246,7 @@ protected override void OnCreated()
     base.OnCreated();
     
     // Set up relationship events
-    Relationship.OnChanged(delta => {
+    Relationship.OnChanged += delta => {
         if (delta > 0) {
             SendTextMessage("Thanks for your help!");
             if (Relationship.Delta >= 3.0f) {
@@ -259,14 +258,14 @@ protected override void OnCreated()
                 SendTextMessage("I don't trust you anymore.");
             }
         }
-    });
+    };
     
-    Relationship.OnUnlocked((type, notify) => {
+    Relationship.OnUnlocked += (type, notify) => {
         SendTextMessage("Hey, I'm available now!");
         if (type == NPCRelationship.UnlockType.Recommendation) {
             SendTextMessage("Thanks for the recommendation!");
         }
-    });
+    };
 }
 ```
 
@@ -304,34 +303,29 @@ protected override void OnCreated()
 {
     base.OnCreated();
     
-    // Set up relationship-based dialogue
-    Dialogue.BuildAndRegisterContainer("RelationshipDialogue", c => {
-        c.AddNode("ENTRY", () => {
-            var relationship = Relationship.Delta;
-            if (relationship >= 4.0f) {
-                return "Hey best friend! What's up?";
-            } else if (relationship >= 2.0f) {
-                return "Hello friend! How are you?";
-            } else if (relationship >= 1.0f) {
-                return "Hi there. Do I know you?";
-            } else {
-                return "Who are you?";
-            }
-        }, ch => {
-            ch.Add("GREET", "Hello!", "RESPONSE");
-        });
-        
-        c.AddNode("RESPONSE", () => {
-            var relationship = Relationship.Delta;
-            if (relationship >= 3.0f) {
-                return "I'm always happy to see you!";
-            } else {
-                return "Nice to meet you.";
-            }
-        });
-    });
+    // Node text is fixed when the container is built, so build it again whenever a conversation starts
+    BuildRelationshipDialogue();
+    Dialogue.OnConversationStart(BuildRelationshipDialogue);
     
     Dialogue.UseContainerOnInteract("RelationshipDialogue");
+}
+
+private void BuildRelationshipDialogue()
+{
+    float relationship = Relationship.Delta;
+    
+    string greeting = relationship >= 4.0f ? "Hey best friend! What's up?"
+        : relationship >= 2.0f ? "Hello friend! How are you?"
+        : relationship >= 1.0f ? "Hi there. Do I know you?"
+        : "Who are you?";
+    string response = relationship >= 3.0f ? "I'm always happy to see you!" : "Nice to meet you.";
+    
+    Dialogue.BuildAndRegisterContainer("RelationshipDialogue", c => {
+        c.AddNode("ENTRY", greeting, ch => {
+            ch.Add("GREET", "Hello!", "RESPONSE");
+        });
+        c.AddNode("RESPONSE", response);
+    });
 }
 ```
 

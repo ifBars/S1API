@@ -53,6 +53,10 @@ If you use an AI coding agent to create or review custom NPC mods, point it at t
 Here's a minimal example to get you started:
 
 ```csharp
+using S1API.Entities;
+using S1API.Entities.Appearances.CustomizationFields;
+using UnityEngine;
+
 public sealed class MyFirstNPC : NPC
 {
     public override bool IsPhysical => true;
@@ -81,13 +85,12 @@ public sealed class MyFirstNPC : NPC
         
         // Set up appearance
         Appearance
-            .Set<CustomizationFields.Gender>(0.5f)
-            .Set<CustomizationFields.Height>(1.0f)
+            .Set<Gender>(0.5f)
+            .Set<Height>(1.0f)
             .Build();
         
         // Enable systems
         Schedule.Enable();
-        Schedule.InitializeActions();
     }
 }
 ```

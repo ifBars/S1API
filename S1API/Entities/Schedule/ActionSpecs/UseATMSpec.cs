@@ -33,7 +33,7 @@ namespace S1API.Entities.Schedule
     public sealed class UseATMSpec : IScheduleActionSpec
     {
         /// <summary>
-        /// The time when this action should start, in minutes from midnight.
+        /// The time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).
         /// </summary>
         public int StartTime { get; set; }
 

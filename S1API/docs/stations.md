@@ -41,7 +41,7 @@ public class MyMod : MelonMod
         ChemistryStationRecipes.CreateAndRegister(b => b
             .WithRecipeId("my-mod:custom-product")
             .WithTitle("My Custom Recipe")
-            .WithCookTimeMinutes(10)
+            .WithCookTimeMinutes(10) // in-game minutes
             .WithFinalLiquidColor(new Color(0.2f, 0.8f, 0.4f, 1f))
             // Product item must already exist in the registry (base-game or custom item)
             .WithProduct(itemId: "mymod_custom_product_item", quantity: 5)
