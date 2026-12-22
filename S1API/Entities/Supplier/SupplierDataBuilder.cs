@@ -243,6 +243,8 @@ namespace S1API.Entities.Supplier
         /// </summary>
         /// <remarks>
         /// The selected dead drop is reserved from normal supplier delivery selection.
+        /// A dead drop backs only one supplier stash. If another supplier has already
+        /// reserved it, this supplier is not started and S1API logs an error.
         /// Omitting this option preserves the generated stash beside the supplier spawn.
         /// </remarks>
         /// <param name="deadDrop">The dead drop to use as the supplier stash.</param>

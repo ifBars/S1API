@@ -3,8 +3,26 @@ using S1API.Internal.Products;
 
 namespace S1API.Tests.Products;
 
+[Collection(CustomProductRegistryCollection.Name)]
 public sealed class CustomProductSavePersistenceTests
 {
+    [Fact]
+    public void SceneChangeAllowsTheSameSaveToRestoreItsDescriptorsAgain()
+    {
+        try
+        {
+            CustomProductSavePersistence.RestoredSaveFolderForTesting = @"C:\Saves\SaveGame_A";
+
+            CustomProductSavePersistence.InvokePreSceneChangeForTesting();
+
+            Assert.Null(CustomProductSavePersistence.RestoredSaveFolderForTesting);
+        }
+        finally
+        {
+            CustomProductSavePersistence.RestoredSaveFolderForTesting = null;
+        }
+    }
+
     [Fact]
     public void DescriptorAcceptsVanillaRepresentationTemplateId()
     {

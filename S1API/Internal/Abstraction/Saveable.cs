@@ -36,6 +36,8 @@ namespace S1API.Internal.Abstraction
     /// </remarks>
     public abstract class Saveable : Registerable, ISaveable
     {
+        private static readonly Logging.Log SaveableLogger = new Logging.Log("Saveables");
+
         /// <summary>
         /// Determines when this saveable should load relative to base game saveables.
         /// </summary>
@@ -123,11 +125,14 @@ namespace S1API.Internal.Abstraction
         /// INTERNAL: Loads all fields marked with the <see cref="SaveableField"/> attribute from JSON files in the specified folder.
         /// This method uses reflection to find fields with the SaveableField attribute and deserializes their values from JSON files.
         /// After loading all fields, it calls the <see cref="OnLoaded"/> method to allow derived classes to perform additional initialization.
+        /// A field whose file cannot be read or parsed keeps its current value, is logged once with its file path,
+        /// and does not stop the other fields or <see cref="OnLoaded"/>. The unreadable file is copied to
+        /// <c>&lt;file&gt;.corrupt</c> first, because the next save overwrites it with the field's current value.
         /// </summary>
         /// <param name="folderPath">The folder path containing the save files to load from.</param>
         internal virtual void LoadInternal(string folderPath)
         {
-            FieldInfo[] saveableFields = GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            FieldInfo[] saveableFields = ReflectionUtils.GetAllFields(GetType(), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             foreach (FieldInfo saveableField in saveableFields)
             {
                 SaveableField? saveableFieldAttribute = saveableField.GetCustomAttribute<SaveableField>();
@@ -142,13 +147,61 @@ namespace S1API.Internal.Abstraction
                 if (!File.Exists(saveDataPath))
                     continue;
 
-                string json = File.ReadAllText(saveDataPath);
-                Type type = saveableField.FieldType;
-                object? value = JsonConvert.DeserializeObject(json, type, ISaveable.SerializerSettings);
-                saveableField.SetValue(this, value);
+                try
+                {
+                    string json = File.ReadAllText(saveDataPath);
+                    Type type = saveableField.FieldType;
+                    object? value = JsonConvert.DeserializeObject(json, type, ISaveable.SerializerSettings);
+                    saveableField.SetValue(this, value);
+                }
+                catch (Exception ex)
+                {
+                    ReportUnreadableField(saveableField, saveDataPath, ex);
+                }
             }
 
             OnLoaded();
+        }
+
+        /// <summary>
+        /// Path suffix for the copy of a save file that <see cref="LoadInternal"/> could not read.
+        /// </summary>
+        internal const string UnreadableFileBackupSuffix = ".corrupt";
+
+        /// <summary>
+        /// INTERNAL: Receives saveable load errors instead of MelonLoader while set. Only for tests, which run without MelonLoader.
+        /// </summary>
+        internal static Action<string>? LoadErrorSinkForTesting { get; set; }
+
+        /// <summary>
+        /// INTERNAL: Logs a saveable load failure as an error.
+        /// </summary>
+        /// <param name="message">The error, naming the saveable and the path it was loaded from.</param>
+        internal static void ReportLoadError(string message)
+        {
+            if (LoadErrorSinkForTesting != null)
+                LoadErrorSinkForTesting(message);
+            else
+                SaveableLogger.Error(message);
+        }
+
+        private void ReportUnreadableField(FieldInfo field, string saveDataPath, Exception error)
+        {
+            string backupPath = saveDataPath + UnreadableFileBackupSuffix;
+            string backupNote;
+            try
+            {
+                File.Copy(saveDataPath, backupPath, overwrite: true);
+                backupNote = $"The unreadable file was copied to '{backupPath}' before the next save overwrites it.";
+            }
+            catch (Exception copyError)
+            {
+                backupNote = $"Copying the unreadable file to '{backupPath}' also failed ({copyError.Message}); the next save will overwrite it.";
+            }
+
+            ReportLoadError(
+                $"Could not load [SaveableField] '{field.Name}' of '{GetType().FullName}' from '{saveDataPath}': {error.Message} " +
+                $"The field keeps its default value and the rest of the saveable still loads. {backupNote}");
         }
 
         /// <summary>
@@ -171,6 +224,19 @@ namespace S1API.Internal.Abstraction
         /// <param name="extraSaveables">Reference to a list of extra saveable files that should not be deleted during cleanup.</param>
         internal virtual void SaveInternal(string folderPath, ref List<string> extraSaveables)
         {
+            List<string> keptFiles = extraSaveables;
+            WriteSaveableFields(folderPath, fileName => keptFiles.Add(fileName));
+            OnSaved();
+        }
+
+        /// <summary>
+        /// INTERNAL: Writes every <see cref="SaveableField"/> to its JSON file in <paramref name="folderPath"/>,
+        /// or deletes the file when the field is null. Enumerates the same fields as <see cref="LoadInternal"/>.
+        /// </summary>
+        /// <param name="folderPath">The folder path where save files should be written.</param>
+        /// <param name="onFileKept">Receives the file name of each file that is written, before it is written.</param>
+        internal void WriteSaveableFields(string folderPath, Action<string> onFileKept)
+        {
             FieldInfo[] saveableFields = ReflectionUtils.GetAllFields(GetType(), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             foreach (FieldInfo saveableField in saveableFields)
             {
@@ -192,15 +258,13 @@ namespace S1API.Internal.Abstraction
                 {
                     // We add this to the extra saveables to prevent the game from deleting it
                     // Otherwise, it'll delete it after it finishes saving and does clean up
-                    extraSaveables.Add(saveFileName);
+                    onFileKept(saveFileName);
 
                     // Write our data
                     string data = JsonConvert.SerializeObject(value, Formatting.Indented, ISaveable.SerializerSettings);
                     File.WriteAllText(saveDataPath, data);
                 }
             }
-
-            OnSaved();
         }
 
         /// <summary>

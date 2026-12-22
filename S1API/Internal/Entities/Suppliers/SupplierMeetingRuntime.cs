@@ -124,6 +124,24 @@ namespace S1API.Internal.Entities.Suppliers
             return false;
         }
 
+        /// <summary>
+        /// Leaves a supplier whose native Start is skipped in the same idle state as a started one:
+        /// the reserved meeting action is deactivated and the donor prefab's dialogue entries stay off.
+        /// </summary>
+        internal static void Disable(S1Economy.Supplier supplier)
+        {
+            S1Schedules.NPCEvent_LocationDialogue? reserved =
+                FindReservedAction(supplier);
+            if (reserved != null)
+                reserved.gameObject.SetActive(false);
+
+            S1Dialogue.DialogueController? controller =
+                supplier.DialogueHandler
+                    ?.GetComponent<S1Dialogue.DialogueController>();
+            if (controller?.GreetingOverrides != null && controller.Choices != null)
+                DisableInheritedDialogue(controller);
+        }
+
         internal static bool PrepareNativeStartDialogue(S1Economy.Supplier supplier)
         {
             S1Schedules.NPCEvent_LocationDialogue? reserved =
@@ -143,20 +161,26 @@ namespace S1API.Internal.Entities.Suppliers
                     controller.GreetingOverrides.Count,
                     controller.Choices.Count);
 
-            // Content prefabs such as BaseEmployee can contribute active dialogue
-            // entries before they are converted to suppliers. Native Supplier.Start
-            // appends its meeting entries, so preserve the inherited data but leave it
-            // inactive while the supplier meeting action owns the interaction.
-            for (int i = 0; i < controller.GreetingOverrides.Count; i++)
-                controller.GreetingOverrides[i].ShouldShow = false;
-
-            for (int i = 0; i < controller.Choices.Count; i++)
-                controller.Choices[i].Enabled = false;
+            DisableInheritedDialogue(controller);
 
             reserved.GreetingOverrideToEnable =
                 bindings.GreetingOverrideIndex;
             reserved.ChoiceToEnable = bindings.ChoiceIndex;
             return true;
+        }
+
+        // Content prefabs such as BaseEmployee can contribute active dialogue
+        // entries before they are converted to suppliers. Native Supplier.Start
+        // appends its meeting entries, so preserve the inherited data but leave it
+        // inactive while the supplier meeting action owns the interaction.
+        private static void DisableInheritedDialogue(
+            S1Dialogue.DialogueController controller)
+        {
+            for (int i = 0; i < controller.GreetingOverrides.Count; i++)
+                controller.GreetingOverrides[i].ShouldShow = false;
+
+            for (int i = 0; i < controller.Choices.Count; i++)
+                controller.Choices[i].Enabled = false;
         }
 
         internal static bool SetDialogueActive(
