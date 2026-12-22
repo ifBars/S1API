@@ -248,7 +248,8 @@ namespace S1API.Internal.Patches
 
 
         /// <summary>
-        /// INTERNAL: Removes players from the player list upon destruction.
+        /// INTERNAL: Removes players from the player list upon destruction and forgets their synced vehicle. That
+        /// covers a player leaving the session and the scene unloading, which destroys every player.
         /// </summary>
         /// <param name="__instance">The player to remove.</param>
         [HarmonyPatch(typeof(S1PlayerScripts.Player), "OnDestroy")]
@@ -258,6 +259,15 @@ namespace S1API.Internal.Patches
             try
             {
                 LastVisitedPropertyCodes.Remove(__instance.GetInstanceID());
+                PlayerEventPatches.ForgetRemoteVehicle(__instance);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"Forgetting the synced state of a destroyed player failed: {ex.Message}");
+            }
+
+            try
+            {
                 var apiPlayer = Player.All.FirstOrDefault(player => player.S1Player == __instance);
                 if (apiPlayer != null)
                 {

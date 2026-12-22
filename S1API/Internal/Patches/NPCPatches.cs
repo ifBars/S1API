@@ -900,7 +900,14 @@ namespace S1API.Internal.Patches
 
                 // Load SaveableFields from per-NPC folder for legacy saves
                 string npcPath = Path.Combine(mainPath, NpcNames.GetSaveFolderName(baseNpc));
-                customNPC.LoadInternal(npcPath);
+                try
+                {
+                    customNPC.LoadInternal(npcPath);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"Custom NPC '{type.FullName}' ({npcId}) failed to load saved fields from '{npcPath}'; the other NPCs still load.\n{ex}");
+                }
 
                 try
                 {
