@@ -44,7 +44,11 @@ _layout: landing
   <div class="s1-card-grid">
     <a class="s1-card" href="docs/api-overview.md">
       <h3>Cross-compatibility</h3>
-      <p>Use S1API abstractions instead of binding your mod directly to one Schedule One runtime.</p>
+      <p>Ship one DLL for Mono and IL2CPP, or build two from one source. Pick the approach that fits your mod.</p>
+    </a>
+    <a class="s1-card" href="docs/direct-game-access.md">
+      <h3>Direct game access</h3>
+      <p>Use the game's own types next to S1API, and let the S1Interop compiler build your mod for both runtimes.</p>
     </a>
     <a class="s1-card" href="docs/save-system.md">
       <h3>Saveables</h3>

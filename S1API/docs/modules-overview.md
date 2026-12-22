@@ -507,6 +507,7 @@ Reflection and cross-runtime utilities.
 
 1. **New to S1API?** Start with [Installation](installation.md), then [Quickstart](quickstart.md)
 2. **Want to understand runtime support?** Read [Cross-Compatibility](api-overview.md)
+   - **Need a game type S1API does not wrap?** Read [Direct Game Access](direct-game-access.md)
 3. **Want to create NPCs?** Read [Custom NPCs](custom-npcs.md)
 4. **Building a phone app?** See [Phone Apps](phone-app.md)
 5. **Need to save data?** Check [Save System](save-system.md)
@@ -517,6 +518,7 @@ Reflection and cross-runtime utilities.
 
 Learn by example:
 
+- **[S1APITemplate](https://github.com/ifBars/S1APITemplate)** - Project template for new mods
 - **[S1API NPC Examples](https://github.com/ifBars/S1APINPCExample)** - Complete custom NPC implementations with schedules, dialogue, customers, dealers, and UI integration
 - **[More-NPCs](https://github.com/fannsonetti/More-NPCs)** - Additional custom NPC examples from a real mod
 - **[S1NotesApp](https://github.com/ifBars/S1NotesApp)** - Phone app example with save data and quest integration

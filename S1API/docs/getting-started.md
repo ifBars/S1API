@@ -19,7 +19,7 @@ If you're a player who wants to use mods that require S1API, follow these steps:
      - **[GitHub Releases](https://github.com/ifBars/S1API/releases)** (Recommended)
      - **[Nexus Mods](https://www.nexusmods.com/schedule1/mods/1194)**
      - **[Thunderstore](https://thunderstore.io/c/schedule-i/p/ifBars/S1API_Forked/)**
-   - Drag the `Plugins` folder into your Schedule One game directory.
+   - Copy the `Mods`, `Plugins` and `UserLibs` folders into your Schedule One game directory. Older releases have no `UserLibs` folder.
    - If prompted to replace files, select "Yes". This should only occur when updating S1API.
 
    **Using the beta game build?** Download the matching S1API beta game pre-release from [GitHub Releases](https://github.com/ifBars/S1API/releases); look for the **Pre-release** badge and download its `S1API-Forked-...zip` asset. This is the packaged beta release, not a file from a GitHub Actions run's **Artifacts** section. Beta pre-releases are only published on GitHub and may be unstable. See [Release Channels](release-channels.md).
@@ -44,11 +44,11 @@ For a more manual approach, follow these steps:
      - Using Package Manager Console: `Install-Package S1API.Forked`
      - Using .NET CLI: `dotnet add package S1API.Forked`
      - Using PackageReference: Add `<PackageReference Include="S1API.Forked" />` to your project file
-   - The NuGet package automatically handles the correct references for both IL2CPP and Mono builds
+   - A mod that uses only S1API types compiles once against this package and runs on both Mono and IL2CPP
 
-   > **Important Warning:** Do not add the game's `Assembly-CSharp.dll` as a reference when using S1API.Forked unless you know what you are doing. Referencing the game's assembly directly loses the cross compatability of the API.
+   > **Important:** Do not reference the game's `Assembly-CSharp.dll` in a mod that should ship as one DLL. If you need the game's own types, the S1Interop compiler builds one DLL per runtime from the same source. See [Cross-Compatibility](api-overview.md#pick-an-approach).
 
-   **Using a beta game pre-release for development:** Download the matching `S1API-Forked-...zip` from the [GitHub Releases page](https://github.com/ifBars/S1API/releases), then reference the DLLs in its `Mods` folder directly instead of using the stable NuGet package. Beta pre-releases target the beta game build, are published only on GitHub, and may be unstable.
+   **Using a beta game pre-release for development:** Download the matching `S1API-Forked-...zip` from the [GitHub Releases page](https://github.com/ifBars/S1API/releases), then reference `Mods/S1API.Mono.MelonLoader.dll` directly instead of using the stable NuGet package. S1Interop compiler projects need both DLLs; see [Using a beta release](direct-game-access.md#using-a-beta-release). Beta pre-releases target the beta game build, are published only on GitHub, and may be unstable.
    
 3. **Start Developing**
    - You can now use the S1API classes and methods in your mod code.

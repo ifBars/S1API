@@ -48,11 +48,12 @@ These beta game pre-releases are published only on GitHub. They are separate fro
 * Allow modders to live in the Managed environment, regardless of Mono / Il2Cpp development
 * Lower the bearer of entry into S1 modding, especially for Il2Cpp builds
 * Support mod developers by allowing them to compile a single assembly that works across both builds
+* Works with the [S1Interop](https://github.com/ifBars/S1Interop) compiler, so mods that need the game's own types can be written once and built for both runtimes (experimental, from 3.3.0)
 * Who knows what else? We will have to see who all is willing to collaborate on this ❤️
 
 ## What Are the Limitations?
 * S1API will NOT be the be-all and end-all. It's just not possible.
-* Handle Il2Cpp / Mono communication when utilizing game assemblies as dependencies
+* It can't make one DLL work on both builds if your mod uses the game's own types. You need one DLL per runtime, which the S1Interop compiler can build from one source
 * Cover all modding needs. It will never be as flexible as writing your own mod referencing game assemblies.
 
 ## How It's Designed to Work
@@ -61,8 +62,14 @@ Mod users don't need to worry about this though.
 The standard installation ships with all builds and a plugin to dynamically load the proper version!
 
 Mod developers can develop their mods on whichever build, Mono or Il2Cpp, without having to step into the Il2Cpp environment.
-Caveat: If you do utilize Il2Cpp functionality within your mod, you lose cross compatibility.
-I can't think of why you would. I wanted to make sure that is clarified though.
+
+| Your mod uses | Build with | You ship |
+| --- | --- | --- |
+| S1API types only | `CrossCompat` | One DLL that runs on Mono and Il2Cpp |
+| S1API and `ScheduleOne` game types | `DualRuntime`, through the S1Interop compiler | Two DLLs from one source, one per runtime |
+| Game types, with your own `#if MONO` / `#if IL2CPP` code | `Mono` and `Il2cpp` | Two DLLs, one per runtime |
+
+[S1APITemplate](https://github.com/ifBars/S1APITemplate) sets up all three. The [Cross-Compatibility guide](https://ifbars.github.io/S1API/docs/api-overview.html) helps you choose.
 
 S1API is designed to be a tag-along as well.
 If you want to do custom content specific to Mono or Il2Cpp, S1API can still assist with some of the common repetitive tasks.
