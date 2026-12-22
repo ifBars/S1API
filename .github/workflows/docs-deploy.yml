@@ -1,0 +1,80 @@
+name: Deploy Documentation
+
+# GitHub Pages holds one site and every deploy replaces all of it. This combines the latest built docs of `stable`
+# (site root) and `beta` (/beta/). It runs from the default branch, which is the one Pages accepts deploys from.
+on:
+  workflow_run:
+    workflows: ["Build and Deploy Documentation"]
+    types: [completed]
+    branches: [stable, beta]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # A pull request can come from a fork branch that is also called `stable` or `beta`.
+    if: >-
+      github.ref == 'refs/heads/stable' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout S1API
+        uses: actions/checkout@v4
+
+      - name: Download the latest docs of each branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for branch in stable beta; do
+            found=""
+            for event in push workflow_dispatch; do
+              runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docs.yml/runs?branch=$branch&event=$event&status=success&per_page=20" \
+                --jq '.workflow_runs[] | "\(.created_at) \(.id)"')"
+              found+="$runs"$'\n'
+            done
+
+            downloaded=""
+            for run in $(sort -r <<< "$found" | awk 'NF { print $2 }'); do
+              artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=docs-site" \
+                --jq '.artifacts[] | select(.expired | not) | .id' | head -1)"
+              if [[ -n "$artifact" ]]; then
+                gh run download "$run" --repo "$GITHUB_REPOSITORY" --name docs-site --dir "$RUNNER_TEMP/$branch"
+                echo "$branch: docs from run $run"
+                downloaded=true
+                break
+              fi
+            done
+
+            if [[ -z "$downloaded" ]]; then
+              echo "::error::No built docs found for $branch, so nothing was deployed. Builds are kept for 90 days. Make a new one with: gh workflow run docs.yml --repo $GITHUB_REPOSITORY --ref $branch -f assembly_branch=$([[ "$branch" == beta ]] && echo beta || echo main)"
+              exit 1
+            fi
+          done
+
+      - name: Combine the sites
+        run: node .github/docs-site/assemble.mjs "$RUNNER_TEMP/stable" "$RUNNER_TEMP/beta" "$RUNNER_TEMP/site"
+
+      - name: Upload the combined site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
