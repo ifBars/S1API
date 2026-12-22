@@ -471,8 +471,8 @@ jobs:
         with:
           name: docs-site
           path: ./S1API/_site
-<<<<<<< HEAD
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/beta'
+          if-no-files-found: error
+          retention-days: 90
 
   # Mods built with the S1Interop source compiler are written against the Mono S1API and then compiled against the
   # IL2CPP one. A public member the IL2CPP build lacks, or declares differently, breaks their IL2CPP build.
@@ -583,19 +583,3 @@ jobs:
               echo "::error::A public S1API member differs between the Mono and IL2CPP builds. Give the IL2CPP build the same member, or list the gap with a reason in S1API/Packaging/s1interop-pair-baseline.txt."
               exit 1
             }
-
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: documentation
-    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/stable' || github.ref == 'refs/heads/npc-prefabs'
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-=======
-          if-no-files-found: error
-          retention-days: 90
->>>>>>> 15814232 (ci(docs): publish the beta docs next to the stable ones)
