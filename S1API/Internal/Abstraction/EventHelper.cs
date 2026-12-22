@@ -12,11 +12,13 @@ namespace S1API.Internal.Abstraction
     [Obsolete("Use S1API.Utils.EventHelper instead. This compatibility type will be hidden from public usage in a future update.")]
     public static class EventHelper
     {
-        private static readonly Dictionary<Action, Delegate> SubscribedActions =
-            new Dictionary<Action, Delegate>();
+        // The values hold the exact delegate Unity got. On IL2CPP every conversion from Action makes a new native
+        // delegate, and Unity only removes the one that was added.
+        private static readonly Dictionary<Action, object> SubscribedActions =
+            new Dictionary<Action, object>();
 
-        private static readonly Dictionary<Delegate, Delegate> SubscribedGenericActions =
-            new Dictionary<Delegate, Delegate>();
+        private static readonly Dictionary<Delegate, object> SubscribedGenericActions =
+            new Dictionary<Delegate, object>();
 
         internal static void AddListener(Action listener, Action<Action> subscribe)
         {
@@ -47,12 +49,11 @@ namespace S1API.Internal.Abstraction
                 return;
 
 #if IL2CPPMELON
-            Action wrapped = new Action(listener);
-            unityEvent.AddListener(wrapped);
+            UnityAction wrapped = listener;
 #else
             UnityAction wrapped = new UnityAction(listener);
-            unityEvent.AddListener(wrapped);
 #endif
+            unityEvent.AddListener(wrapped);
             SubscribedActions.Add(listener, wrapped);
         }
 
@@ -66,18 +67,13 @@ namespace S1API.Internal.Abstraction
             if (listener == null || unityEvent == null)
                 return;
 
-            SubscribedActions.TryGetValue(listener, out Delegate? wrappedAction);
+            SubscribedActions.TryGetValue(listener, out object? wrappedAction);
             SubscribedActions.Remove(listener);
             if (wrappedAction == null)
                 return;
 
-#if IL2CPPMELON
-            if (wrappedAction is Action action)
-                unityEvent.RemoveListener(action);
-#else
             if (wrappedAction is UnityAction unityAction)
                 unityEvent.RemoveListener(unityAction);
-#endif
         }
 
         /// <summary>
@@ -92,12 +88,11 @@ namespace S1API.Internal.Abstraction
                 return;
 
 #if IL2CPPMELON
-            Action<T> wrapped = new Action<T>(listener);
-            unityEvent.AddListener(wrapped);
+            UnityAction<T> wrapped = listener;
 #else
             UnityAction<T> wrapped = new UnityAction<T>(listener);
-            unityEvent.AddListener(wrapped);
 #endif
+            unityEvent.AddListener(wrapped);
             SubscribedGenericActions.Add(listener, wrapped);
         }
 
@@ -112,17 +107,12 @@ namespace S1API.Internal.Abstraction
             if (listener == null || unityEvent == null)
                 return;
 
-            if (!SubscribedGenericActions.TryGetValue(listener, out Delegate? wrappedAction)
+            if (!SubscribedGenericActions.TryGetValue(listener, out object? wrappedAction)
                 || wrappedAction == null)
                 return;
 
-#if IL2CPPMELON
-            if (wrappedAction is Action<T> action)
-                unityEvent.RemoveListener(action);
-#else
             if (wrappedAction is UnityAction<T> unityAction)
                 unityEvent.RemoveListener(unityAction);
-#endif
             SubscribedGenericActions.Remove(listener);
         }
 
