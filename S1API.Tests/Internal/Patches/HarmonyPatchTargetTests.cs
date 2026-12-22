@@ -22,6 +22,18 @@ public sealed class HarmonyPatchTargetTests
     [InlineData("PlayerHealth", "TakeDamage")]
     public void MethodsInlinedOnIl2CppAreNotPatched(string typeName, string methodName)
     {
+        Assert.Empty(FindPatches(info => info.declaringType?.Name == typeName && info.methodName == methodName));
+    }
+
+    // A patch on a game constructor applies without an error on IL2CPP, but native code never reaches it.
+    [Fact]
+    public void GameConstructorsAreNotPatched()
+    {
+        Assert.Empty(FindPatches(info => info.methodType == MethodType.Constructor));
+    }
+
+    private static List<string> FindPatches(Func<HarmonyMethod, bool> matches)
+    {
         IEnumerable<string> patches =
             from patchClass in AllTypes(typeof(global::S1API.Internal.Patches.NPCPatches).Assembly)
             let classInfo = HarmonyMethodExtensions.GetFromType(patchClass)
@@ -30,10 +42,10 @@ public sealed class HarmonyPatchTargetTests
             let methodInfo = HarmonyMethodExtensions.GetFromMethod(patch)
             where methodInfo.Count > 0
             let info = HarmonyMethod.Merge(classInfo.Concat(methodInfo).ToList())
-            where info.declaringType?.Name == typeName && info.methodName == methodName
+            where matches(info)
             select $"{patchClass.FullName}.{patch.Name}";
 
-        Assert.Empty(patches);
+        return patches.ToList();
     }
 
     private static List<string> FindUnresolvablePatchTargets()

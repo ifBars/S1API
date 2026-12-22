@@ -1,8 +1,6 @@
 #if IL2CPPMELON
-using S1Loaders = Il2CppScheduleOne.Persistence.Loaders;
 using S1Persistence = Il2CppScheduleOne.Persistence;
 #elif MONOMELON
-using S1Loaders = ScheduleOne.Persistence.Loaders;
 using S1Persistence = ScheduleOne.Persistence;
 #endif
 
@@ -28,10 +26,10 @@ namespace S1API.Internal.Patches
         }
 
         /// <remarks>
-        /// The first load request marks the point after pre-load and before the base loaders. The constructor is
-        /// patched because 0.4.8 IL2CPP inlines <c>LoadManager.QueueLoadRequest</c> into it.
+        /// The first completed load request marks the point after pre-load and before the base loaders.
+        /// <c>LoadManager.QueueLoadRequest</c> is not patched because 0.4.8 IL2CPP inlines it.
         /// </remarks>
-        [HarmonyPatch(typeof(S1Persistence.LoadRequest), MethodType.Constructor, typeof(string), typeof(S1Loaders.Loader))]
+        [HarmonyPatch(typeof(S1Persistence.LoadRequest), nameof(S1Persistence.LoadRequest.Complete))]
         [HarmonyPrefix]
         private static void RestorePrefix()
         {

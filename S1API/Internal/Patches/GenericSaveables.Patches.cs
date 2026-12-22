@@ -32,7 +32,7 @@ namespace S1API.Internal.Patches
 	/// Supports configurable load order via <c>Saveable.LoadOrder</c>:
 	/// </para>
 	/// <list type="bullet">
-	/// <item><description>BeforeBaseGame: Loads before base game loaders run (prefix patch on LoadRequest constructor)</description></item>
+	/// <item><description>BeforeBaseGame: Loads before base game loaders run (prefix patch on LoadRequest.Complete)</description></item>
 	/// <item><description>AfterBaseGame (default): Loads after NPCsLoader.Load (postfix patch)</description></item>
 	/// </list>
 	/// </summary>
@@ -78,12 +78,13 @@ namespace S1API.Internal.Patches
 
 		/// <summary>
 		/// Loads saveables marked with BeforeBaseGame load order BEFORE base game loaders run.
-		/// This runs as a prefix to the first LoadRequest constructor, before base game loaders start processing.
-		/// LoadManager.QueueLoadRequest is not patched: 0.4.8 IL2CPP inlines it into that constructor.
+		/// This runs as a prefix to LoadRequest.Complete, which runs one base game loader. The first call comes after
+		/// every base loader is queued and before any of them runs.
+		/// LoadManager.QueueLoadRequest is not patched: 0.4.8 IL2CPP inlines it into the LoadRequest constructor.
 		/// Uses an internal sameSession flag to detect new load cycles. sameSession is reset by
 		/// onLoadComplete so subsequent load cycles can be detected.
 		/// </summary>
-		[HarmonyPatch(typeof(S1Persistence.LoadRequest), MethodType.Constructor, typeof(string), typeof(S1Loaders.Loader))]
+		[HarmonyPatch(typeof(S1Persistence.LoadRequest), nameof(S1Persistence.LoadRequest.Complete))]
 		[HarmonyPrefix]
 		private static void BeforeBaseLoaders()
 		{
@@ -93,7 +94,7 @@ namespace S1API.Internal.Patches
 				if (lm == null || string.IsNullOrEmpty(lm.LoadedGameFolderPath))
 					return;
 
-				// Several load requests are created before loading into a save
+				// Many load requests complete while loading into a save
 				// this flag makes sure we only load once - it's cleared by onLoadComplete
 				if (sameSession) return;
 
