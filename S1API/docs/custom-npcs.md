@@ -108,12 +108,6 @@ protected override void OnCreated()
     Messaging.SendTextMessage("Open this conversation to continue.");
 }
 
-protected override void OnDestroyed()
-{
-    Messaging.OnConversationOpened -= HandleConversationOpened;
-    base.OnDestroyed();
-}
-
 private void HandleConversationOpened()
 {
     if (!Messaging.HasUnreadMessages)

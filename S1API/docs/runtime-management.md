@@ -399,6 +399,12 @@ protected override void OnCreated()
 }
 ```
 
+### Unsubscribing from Events
+
+Events on the NPC's own components, such as `Customer`, `Dealer` and `Messaging`, go away with the NPC. Static events, such as `TimeManager.OnHourPass`, keep their subscribers when the player leaves the save, so the old NPC's handler would still run after the next load.
+
+Unsubscribe from static events in `GameLifecycle.OnPreSceneChange` (in `S1API.Lifecycle`), as the next example does. Don't use `OnDestroyed()` for this: S1API doesn't currently call it for NPCs or quests ([#539](https://github.com/ifBars/S1API/issues/539)).
+
 ### Conditional Behavior
 
 ```csharp
@@ -413,6 +419,7 @@ protected override void OnCreated()
         
         // Check once per in-game hour whether the player is close
         TimeManager.OnHourPass += GreetNearbyPlayer;
+        GameLifecycle.OnPreSceneChange += StopGreeting;
     } else {
         // Non-physical NPC behavior
         SendTextMessage("I'm here if you need me.");
@@ -422,11 +429,10 @@ protected override void OnCreated()
     }
 }
 
-protected override void OnDestroyed()
+private void StopGreeting()
 {
-    // TimeManager keeps its subscribers when the player leaves the save
     TimeManager.OnHourPass -= GreetNearbyPlayer;
-    base.OnDestroyed();
+    GameLifecycle.OnPreSceneChange -= StopGreeting;
 }
 
 private void GreetNearbyPlayer()

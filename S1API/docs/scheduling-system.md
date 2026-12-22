@@ -517,15 +517,16 @@ protected override void OnCreated()
 {
     base.OnCreated();
     
-    // TimeManager is in S1API.GameTime
+    // TimeManager is in S1API.GameTime, GameLifecycle in S1API.Lifecycle
     TimeManager.OnHourPass += CheckAction;
+    GameLifecycle.OnPreSceneChange += StopChecking;
 }
 
-protected override void OnDestroyed()
+// TimeManager keeps its subscribers when the player leaves the save
+private void StopChecking()
 {
-    // TimeManager keeps its subscribers when the player leaves the save
     TimeManager.OnHourPass -= CheckAction;
-    base.OnDestroyed();
+    GameLifecycle.OnPreSceneChange -= StopChecking;
 }
 
 private void CheckAction()
