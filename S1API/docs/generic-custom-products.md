@@ -525,7 +525,8 @@ builder.WithSaveProvider("example:focus-tablet", providerVersion: 1, providerDat
 
 `Restore` runs again each time the player loads a save that names the product, also
 within one game session, because S1API drops restored products when the player
-leaves a save. Keep the presentation and packaging-content profiles you register in
+leaves a save. It does not run for a product that is still registered, such as one
+your mod built itself. Keep the presentation and packaging-content profiles you register in
 static fields and pass the same instances every time. The profile registries refuse a
 different instance for a key that is already registered.
 
