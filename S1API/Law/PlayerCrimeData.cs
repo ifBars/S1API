@@ -1,6 +1,9 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
+using S1Law = Il2CppScheduleOne.Law;
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
 #elif MONOMELON
+using S1Law = ScheduleOne.Law;
 using S1PlayerScripts = ScheduleOne.PlayerScripts;
 #endif
 
@@ -17,6 +20,19 @@ namespace S1API.Law
         /// INTERNAL: The underlying game crime data instance.
         /// </summary>
         internal readonly S1PlayerScripts.PlayerCrimeData S1CrimeData;
+
+        /// <summary>
+        /// Gets the game's player crime data that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game player crime data.</returns>
+        [DirectGameAccess]
+        public S1PlayerScripts.PlayerCrimeData ToS1() =>
+            this.S1CrimeData;
 
         /// <summary>
         /// INTERNAL: Constructor for creating crime data wrapper.
@@ -76,7 +92,7 @@ namespace S1API.Law
         /// </remarks>
         public void SetPursuitLevel(PursuitLevel level)
         {
-            S1CrimeData.SetPursuitLevel((S1PlayerScripts.PlayerCrimeData.EPursuitLevel)level);
+            S1CrimeData.SetPursuitLevel((S1Law.EPursuitLevel)level);
         }
 
         /// <summary>

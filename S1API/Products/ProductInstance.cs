@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON )
 using S1Product = Il2CppScheduleOne.Product;
 using S1Properties = Il2CppScheduleOne.Effects;
@@ -26,6 +27,19 @@ namespace S1API.Products
         /// </summary>
         internal S1Product.ProductItemInstance S1ProductInstance =>
             CrossType.As<S1Product.ProductItemInstance>(S1ItemInstance);
+
+        /// <summary>
+        /// Gets the game's product item instance that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game product item instance.</returns>
+        [DirectGameAccess]
+        public new S1Product.ProductItemInstance ToS1() =>
+            this.S1ProductInstance;
 
         /// <summary>
         /// Creates a wrapper around a native product item instance.

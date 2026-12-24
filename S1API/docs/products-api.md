@@ -182,13 +182,13 @@ using S1API.Properties;
 ProductManager.SetNpcEffectCallback(Property.Sneaky, npc =>
 {
     // Custom NPC effect behavior
-    npc.Heal(5f);
+    npc.Heal(5);
 });
 
 // Optional: run callback AND keep default effect behavior
 ProductManager.SetNpcEffectCallback(Property.Sneaky, npc =>
 {
-    npc.Heal(2f);
+    npc.Heal(2);
 }, allowDefaultEffect: true);
 
 // Remove later if needed

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using Il2CppInterop.Runtime;
 using NativeEmitterChangedAction = Il2CppSystem.Action;
@@ -27,6 +28,19 @@ namespace S1API.Temperature
         /// INTERNAL: The native temperature emitter component.
         /// </summary>
         internal readonly S1Temperature.TemperatureEmitter S1TemperatureEmitter;
+
+        /// <summary>
+        /// Gets the game's temperature emitter that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game temperature emitter.</returns>
+        [DirectGameAccess]
+        public S1Temperature.TemperatureEmitter ToS1() =>
+            this.S1TemperatureEmitter;
 
         /// <summary>
         /// INTERNAL: Creates a wrapper around a native temperature emitter component.

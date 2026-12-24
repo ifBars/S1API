@@ -49,8 +49,6 @@ namespace S1API.Internal.Products
         private static int _iconGeneratorInstanceId;
         private static int _iconQueueGeneration;
         private static bool _isProcessingGeneratedIcons;
-        private static int _nativeIconBatchDepth;
-        private static int _nativeIconFallbackDepth;
 
         private sealed class GeneratedPackagingIcon
         {
@@ -151,47 +149,6 @@ namespace S1API.Internal.Products
             }
         }
 
-        internal static void BeginNativeIconBatch()
-        {
-            _nativeIconBatchDepth++;
-        }
-
-        internal static void EndNativeIconBatch()
-        {
-            if (_nativeIconBatchDepth > 0)
-                _nativeIconBatchDepth--;
-        }
-
-        internal static bool TryDeferNativeBatchPackagingIcon(
-            string packagingId,
-            string productId)
-        {
-            if (_nativeIconBatchDepth <= 0 ||
-                string.IsNullOrWhiteSpace(productId) ||
-                string.IsNullOrWhiteSpace(packagingId) ||
-                !ProductPackagingContentProfileRegistry.TryResolve(
-                    productId,
-                    packagingId,
-                    out ProductPackagingContentProfileRegistration? registration) ||
-                registration == null)
-            {
-                return false;
-            }
-
-            QueueGeneratedIcon(registration);
-            _nativeIconFallbackDepth++;
-            return true;
-        }
-
-        internal static void EndNativeIconFallback()
-        {
-            if (_nativeIconFallbackDepth > 0)
-                _nativeIconFallbackDepth--;
-        }
-
-        internal static bool IsNativeIconFallbackActive =>
-            _nativeIconFallbackDepth > 0;
-
         internal static bool TryGetPackagingIcon(
             string productId,
             string packagingId,
@@ -271,8 +228,6 @@ namespace S1API.Internal.Products
                 _isProcessingGeneratedIcons = false;
             }
 
-            _nativeIconBatchDepth = 0;
-            _nativeIconFallbackDepth = 0;
 
             lock (FailureGate)
                 LoggedFailures.Clear();

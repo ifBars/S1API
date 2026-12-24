@@ -126,7 +126,7 @@ You can check how much cash an NPC has:
 ```csharp
 using S1API.Casino;
 
-int cash = SlotMachineHelper.GetNPCCash(npc);
+float cash = SlotMachineHelper.GetNPCCash(npc);
 MelonLogger.Msg($"{npc.ID} has ${cash}");
 ```
 
@@ -194,7 +194,7 @@ public class CasualGamblerNPC : NPC
 
     protected override void ConfigurePrefab(NPCPrefabBuilder builder)
     {
-        var home = Building.Get<PlayerHome>();
+        var home = Building.Get<KyleAndAustinsHouse>();
         
         builder.WithIdentity("casual_joe", "Joe", "The Casual Gambler")
             .WithAppearanceDefaults(av =>
@@ -248,7 +248,7 @@ public class ProblemGamblerNPC : NPC
 
     protected override void ConfigurePrefab(NPCPrefabBuilder builder)
     {
-        var home = Building.Get<PlayerHome>();
+        var home = Building.Get<KyleAndAustinsHouse>();
         
         builder.WithIdentity("problem_pete", "Pete", "The Problem Gambler")
             .WithAppearanceDefaults(av =>

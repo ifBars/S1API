@@ -374,6 +374,8 @@ namespace S1API.Products
         /// <remarks>
         /// Build does not discover, list, add to shops, or add this definition to the native
         /// created-products list. Call the explicit discovery, listing, and shop APIs when wanted.
+        /// In game 0.4.8, the supplied name is passed to the native literal-name initializer,
+        /// and effect tokens prefer the active product catalog before checking Resources.
         /// </remarks>
         public CustomProductDefinition Build()
         {

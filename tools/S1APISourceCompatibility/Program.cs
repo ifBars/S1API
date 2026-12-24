@@ -24,7 +24,7 @@ if (leaks.Length > 0)
     return 3;
 }
 var changes = before.Keys.Intersect(after.Keys, StringComparer.Ordinal)
-    .Where(id => before[id] != after[id]).Order(StringComparer.Ordinal).ToArray();
+    .Where(id => before[id].Signature != after[id].Signature).Order(StringComparer.Ordinal).ToArray();
 foreach (var id in changes)
     Console.WriteLine($"{id}\n  before: {before[id].Signature}\n  after:  {after[id].Signature}");
 return changes.Length == 0 ? 0 : 2;
@@ -84,7 +84,8 @@ Dictionary<string, (string Signature, bool Native)> ReadContracts(string path)
                     INamedTypeSymbol type => TypeContracts(type).Any(ContainsGameType),
                     _ => false
                 };
-                contracts.Add(id, (signature, native));
+                // A marked member is a declared exception: it exists to hand the game's own object to a mod.
+                contracts.Add(id, (signature, native && !IsDirectGameAccess(member)));
                 if (member is INamedTypeSymbol named)
                 {
                     foreach (var parent in named.Interfaces.Cast<ITypeSymbol>().Concat(
@@ -101,6 +102,10 @@ Dictionary<string, (string Signature, bool Native)> ReadContracts(string path)
         }
     }
 }
+
+static bool IsDirectGameAccess(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Ordinary } &&
+    member.GetAttributes().Any(attribute =>
+        attribute.AttributeClass?.ToDisplayString() == "S1API.GameAccess.DirectGameAccessAttribute");
 
 static IEnumerable<ITypeSymbol> TypeContracts(INamedTypeSymbol type)
 {

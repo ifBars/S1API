@@ -19,6 +19,7 @@ using System.Collections.Generic;
 using S1API.Logging;
 using UnityEngine;
 using Object = UnityEngine.Object;
+using S1API.Internal.Items;
 
 namespace S1API.Items
 {
@@ -99,11 +100,16 @@ namespace S1API.Items
         /// <param name="description">Item description shown in tooltips.</param>
         /// <param name="category">Item category for inventory organization.</param>
         /// <returns>The builder instance for fluent chaining.</returns>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. S1API returns <paramref name="name"/> and
+        /// <paramref name="description"/> from the native getters as given, so they do not change with the game
+        /// language.
+        /// </remarks>
         public StorableItemDefinitionBuilder WithBasicInfo(string id, string name, string description, ItemCategory category)
         {
-            _definition.ID = id;
-            _definition.Name = name;
-            _definition.Description = description;
+            ItemDefinitionAccess.SetId(_definition, id);
+            ItemDefinitionAccess.SetDisplayName(_definition, name);
+            ItemDefinitionAccess.SetDescription(_definition, description);
             _definition.Category = (S1CoreItemFramework.EItemCategory)category;
 
             // Update the underlying ScriptableObject name for clarity in inspectors/debuggers.
@@ -137,7 +143,7 @@ namespace S1API.Items
         /// <returns>The builder instance for fluent chaining.</returns>
         public StorableItemDefinitionBuilder WithIcon(Sprite icon)
         {
-            _definition.Icon = icon;
+            ItemDefinitionAccess.SetIcon(_definition, icon);
             return this;
         }
 
@@ -303,13 +309,12 @@ namespace S1API.Items
             if (source == null) return;
 
             // Basic ItemDefinition properties
-            _definition.Name = source.Name;
-            _definition.Description = source.Description;
+            ItemDefinitionAccess.CopyText(_definition, source);
             _definition.Category = source.Category;
             _definition.StackLimit = source.StackLimit;
             _definition.AvailableInDemo = source.AvailableInDemo;
             _definition.UsableInFilters = source.UsableInFilters;
-            _definition.Icon = source.Icon;
+            ItemDefinitionAccess.SetIcon(_definition, source.Icon);
             _definition.legalStatus = source.legalStatus;
             _definition.PickpocketDifficultyMultiplier = source.PickpocketDifficultyMultiplier;
             _definition.CombatUtility = source.CombatUtility;

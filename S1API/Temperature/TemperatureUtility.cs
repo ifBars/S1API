@@ -31,8 +31,12 @@ namespace S1API.Temperature
         /// <param name="celsius">The temperature in degrees Celsius.</param>
         /// <param name="decimalPoints">The number of decimal places to display.</param>
         /// <returns>The formatted Celsius temperature.</returns>
+        /// <remarks>
+        /// Game 0.4.8 removed the native helper. S1API keeps the 0.4.7 output: the rounding step is
+        /// <c>1 / (decimalPoints + 1)</c>, the number uses the current culture, and the unit is <c>" °C"</c>.
+        /// </remarks>
         public static string FormatCelsiusTemperature(float celsius, int decimalPoints) =>
-            S1Temperature.TemperatureUtility.FormatCelsiusTemperature(celsius, decimalPoints);
+            FormatLegacy(celsius, decimalPoints, "C");
 
         /// <summary>
         /// Formats a Fahrenheit temperature with the game's Fahrenheit unit display.
@@ -40,8 +44,19 @@ namespace S1API.Temperature
         /// <param name="fahrenheit">The temperature in degrees Fahrenheit.</param>
         /// <param name="decimalPoints">The number of decimal places to display.</param>
         /// <returns>The formatted Fahrenheit temperature.</returns>
+        /// <remarks>
+        /// Game 0.4.8 removed the native helper. S1API keeps the 0.4.7 output, like
+        /// <see cref="FormatCelsiusTemperature"/>, with the unit <c>" °F"</c>.
+        /// </remarks>
         public static string FormatFahrenheitTemperature(float fahrenheit, int decimalPoints) =>
-            S1Temperature.TemperatureUtility.FormatFahrenheitTemperature(fahrenheit, decimalPoints);
+            FormatLegacy(fahrenheit, decimalPoints, "F");
+
+        private static string FormatLegacy(float value, int decimalPoints, string unit)
+        {
+            float steps = decimalPoints + 1;
+            float rounded = UnityEngine.Mathf.RoundToInt(value * steps) / steps;
+            return $"{rounded} °{unit}";
+        }
 
         /// <summary>
         /// Formats a Celsius temperature with the unit selected by the game.

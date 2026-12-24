@@ -251,8 +251,7 @@ namespace S1API.Internal.Vehicles
                     throw new InvalidOperationException($"base vehicle '{entry.BaseCode}' has no FishNet NetworkObject");
 
                 SetMember(vehicle, "vehicleCode", entry.Code, entry);
-                if (entry.Name.Length > 0)
-                    SetMember(vehicle, "vehicleName", entry.Name, entry);
+                // Game 0.4.8 reads the name from a LocalizedString; VehicleNamePatches returns entry.Name for the code.
                 if (entry.Price >= 0f)
                     SetMember(vehicle, "vehiclePrice", entry.Price, entry);
                 if (entry.TopSpeed >= 0f)
@@ -358,6 +357,21 @@ namespace S1API.Internal.Vehicles
                 Warn($"The co-op state could not be read; no prefab ID warning for a late type. {ex.Message}");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// INTERNAL: The display name of a built type that sets one, looked up by vehicle code.
+        /// </summary>
+        internal static bool TryGetDisplayName(string? code, out string name)
+        {
+            name = string.Empty;
+            if (Entries.Count == 0 || string.IsNullOrEmpty(code))
+                return false;
+            Entry? entry = Find(code!);
+            if (entry == null || entry.Template is null || entry.Name.Length == 0)
+                return false;
+            name = entry.Name;
+            return true;
         }
 
         internal static Entry? Find(string code)

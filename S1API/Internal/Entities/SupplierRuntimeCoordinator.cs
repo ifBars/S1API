@@ -195,7 +195,7 @@ namespace S1API.Internal.Entities
 
         private static void ReleaseShopAndVehicle(S1Economy.Supplier supplier)
         {
-            SupplierDeliveryStatusDisplayRecovery.CleanupShop(supplier.Shop?.ShopName);
+            SupplierDeliveryStatusDisplayRecovery.CleanupShop(supplier.Shop?.ShopCode);
             SupplierDeliveryUiBridge.CleanupShop(supplier.Shop);
             SupplierDeliveryVehicleRuntime.CleanupSupplier(supplier);
             SupplierShopRuntime.CleanupSupplier(supplier);

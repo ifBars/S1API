@@ -308,7 +308,7 @@ namespace S1API.Internal.Entities
                         continue;
                     }
 
-                    string name = NormalizeName(npc.FirstName);
+                    string name = NormalizeName(NpcNames.GetFirstName(npc));
                     if (string.IsNullOrWhiteSpace(name))
                     {
                         name = NormalizeName(settings.name);

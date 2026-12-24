@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Quests = Il2CppScheduleOne.Quests;
 using S1Product = Il2CppScheduleOne.Product;
@@ -21,6 +22,19 @@ namespace S1API.Economy
     public sealed class Contract
     {
         internal readonly S1Quests.Contract S1Contract;
+
+        /// <summary>
+        /// Gets the game's contract that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game contract.</returns>
+        [DirectGameAccess]
+        public S1Quests.Contract ToS1() =>
+            this.S1Contract;
 
         internal Contract(S1Quests.Contract contract)
         {

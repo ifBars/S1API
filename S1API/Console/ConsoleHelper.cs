@@ -72,6 +72,27 @@ namespace S1API.Console
 #endif
         }
 
+#if IL2CPPMELON
+        /// <summary>
+        /// Submits a console command and arguments from a managed sequence.
+        /// </summary>
+        /// <remarks>
+        /// This overload gives the IL2CPP build the method shape the Mono build has.
+        /// </remarks>
+        /// <param name="arguments">Command word followed by its arguments.</param>
+        public static void Submit(System.Collections.Generic.IEnumerable<string> arguments)
+        {
+            var args = new Il2CppSystem.Collections.Generic.List<string>();
+            foreach (string argument in arguments)
+            {
+                if (argument != null)
+                    args.Add(argument);
+            }
+
+            Il2CppScheduleOne.Console.SubmitCommand(args);
+        }
+#endif
+
         /// <summary>
         /// Executes the ChangeCash command with the given amount.
         /// Positive values add cash; negative values remove cash.

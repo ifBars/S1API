@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Equipping = Il2CppScheduleOne.Equipping;
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
@@ -18,6 +19,19 @@ namespace S1API.Items
         /// INTERNAL: A reference to the native game equippable component.
         /// </summary>
         internal S1Equipping.Equippable S1Equippable { get; }
+
+        /// <summary>
+        /// Gets the game's equippable that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game equippable.</returns>
+        [DirectGameAccess]
+        public S1Equipping.Equippable ToS1() =>
+            this.S1Equippable;
 
         /// <summary>
         /// INTERNAL: Wraps an existing native equippable component.

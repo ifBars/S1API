@@ -97,6 +97,8 @@ CasinoGameRegistry.RideTheBusRoundEnded += game =>
 
 The same events are available on an individual `RideTheBusGame` wrapper.
 
+On IL2CPP, blackjack and Ride the Bus stage and round events are detected once per frame rather than inside the native stage setter, so they can fire up to one frame after the change. Mono raises them immediately.
+
 ## Slot machines
 
 Slot wrappers expose their position, current bet, available native bets, and spinning state. Spin events include the bet, ordered reel symbols, whether the native spinner belongs to the current client, and the eventual outcome and win amount.

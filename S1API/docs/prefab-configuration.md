@@ -221,7 +221,7 @@ builder.WithCustomerDefaults(cd => {
 - `WithSpending(minWeekly, maxWeekly)`: Weekly spending range
 - `WithOrdersPerWeek(min, max)`: Number of orders per week
 - `WithPreferredOrderDay(day)`: Preferred day for orders
-- `WithOrderTime(hhmm)`: Preferred time for orders (24h format)
+- `WithOrderTime(hhmm)`: Start of the two-hour window in which the customer can order (24h `HHMM` format)
 - `WithStandards(standard)`: Customer quality standards
 - `AllowDirectApproach(allow)`: Can be approached directly
 - `GuaranteeFirstSample(guarantee)`: First sample always succeeds
@@ -253,9 +253,6 @@ Adds the `GraffitiBehaviour` component to the NPC. Required before using `.OnArr
 ```csharp
 // Default spray paint equippable
 builder.EnsureGraffiti();
-
-// Explicit spray paint equippable
-builder.EnsureGraffiti(EquippablePath.SprayPaint);
 
 // Custom equippable
 builder.EnsureGraffiti(EquippablePath.Custom("MyMod/SprayPaint_AvatarEquippable"));
@@ -380,15 +377,13 @@ You can calculate spawn positions dynamically:
 ```csharp
 protected override void ConfigurePrefab(NPCPrefabBuilder builder)
 {
-    // Get a random building
-    var buildings = Buildings.GetAll();
-    var randomBuilding = buildings[UnityEngine.Random.Range(0, buildings.Count)];
-    var buildingPos = randomBuilding.Position;
+    // Pick one of several positions
+    Vector3[] positions = {
+        new Vector3(-28.060f, 1.065f, 62.070f),
+        new Vector3(-53.5701f, 1.065f, 67.7955f)
+    };
     
-    // Spawn near the building
-    var spawnPos = buildingPos + new Vector3(5, 0, 5);
-    
-    builder.WithSpawnPosition(spawnPos);
+    builder.WithSpawnPosition(positions[UnityEngine.Random.Range(0, positions.Length)]);
 }
 ```
 
@@ -464,14 +459,12 @@ protected override void ConfigurePrefab(NPCPrefabBuilder builder)
         .WithSupplierDefaults(supplier => supplier
             .WithOrderLimits(250f, 2500f)
             .WithDeliveryItem("my_registered_supply_item")
-            .WithRecommendationMessage(
-                "My friend <NAME> can supply <PRODUCT>.")
             .WithUnlockHint(
-                "You can now order <PRODUCT> from <NAME>."));
+                "You can now order {DrugType} from {Name}."));
 }
 ```
 
-`IsSupplier` ensures the supplier root automatically. `WithSupplierDefaults(...)` adds optional order limits, listings, and messages; omit it when the native defaults are sufficient.
+`IsSupplier` ensures the supplier root automatically. `WithSupplierDefaults(...)` adds optional order limits, listings, and messages; omit it when the native defaults are sufficient. Since game 0.4.8, `WithRecommendationMessage(...)` is obsolete because its text is no longer shown, and the unlock hint uses the game's `{Name}` and `{DrugType}` placeholders (`<NAME>` and `<PRODUCT>` are converted).
 
 Supplier delivery items must be registered and storable before prefab configuration runs. Order limits must be finite; the minimum must be non-negative, the maximum must be positive, and the maximum cannot be below the minimum. Keep the identity ID stable: S1API uses it for the supplier's persistent stash, shop, and delivery vehicle.
 

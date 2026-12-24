@@ -1,10 +1,12 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Quests = Il2CppScheduleOne.Quests;
 #elif MONOMELON
 using S1Quests = ScheduleOne.Quests;
 #endif
 
 using System;
+using S1API.Internal.Localization;
 using System.Collections;
 using MelonLoader;
 using S1API.Entities;
@@ -36,6 +38,19 @@ namespace S1API.Quests
         /// <param name="questEntry"></param>
         internal QuestEntry(S1Quests.QuestEntry questEntry) =>
             S1QuestEntry = questEntry;
+
+        /// <summary>
+        /// Gets the game's quest entry that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game quest entry.</returns>
+        [DirectGameAccess]
+        public S1Quests.QuestEntry ToS1() =>
+            this.S1QuestEntry;
         /// <summary>
         /// The current state of this quest entry.
         /// </summary>
@@ -55,8 +70,18 @@ namespace S1API.Quests
         /// </summary>
         public string Title
         {
-            get => S1QuestEntry.Title;
-            set => S1QuestEntry.SetEntryTitle(value);
+            get => S1QuestEntry.DisplayTitle;
+            set
+            {
+                // Game 0.4.8 removed SetEntryTitle; entry titles are localized, so S1API holds the plain string and
+                // refreshes the same UI the native title-replacement path refreshes. The IL2CPP HUD and map marker
+                // inline the DisplayTitle getter, so the text also goes into the native holder.
+                TextOverrides.Set(S1QuestEntry, TextOverrides.Slot.Name, value);
+                PlainLocalizedText.Write(S1QuestEntry._localizedTitle, value);
+                S1QuestEntry.ParentQuest?.UpdateHUDUI();
+                if (S1QuestEntry.PoI != null)
+                    S1QuestEntry.PoI.SetMainText(S1QuestEntry.DisplayTitle);
+            }
         }
 
         /// <summary>
@@ -85,19 +110,24 @@ namespace S1API.Quests
         /// Marks the quest entry as started and transitions its
         /// <see cref="State"/> to the in-progress state in-game.
         /// </summary>
-        public void Begin() => S1QuestEntry.Begin();
+        public void Begin() => SetState(QuestState.Active);
 
         /// <summary>
         /// Marks the quest entry as completed.
         /// </summary>
-        public void Complete() => S1QuestEntry.Complete();
+        public void Complete() => SetState(QuestState.Completed);
 
         /// <summary>
         /// Manually sets the state of the quest entry.
         /// </summary>
         /// <param name="questState">The state you want the entry to be.</param>
+        /// <remarks>
+        /// A change made before the parent quest is initialized (in a quest constructor, or right after
+        /// <see cref="QuestManager.CreateQuest{T}(string?)"/>) applies locally and is not sent to other players, since
+        /// the quest has no network GUID yet.
+        /// </remarks>
         public void SetState(QuestState questState) =>
-            S1QuestEntry.SetState((S1Quests.EQuestState)questState);
+            S1QuestEntry.SetState((S1Quests.EQuestState)questState, Quest.HasNetworkGuid(S1QuestEntry.ParentQuest));
 
         /// <summary>
         /// Sets the POI location to follow an NPC by type.

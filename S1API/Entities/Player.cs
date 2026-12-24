@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
 using S1Health = Il2CppScheduleOne.PlayerScripts.Health;
 using S1AvatarTools = Il2CppScheduleOne.Avatar.Tools;
@@ -76,6 +77,36 @@ namespace S1API.Entities
             S1Player = player;
             All.Add(this);
         }
+
+        /// <summary>
+        /// Gets the game's player object that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game player.</returns>
+        [DirectGameAccess]
+        public S1PlayerScripts.Player ToS1() =>
+            this.S1Player;
+
+        /// <summary>
+        /// Gets the wrapper that tracks a game player object.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <param name="player">The game player to look up.</param>
+        /// <returns>
+        /// The tracked wrapper, or <see langword="null"/> when <paramref name="player"/> is <see langword="null"/>
+        /// or no wrapper tracks it.
+        /// </returns>
+        [DirectGameAccess]
+        public static Player? FromS1(S1PlayerScripts.Player? player) =>
+            player is null ? null : All.FirstOrDefault(tracked => tracked.S1Player == player);
 
         /// <summary>
         /// The current client player (player executing your code).
@@ -252,16 +283,18 @@ namespace S1API.Entities
         }
 
         /// <summary>
-        /// Last Property this player visted
-        /// (May only be owned properties)
+        /// Last property this player was inside, owned or not, or null when it has not entered one since it spawned.
         /// </summary>
+        /// <remarks>
+        /// Game 0.4.8f6 no longer records this, so S1API tracks it from the game's half-second property check.
+        /// </remarks>
         public PropertyWrapper? LastVisitedProperty {
             get {
-                var s1Prop = S1Player.LastVisitedProperty;
-                if(s1Prop == null)
+                var code = Internal.Patches.PlayerPatches.GetLastVisitedPropertyCode(S1Player);
+                if (code == null)
                     return null;
                 foreach (var p in PropertyManager.GetAllProperties()) {
-                    if (p.InnerProperty == s1Prop)
+                    if (p.PropertyCode == code)
                         return p;
                 }
                 return null;
@@ -270,6 +303,10 @@ namespace S1API.Entities
         /// <summary>
         /// Region this player is currently in
         /// </summary>
+        /// <remarks>
+        /// Inside a region registered through <see cref="global::S1API.Map.Regions.Register"/> this is a value outside the
+        /// named <see cref="Region"/> members; see <see cref="global::S1API.Map.RegionHandle.Value"/>.
+        /// </remarks>
         public Region CurrentRegion => (Region)S1Player.CurrentRegion;
 
         /// <summary>

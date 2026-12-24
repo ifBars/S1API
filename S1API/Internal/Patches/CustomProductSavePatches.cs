@@ -25,7 +25,11 @@ namespace S1API.Internal.Patches
             catch (Exception exception) { MelonLoader.MelonLogger.Warning("[CustomProductSave] save failed: " + exception.Message); }
         }
 
-        [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.QueueLoadRequest))]
+        /// <remarks>
+        /// The first completed load request marks the point after pre-load and before the base loaders.
+        /// <c>LoadManager.QueueLoadRequest</c> is not patched because 0.4.8 IL2CPP inlines it.
+        /// </remarks>
+        [HarmonyPatch(typeof(S1Persistence.LoadRequest), nameof(S1Persistence.LoadRequest.Complete))]
         [HarmonyPrefix]
         private static void RestorePrefix()
         {

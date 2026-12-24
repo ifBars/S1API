@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Storage = Il2CppScheduleOne.Storage;
 using S1AccessSettings = Il2CppScheduleOne.Storage.StorageEntity.EAccessSettings;
@@ -52,6 +53,19 @@ namespace S1API.Storages
         /// INTERNAL: The in-game storage instance.
         /// </summary>
         internal readonly S1Storage.StorageEntity S1Storage;
+
+        /// <summary>
+        /// Gets the game's storage entity that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game storage entity.</returns>
+        [DirectGameAccess]
+        public S1Storage.StorageEntity ToS1() =>
+            this.S1Storage;
 
         /// <summary>
         /// Creates a storage instance from the in-game storage instance.

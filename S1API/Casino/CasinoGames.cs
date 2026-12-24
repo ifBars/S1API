@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if IL2CPPMELON
 using S1Casino = Il2CppScheduleOne.Casino;
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
@@ -34,6 +35,19 @@ namespace S1API.Casino
         }
 
         internal S1Casino.CasinoGameController S1Controller { get; }
+
+        /// <summary>
+        /// Gets the game's casino game controller that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game casino game controller.</returns>
+        [DirectGameAccess]
+        public S1Casino.CasinoGameController ToS1() =>
+            this.S1Controller;
 
         /// <summary>Gets the scene object name.</summary>
         public string Name => S1Controller.gameObject?.name ?? string.Empty;
@@ -137,6 +151,19 @@ namespace S1API.Casino
         }
 
         internal S1Casino.BlackjackGameController S1Native { get; }
+
+        /// <summary>
+        /// Gets the game's blackjack game controller that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game blackjack game controller.</returns>
+        [DirectGameAccess]
+        public new S1Casino.BlackjackGameController ToS1() =>
+            this.S1Native;
 
         /// <summary>Raised after the native blackjack stage changes.</summary>
         public event Action<BlackjackStage, BlackjackStage>? StageChanged;
@@ -256,6 +283,19 @@ namespace S1API.Casino
 
         internal S1Casino.RTBGameController S1Native { get; }
 
+        /// <summary>
+        /// Gets the game's Ride the Bus game controller that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game Ride the Bus game controller.</returns>
+        [DirectGameAccess]
+        public new S1Casino.RTBGameController ToS1() =>
+            this.S1Native;
+
         /// <summary>Raised after the native Ride the Bus stage changes.</summary>
         public event Action<RideTheBusStage, RideTheBusStage>? StageChanged;
 
@@ -333,6 +373,19 @@ namespace S1API.Casino
         }
 
         internal S1Casino.SlotMachine S1Native { get; }
+
+        /// <summary>
+        /// Gets the game's slot machine that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game slot machine.</returns>
+        [DirectGameAccess]
+        public S1Casino.SlotMachine ToS1() =>
+            this.S1Native;
 
         /// <summary>Raised when a synchronized spin begins.</summary>
         public event Action<SlotSpinSnapshot>? SpinStarted;

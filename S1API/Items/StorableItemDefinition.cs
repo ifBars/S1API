@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
@@ -34,6 +35,19 @@ namespace S1API.Items
         /// INTERNAL: A reference to the native game storable item definition.
         /// </summary>
         internal S1ItemFramework.StorableItemDefinition S1StorableItemDefinition { get; }
+
+        /// <summary>
+        /// Gets the game's storable item definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game storable item definition.</returns>
+        [DirectGameAccess]
+        public new S1ItemFramework.StorableItemDefinition ToS1() =>
+            this.S1StorableItemDefinition;
 
         /// <summary>
         /// The base purchase price for this item in shops.

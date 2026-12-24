@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (MONOMELON || MONOBEPINEX)
 using S1Recycler = ScheduleOne.ObjectScripts.Recycler;
 #else
@@ -25,6 +26,19 @@ namespace S1API.Trash
         private bool _listening;
 
         internal readonly S1Recycler S1Recycler;
+
+        /// <summary>
+        /// Gets the game's recycler that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game recycler.</returns>
+        [DirectGameAccess]
+        public S1Recycler ToS1() =>
+            this.S1Recycler;
 
         internal Recycler(S1Recycler recycler)
         {

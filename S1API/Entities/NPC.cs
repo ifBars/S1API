@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using NativeVehicleLifecycleAction = Il2CppSystem.Action<Il2CppScheduleOne.Vehicles.LandVehicle>;
 using S1DevUtilities = Il2CppScheduleOne.DevUtilities;
@@ -447,7 +448,7 @@ namespace S1API.Entities
             if (employeeInstanceIds != null && employeeInstanceIds.Contains(component.GetInstanceID()))
                 return false;
 
-            return component.GetType().FullName == typeof(S1NPCs.NPC).FullName;
+            return IsExactNpcType(component);
         }
 
         private static bool IsEmployeeNpcComponent(S1NPCs.NPC? component)
@@ -455,13 +456,16 @@ namespace S1API.Entities
             if (component == null)
                 return false;
 
-            if (component is S1Employees.Employee)
-                return true;
-
-            string? fullName = component.GetType().FullName;
-            return fullName == "ScheduleOne.Employees.Employee"
-                   || fullName == "Il2CppScheduleOne.Employees.Employee";
+            return IsEmployeeType(component);
         }
+
+        // On IL2CPP, GetComponents<NPC>() returns NPC wrappers whatever the native class, so managed GetType() and
+        // `is` checks cannot tell a plain NPC from a subclass such as SpecialCustomer. CrossType reads the native type.
+        internal static bool IsExactNpcType(object component) =>
+            CrossType.IsExact<S1NPCs.NPC>(component);
+
+        internal static bool IsEmployeeType(object component) =>
+            CrossType.Is(component, out S1Employees.Employee _);
 
         private static S1NPCs.NPC? GetPreferredNpcComponent(GameObject prefabRoot)
         {
@@ -505,9 +509,9 @@ namespace S1API.Entities
             if (sourceNpc == null)
                 sourceNpc = prefabRoot.GetComponent<S1NPCs.NPC>();
 
-            if (sourceNpc == null)
-                return;
-
+            // Game 0.4.8's BaseEmployee is a bare skeleton: its employee variants add the NPC subclass, and NPC.Awake
+            // resolves its own child references. With no source component, the replacement is added as-is and the
+            // template's data object is assigned after normalization like any other donor without data.
             try
             {
                 LogBaseEmployeeComponentState("before plain NPC AddComponent", prefabRoot);
@@ -539,7 +543,7 @@ namespace S1API.Entities
                     LogBaseEmployeeComponentState("after plain NPC AddComponent", prefabRoot);
                 }
 
-                if (sourceNpc != replacementNpc)
+                if (sourceNpc != null && sourceNpc != replacementNpc)
                 {
                     CopyBaseNpcState(sourceNpc, replacementNpc);
                     NPCDataAccess.AssignNewData(replacementNpc, rootRole, sourceNpc);
@@ -2490,6 +2494,36 @@ namespace S1API.Entities
         public static readonly System.Collections.Generic.List<NPC> All = new System.Collections.Generic.List<NPC>();
 
         /// <summary>
+        /// Gets the game's NPC object that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game NPC.</returns>
+        [DirectGameAccess]
+        public S1NPCs.NPC ToS1() =>
+            this.S1NPC;
+
+        /// <summary>
+        /// Gets the wrapper that tracks a game NPC object.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <param name="npc">The game NPC to look up.</param>
+        /// <returns>
+        /// The tracked wrapper, or <see langword="null"/> when <paramref name="npc"/> is <see langword="null"/>
+        /// or no wrapper in <see cref="All"/> tracks it.
+        /// </returns>
+        [DirectGameAccess]
+        public static NPC? FromS1(S1NPCs.NPC? npc) =>
+            npc is null ? null : All.FirstOrDefault(tracked => tracked.S1NPC == npc);
+
+        /// <summary>
         /// Whether all custom NPCs have been instantiated and finalized.
         /// This flag is set to true once all custom NPC types have been spawned and initialized.
         /// Mods can check this to ensure custom NPCs are ready before performing operations that depend on them.
@@ -2954,6 +2988,10 @@ namespace S1API.Entities
         /// The region the NPC is associated with.
         /// Note: Not the region they're in currently. Just the region they're designated to.
         /// </summary>
+        /// <remarks>
+        /// For an NPC in a region registered through <see cref="global::S1API.Map.Regions.Register"/> this is a value outside
+        /// the named <see cref="Region"/> members; see <see cref="global::S1API.Map.RegionHandle.Value"/>.
+        /// </remarks>
         public Region Region
         {
             get => (Region)S1NPC.Region;
@@ -3457,12 +3495,14 @@ namespace S1API.Entities
                 return;
             }
 
+            // Literal text replicates and saves verbatim. This constructor assigns a random message ID and ends the
+            // message group, as S1API's explicit arguments did before game 0.4.8.
+            var nativeMessage = new S1Messaging.Message(
+                new S1Messaging.ResolvableText(S1Messaging.Arg.Literal.Create(message ?? string.Empty)),
+                S1Messaging.Message.ESenderType.Other);
+            nativeMessage.SetEndOfGroup(true);
             S1NPC.MSGConversation.SendMessage(
-                new S1Messaging.Message(
-                    message,
-                    S1Messaging.Message.ESenderType.Other,
-                    true,
-                    UnityEngine.Random.Range(int.MinValue, int.MaxValue)),
+                nativeMessage,
                 notify: true,
                 network: effectiveNetwork);
             if (responses == null || responses.Length == 0)
@@ -3644,9 +3684,10 @@ namespace S1API.Entities
             // Assign responses to our tracked responses
             if (S1NPC?.MSGConversation != null && S1NPC.MSGConversation.currentResponses != null)
             {
+                var resolverContext = S1NPC.MSGConversation.ResolverContext;
                 foreach (S1Messaging.Response s1Response in S1NPC.MSGConversation.currentResponses)
                 {
-                    Response response = new Response(s1Response) { Label = s1Response.label, Text = s1Response.text };
+                    Response response = new Response(s1Response, s1Response.GetText(resolverContext));
                     Responses.Add(response);
                     OnResponseLoaded(response);
                 }
@@ -3714,9 +3755,7 @@ namespace S1API.Entities
 
         internal override void SaveInternal(string folderPath, ref List<string> extraSaveables)
         {
-            // Trim whitespace from SaveFolderName to prevent trailing spaces in folder paths
-            // This handles cases where lastName is empty but hasLastName is still true
-            string saveFolderName = GetGameMember<string>(S1NPC, "SaveFolderName")?.Trim() ?? "UnknownNPC";
+            string saveFolderName = NpcNames.GetSaveFolderName(S1NPC);
             string npcPath = Path.Combine(folderPath, saveFolderName);
             base.SaveInternal(npcPath, ref extraSaveables);
         }
@@ -4531,6 +4570,7 @@ namespace S1API.Entities
         private NPCRelationship? _relationship;
         private NPCMessaging? _messaging;
         private S1MessageConversationData? _conversationBeforeNetworkSpawn;
+        private S1MessageConversationData? _savedConversationAwaitingNativeAwake;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
             _noticedDrugDealingRegistrations;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
@@ -4623,6 +4663,29 @@ namespace S1API.Entities
             }
         }
 
+        /// <summary>
+        /// Restores a saved conversation now, or keeps it for <see cref="FinalizeNetworkSpawn"/> while native
+        /// <c>Awake</c> has not yet given the NPC the dialogue handler its saved messages resolve through.
+        /// </summary>
+        internal void RestoreSavedConversation(S1MessageConversationData data)
+        {
+            EnsureMessageConversationReady(resetDefaults: false);
+            if (NPCSavedConversationPolicy.MustWaitForNativeAwake(hasDialogueHandler: S1NPC.DialogueHandler != null))
+            {
+                _savedConversationAwaitingNativeAwake = data;
+                return;
+            }
+
+            _savedConversationAwaitingNativeAwake = null;
+            if (S1NPC.MSGConversation == null)
+            {
+                Logger.Warning($"Could not restore the saved conversation for '{GetSafeNpcId()}': MSGConversation is null.");
+                return;
+            }
+
+            S1NPC.MSGConversation.Load(data);
+        }
+
         internal void PreserveConversationBeforeNativeAwake()
         {
             var conversation = S1NPC.MSGConversation;
@@ -4636,6 +4699,46 @@ namespace S1API.Entities
             catch (Exception ex)
             {
                 Logger.Warning($"[NPC] Could not preserve conversation before spawning '{GetSafeNpcId()}': {ex.Message}");
+            }
+        }
+
+        private void RestoreConversationAfterSpawn()
+        {
+            var preSpawnSnapshot = _conversationBeforeNetworkSpawn;
+            var savedConversation = _savedConversationAwaitingNativeAwake;
+            _conversationBeforeNetworkSpawn = null;
+            _savedConversationAwaitingNativeAwake = null;
+
+            var conversation = S1NPC.MSGConversation;
+            if (conversation == null)
+            {
+                if (savedConversation != null)
+                    Logger.Warning($"[NPC] Could not restore the saved conversation for '{GetSafeNpcId()}': MSGConversation is null after spawn.");
+                return;
+            }
+
+            int liveHistoryCount = conversation.MessageHistoryCount;
+            try
+            {
+                switch (NPCSavedConversationPolicy.SelectRestoreSource(
+                    savedConversation != null,
+                    preSpawnSnapshot != null,
+                    liveHistoryCount))
+                {
+                    case NPCSavedConversationPolicy.RestoreSource.SavedConversation:
+                        // Keep messages sent after the save was read, whether they are still live or only in
+                        // the snapshot taken before native Awake.
+                        var later = liveHistoryCount > 0 ? conversation.GetSaveData() : preSpawnSnapshot;
+                        conversation.Load(NPCConversationLifecycle.AppendLaterMessages(savedConversation!, later));
+                        break;
+                    case NPCSavedConversationPolicy.RestoreSource.PreSpawnSnapshot:
+                        conversation.Load(preSpawnSnapshot!);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"[NPC] Could not restore conversation after spawning '{GetSafeNpcId()}': {ex.Message}");
             }
         }
 
@@ -4752,19 +4855,7 @@ namespace S1API.Entities
                 {
                     Logger.Warning($"[NPC] Could not rebind conversation after spawning '{GetSafeNpcId()}': {ex.Message}");
                 }
-                var savedConversation = _conversationBeforeNetworkSpawn;
-                _conversationBeforeNetworkSpawn = null;
-                if (savedConversation != null && S1NPC.MSGConversation != null && S1NPC.MSGConversation.MessageHistoryCount == 0)
-                {
-                    try
-                    {
-                        S1NPC.MSGConversation.Load(savedConversation);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warning($"[NPC] Could not restore conversation after spawning '{GetSafeNpcId()}': {ex.Message}");
-                    }
-                }
+                RestoreConversationAfterSpawn();
                 
                 // If we're the server, also broadcast to clients via RPC after a delay
                 // This ensures the NPC is fully spawned before the RPC is sent

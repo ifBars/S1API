@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ObjectScripts = Il2CppScheduleOne.ObjectScripts;
 using S1Growing = Il2CppScheduleOne.Growing;
@@ -24,6 +25,19 @@ namespace S1API.Growing
         /// INTERNAL: The in-game MushroomBed object.
         /// </summary>
         internal readonly S1ObjectScripts.MushroomBed S1MushroomBed;
+
+        /// <summary>
+        /// Gets the game's mushroom bed that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game mushroom bed.</returns>
+        [DirectGameAccess]
+        public S1ObjectScripts.MushroomBed ToS1() =>
+            this.S1MushroomBed;
 
         /// <summary>
         /// INTERNAL: Create a wrapper around an existing MushroomBed.

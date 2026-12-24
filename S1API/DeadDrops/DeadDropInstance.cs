@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Economy = Il2CppScheduleOne.Economy;
 #elif MONOMELON
 using S1Economy = ScheduleOne.Economy;
@@ -6,6 +7,7 @@ using S1Economy = ScheduleOne.Economy;
 
 using System.Linq;
 using S1API.Internal.Abstraction;
+using S1API.Internal.Localization;
 using S1API.Map;
 using S1API.Storages;
 using UnityEngine;
@@ -21,6 +23,19 @@ namespace S1API.DeadDrops
         /// INTERNAL: Stores a reference to the game dead drop instance.
         /// </summary>
         internal readonly S1Economy.DeadDrop S1DeadDrop;
+
+        /// <summary>
+        /// Gets the game's dead drop that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game dead drop.</returns>
+        [DirectGameAccess]
+        public S1Economy.DeadDrop ToS1() =>
+            this.S1DeadDrop;
 
         /// <summary>
         /// The cached storage instance.
@@ -51,18 +66,24 @@ namespace S1API.DeadDrops
         /// <summary>
         /// The display name of the dead drop.
         /// </summary>
+        /// <remarks>Since game 0.4.8 this is localized and follows the game language.</remarks>
         public string Name =>
-            S1DeadDrop.DeadDropName;
+            SourceText.GetDisplay(S1DeadDrop.LocalizedName);
 
         /// <summary>
         /// The descriptive label or location hint for the dead drop.
         /// </summary>
+        /// <remarks>Since game 0.4.8 this is localized and follows the game language.</remarks>
         public string Description =>
-            S1DeadDrop.DeadDropDescription;
+            SourceText.GetDisplay(S1DeadDrop.LocalizedDescription);
 
         /// <summary>
         /// The region this dead drop belongs to.
         /// </summary>
+        /// <remarks>
+        /// For a dead drop inside a region registered through <see cref="global::S1API.Map.Regions.Register"/> this is a value
+        /// outside the named <see cref="Region"/> members; see <see cref="global::S1API.Map.RegionHandle.Value"/>.
+        /// </remarks>
         public Region Region =>
             (Region)(int)S1DeadDrop.Region;
 

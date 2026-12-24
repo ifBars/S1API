@@ -8,7 +8,8 @@
 [![GitHub license](https://img.shields.io/github/license/ifBars/S1API)](https://github.com/ifBars/S1API/blob/stable/LICENSE)
 [![GitHub last commit](https://img.shields.io/github/last-commit/ifBars/S1API/stable)](https://github.com/ifBars/S1API/commits/stable)
 [![Context7 llms.txt](https://img.shields.io/badge/Context7-llms.txt-blue?logo=data%3Aimage%2Fx-icon%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAAEoAAABLCAYAAADXjBHUAAAACXBIWXMAAAsTAAALEwEAmpwYAAABaWlDQ1BEaXNwbGF5IFAzAAB4nHWQvUvDUBTFT6tS0DqIDh0cMolD1NIKdnFoKxRFMFQFq1OafgltfCQpUnETVyn4H1jBWXCwiFRwcXAQRAcR3Zw6KbhoeN6XVNoi3sfl%2FTicc7lcwBtQGSv2AijplpFMxKS11Lrke4OHnlOqZrKooiwK%2Fv276%2FPR9d5PiFlNu3YQ2U9cl84ul3aeAlN%2F%2FV3Vn8maGv3f1EGNGRbgkYmVbYsJ3iUeMWgp4qrgvMvHgtMunzuelWSc%2BJZY0gpqhrhJLKc79HwHl4plrbWD2N6f1VeXxRzqUcxhEyYYilBRgQQF4X%2F8044%2Fji1yV2BQLo8CLMpESRETssTz0KFhEjJxCEHqkLhz634PrfvJbW3vFZhtcM4v2tpCAzidoZPV29p4BBgaAG7qTDVUR%2Bqh9uZywPsJMJgChu8os2HmwiF3e38M6Hvh%2FGMM8B0CdpXzryPO7RqFn4Er%2FQcXKWq8MSlPPgAABA5JREFUeAHtmzFME2EUgB%2BGQXCgGCSBpeiICRjERROKoYtG4kANC6kDasLCAgNLO%2BBcBxgYxIHiZhkgRJcahcgmJB1k1HaBBBLtomHTezXVu%2F%2Bu9N3de03Q9yUM%2FcPlb7%2F%2B79279%2F9tap4bfwdKXZqtv2FQ6nIOFBIqioiKIqKiiKgoIiqKiIoioqKIqCgiKoqIiiKioog0Q0hil3th%2BcEU%2BGX78z5M5pZ8XZObmIX%2B7ij4JbGagcJhEcIQWhTS034J%2FFIKcE2kpTXQXHhdWDT0iKgoIqFDr3BYguK3Y0dIlKzXK7tbp16H%2F%2BOX7N4WbFm57TSS12Ou9xJkLpPQoson3%2BGRlZTzj9N%2FxqLWGy2f%2FIDFndfASbaO%2FNRIwpXDxl5mKl9kWFhCD7%2Flmc2sY%2BzZvSTErvRCo%2Bjv7oF0POEYe%2Fo2B4WDInDAlqMWrNVjhsWLxBREzl8AaXCO3MSMY2x9%2FyPM53PABWsyx7oIQ64KhmAqPgbS4BxmyM1urgAnrKIwaS58cOal6Vt3ob%2BrB6TALwPnsIMhx5GX7LCXB4s7bxyrCslY%2BUqK9EjCNVYv6QeBXRTeBbO77x1jmNQlVhWuJiwH7KAk7tWEiBScG1YiNUkODAE3nqtpj381ISKiCgclV%2FglB4eBmyGP8qNeQRoUEVEYfqWvR46xyPlW1roKuxbmnU5KEiL2rIePNiZ9jHmqzyowTUoCuamKmCivhHqty38vqRa4oihzciEmqlR2v%2BkgTbdaePWYzuSK8oLzcSYaoIEXhoaKamvhExVpkX%2BGtNPUPDf%2BE5S6aIeTiIoioqKIqCgiKooIywaoF1jneFXPXE%2F3yYGYa2z7y75YdS4mCh%2BAsWduBytnLlGpuHvHZfLVkiXqDLVZ%2FkXERLV5PK5whgX2vFxzClbrYqJ62jtcY1x7bEipfOSeM9IBUoiJikY6XWOYbLnw6ndFL3aCFGKivFoqXh8uKBuf3H15zn6XiYgoLA282rScOQrbzWbrtzJvRKb9IiLKqzcusde27rHbM3r1BkggImr65h3Ha876yc6qJd%2Fc7bnfOwgSsIvCarzfaPxzHpawg%2BFnbuHjapY4RcMuytw%2Bl1pNVXAL38x9KY%2BN0bCwisLt7UatpirVg2x2cEV5PQuGgU1U5YiP8U3iiTvJ1VQF737m6b7M6MNAJ4hrwSZqbWLGdXZyPr8GjQLnsocg7kwvJ%2Fyff68FiyhcSfaQQ0nx5%2FOVsGgUONfvOf%2FeBTEEuY4chd6Fwbtc%2Fkna93UYLvjB%2FIAHaoPc0QYX5kL%2FcuG%2FaLPoLxcaiIoiEroVXCwfB6qVpH65wDWXiW6pE9HQI6KiiKgoIiqKiIoioqKIqCgiKoqIiiKiooioKCIqiojVPWi6DUpdfgE8wFukKedIwQAAAABJRU5ErkJggg%3D%3D)](http://context7.com/ifbars/s1api/llms.txt)
-[![MLVScan Attestation](https://mlvscan.com/attestations/att_eShNbqbEPEDRJ8DV25WeVXi9/badge.svg?corners=flat)](https://mlvscan.com/attestations/att_eShNbqbEPEDRJ8DV25WeVXi9)
+[![MLVScan Attestation (Mono)](https://mlvscan.com/attestations/att_UtNA5Ver_2vb54AxZEzL1Aud/badge.svg?corners=flat)](https://mlvscan.com/attestations/att_UtNA5Ver_2vb54AxZEzL1Aud)
+[![MLVScan Attestation (IL2CPP)](https://mlvscan.com/attestations/att_w5KLilsHwzE-FiHFKf4OE_qM/badge.svg?corners=flat)](https://mlvscan.com/attestations/att_w5KLilsHwzE-FiHFKf4OE_qM)
 
 S1API is an open source collaboration project to help standardize Schedule One modding processes.
 The goal is to provide a standard place for common functionalities so you can focus on making content versus reverse engineering the game.
@@ -47,11 +48,12 @@ These beta game pre-releases are published only on GitHub. They are separate fro
 * Allow modders to live in the Managed environment, regardless of Mono / Il2Cpp development
 * Lower the bearer of entry into S1 modding, especially for Il2Cpp builds
 * Support mod developers by allowing them to compile a single assembly that works across both builds
+* Works with the [S1Interop compiler](https://ifbars.github.io/S1API/docs/s1interop-compiler.html), so mods that need the game's own types can be written once and built for both runtimes (experimental, from 3.3.0)
 * Who knows what else? We will have to see who all is willing to collaborate on this ❤️
 
 ## What Are the Limitations?
 * S1API will NOT be the be-all and end-all. It's just not possible.
-* Handle Il2Cpp / Mono communication when utilizing game assemblies as dependencies
+* It can't make one DLL work on both builds if your mod uses the game's own types. You need one DLL per runtime, which the S1Interop compiler can build from one source
 * Cover all modding needs. It will never be as flexible as writing your own mod referencing game assemblies.
 
 ## How It's Designed to Work
@@ -60,8 +62,14 @@ Mod users don't need to worry about this though.
 The standard installation ships with all builds and a plugin to dynamically load the proper version!
 
 Mod developers can develop their mods on whichever build, Mono or Il2Cpp, without having to step into the Il2Cpp environment.
-Caveat: If you do utilize Il2Cpp functionality within your mod, you lose cross compatibility.
-I can't think of why you would. I wanted to make sure that is clarified though.
+
+| Your mod uses | Build with | You ship |
+| --- | --- | --- |
+| S1API types only | `CrossCompat` | One DLL that runs on Mono and Il2Cpp |
+| S1API and `ScheduleOne` game types | `DualRuntime`, through the S1Interop compiler | Two DLLs from one source, one per runtime |
+| Game types, with your own `#if MONO` / `#if IL2CPP` code | `Mono` and `Il2cpp` | Two DLLs, one per runtime |
+
+[S1APITemplate](https://github.com/ifBars/S1APITemplate) sets up all three. The [Cross-Compatibility guide](https://ifbars.github.io/S1API/docs/api-overview.html) helps you choose.
 
 S1API is designed to be a tag-along as well.
 If you want to do custom content specific to Mono or Il2Cpp, S1API can still assist with some of the common repetitive tasks.

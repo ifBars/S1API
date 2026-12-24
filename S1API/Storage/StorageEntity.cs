@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Storage = Il2CppScheduleOne.Storage;
 using S1EntityFramework = Il2CppScheduleOne.EntityFramework;
@@ -41,6 +42,19 @@ namespace S1API.Storage
         /// INTERNAL: Reference to the placeable storage entity (if this is placeable storage).
         /// </summary>
         internal readonly S1ObjectScripts.PlaceableStorageEntity? S1PlaceableStorageEntity;
+
+        /// <summary>
+        /// Gets the game's storage entity that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game storage entity.</returns>
+        [DirectGameAccess]
+        public S1Storage.StorageEntity ToS1() =>
+            this.S1StorageEntity;
 
         /// <summary>
         /// INTERNAL: Constructor for wrapping storage entities.

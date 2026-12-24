@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1Vehicles = Il2CppScheduleOne.Vehicles;
 using Il2Cpp;
 using Il2CppFishNet;
@@ -114,9 +115,13 @@ namespace S1API.Vehicles
         /// <summary>
         /// When the handbrake has been applied
         /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8f5 this is raised from the game's handbrake change event, after
+        /// the vehicle's handbrake state has updated.
+        /// </remarks>
         public event Action OnHandbrakeApplied {
-            add => S1LandVehicle.onHandbrakeApplied += value;
-            remove => S1LandVehicle.onHandbrakeApplied -= value;
+            add => Internal.Vehicles.HandbrakeAppliedSubscriptions.Add(S1LandVehicle, value);
+            remove => Internal.Vehicles.HandbrakeAppliedSubscriptions.Remove(S1LandVehicle, value);
         }
 
         /// <summary>
@@ -230,6 +235,20 @@ namespace S1API.Vehicles
         /// INTERNAL: The stored reference to the land vehicle in-game (see <see cref="S1Vehicles.LandVehicle"/>).
         /// </summary>
         internal S1Vehicles.LandVehicle S1LandVehicle = null!;
+
+        /// <summary>
+        /// Gets the game's land vehicle that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game land vehicle, or <see langword="null"/> when this wrapper was created for a vehicle code that does not exist or is a deferred name lookup.</returns>
+        [DirectGameAccess]
+        public S1Vehicles.LandVehicle? ToS1() =>
+            this.S1LandVehicle;
+
         internal bool _isDeferredByName = false;
         internal StorageInstance? _storage;
 

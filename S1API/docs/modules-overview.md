@@ -88,7 +88,7 @@ Build fully-featured phone applications with custom UI.
 
 **Key Classes**:
 - `PhoneApp` - Base phone app class
-- `PhoneAppButtonHandler` - Button handling
+- `ExitAction` - Handles leaving an app with the back or escape input
 
 **Documentation**: [Phone Apps](phone-app.md)
 
@@ -161,7 +161,7 @@ Vehicle spawning and management.
 - `VehicleColorCatalog` - Native vehicle color metadata
 - `ParkingAlignment` - Parking helpers
 
-**Documentation**: In development
+**Documentation**: [Vehicles API reference](xref:S1API.Vehicles)
 
 ---
 
@@ -186,7 +186,7 @@ Daily routine systems for NPCs with time-based actions.
 
 **Key Classes**:
 - `NPCSchedule` - Schedule management
-- `NPCScheduleBuilder` - Build schedules
+- `PrefabScheduleBuilder` - Build schedules
 - `WalkToSpec`, `StayInBuildingSpec` - Action specs
 
 **Documentation**: [Scheduling System](scheduling-system.md)
@@ -232,9 +232,9 @@ Currency management utilities.
 
 **Key Classes**:
 - `CashDefinition` - Cash item
-- Money management helpers
+- `Money` - Cash balance, online transactions and net worth
 
-**Documentation**: In development
+**Documentation**: [Money API reference](xref:S1API.Money)
 
 ---
 
@@ -248,7 +248,7 @@ Custom plants and seed definitions.
 - `SeedCreator` - Seed factory
 - `PlantInstance` - Growing plants
 
-**Documentation**: In development
+**Documentation**: [Growing API reference](xref:S1API.Growing)
 
 ---
 
@@ -261,7 +261,7 @@ Covert delivery location management.
 - `DeadDropManager` - Dead drop management
 - `DeadDropInstance` - Individual drops
 
-**Documentation**: In development
+**Documentation**: [Dead Drops API reference](xref:S1API.DeadDrops)
 
 ---
 
@@ -340,7 +340,7 @@ Cross-runtime asset loading (Mono/IL2CPP).
 ---
 
 ### UI Factory
-**Namespace**: `S1API.UI`
+**Namespace**: `S1API.UI`, `S1API.Utils`
 
 Rapid Unity UI creation with consistent styling.
 
@@ -368,6 +368,8 @@ Logger.Msg("Hello from my mod!");
 Logger.Error("Something went wrong!");
 ```
 
+**Documentation**: [Logging API reference](xref:S1API.Logging)
+
 ---
 
 ### Console Commands
@@ -378,9 +380,8 @@ Register custom debug commands.
 **Key Classes**:
 - `BaseConsoleCommand` - Base command class
 - `ConsoleHelper` - Console utilities
-- `CustomConsoleRegistry` - Command registry
 
-**Documentation**: In development
+**Documentation**: [Console Commands API reference](xref:S1API.Console)
 
 ---
 
@@ -393,7 +394,7 @@ Cross-runtime input handling.
 - `Controls` - Input wrapper
 - Input state management
 
-**Documentation**: In development
+**Documentation**: [Input Management API reference](xref:S1API.Input)
 
 ---
 
@@ -407,7 +408,7 @@ Manage in-game time and date.
 - `GameDateTime` - Date/time representation
 - `Day` - Day of week enum
 
-**Documentation**: In development
+**Documentation**: [GameTime API reference](xref:S1API.GameTime)
 
 ---
 
@@ -433,7 +434,7 @@ Manage storage containers (fridges, safes, etc.).
 **Key Classes**:
 - `StorageInstance` - Storage wrapper
 
-**Documentation**: In development
+**Documentation**: [Storages API reference](xref:S1API.Storages)
 
 ---
 
@@ -445,7 +446,7 @@ In-game messaging and responses.
 **Key Classes**:
 - `Response` - Response wrapper
 
-**Documentation**: In development
+**Documentation**: [Messaging API reference](xref:S1API.Messaging)
 
 ---
 
@@ -456,8 +457,10 @@ Reflection and cross-runtime utilities.
 
 **Key Classes**:
 - `ReflectionUtils` - Reflection helpers
-- `CrossType` - Type utilities
+- `ColorUtils`, `TransformUtils`, `ToggleUtils`, `RandomUtils` - Unity helpers
 - `ArrayExtensions` - Array helpers
+
+**Documentation**: [Utils API reference](xref:S1API.Utils)
 
 ---
 
@@ -507,6 +510,7 @@ Reflection and cross-runtime utilities.
 
 1. **New to S1API?** Start with [Installation](installation.md), then [Quickstart](quickstart.md)
 2. **Want to understand runtime support?** Read [Cross-Compatibility](api-overview.md)
+   - **Need a game type S1API does not wrap?** Read [Direct Game Access](direct-game-access.md) and [S1Interop Compiler](s1interop-compiler.md)
 3. **Want to create NPCs?** Read [Custom NPCs](custom-npcs.md)
 4. **Building a phone app?** See [Phone Apps](phone-app.md)
 5. **Need to save data?** Check [Save System](save-system.md)
@@ -517,6 +521,7 @@ Reflection and cross-runtime utilities.
 
 Learn by example:
 
+- **[S1APITemplate](https://github.com/ifBars/S1APITemplate)** - Project template for new mods
 - **[S1API NPC Examples](https://github.com/ifBars/S1APINPCExample)** - Complete custom NPC implementations with schedules, dialogue, customers, dealers, and UI integration
 - **[More-NPCs](https://github.com/fannsonetti/More-NPCs)** - Additional custom NPC examples from a real mod
 - **[S1NotesApp](https://github.com/ifBars/S1NotesApp)** - Phone app example with save data and quest integration

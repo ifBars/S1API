@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 using S1StationFramework = Il2CppScheduleOne.StationFramework;
@@ -17,6 +18,19 @@ namespace S1API.Stations
     public sealed class ChemistryStationRecipe
     {
         internal S1StationFramework.StationRecipe S1StationRecipe { get; }
+
+        /// <summary>
+        /// Gets the game's station recipe that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game station recipe.</returns>
+        [DirectGameAccess]
+        public S1StationFramework.StationRecipe ToS1() =>
+            this.S1StationRecipe;
 
         internal ChemistryStationRecipe(
             S1StationFramework.StationRecipe stationRecipe,

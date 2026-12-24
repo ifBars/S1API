@@ -6,64 +6,80 @@
       href: installation.md
     - name: Quickstart
       href: quickstart.md
-- name: Core Concepts
+    - name: Module Overview
+      href: modules-overview.md
+- name: Mono & IL2CPP
   items:
     - name: Cross-Compatibility
       href: api-overview.md
-    - name: Saveables
-      href: save-system.md
-- name: API Modules
+    - name: Direct Game Access
+      href: direct-game-access.md
+    - name: S1Interop Compiler
+      href: s1interop-compiler.md
+- name: NPCs
   items:
-    - name: Module Overview
-      href: modules-overview.md
-    - name: Weather
-      href: weather.md
-    - name: Jukeboxes
-      href: jukebox.md
-    - name: NPCs
+    - name: Overview
+      href: custom-npcs.md
+    - name: Basic NPC Creation
+      href: basic-npc-creation.md
+    - name: Prefab Configuration
+      href: prefab-configuration.md
+    - name: Runtime Management
+      href: runtime-management.md
+    - name: Appearance
       items:
-        - name: Overview
-          href: custom-npcs.md
-        - name: Basic NPC Creation
-          href: basic-npc-creation.md
-        - name: NPC Workbench
-          href: npc-workbench.md
-        - name: Prefab Configuration
-          href: prefab-configuration.md
-        - name: NPC Runtime Management
-          href: runtime-management.md
         - name: Appearance Customization
           href: appearance-customization.md
+        - name: NPC Workbench
+          href: npc-workbench.md
+    - name: Behavior
+      items:
         - name: Scheduling System
           href: scheduling-system.md
-        - name: Seating Registry
-          href: seating-registry.md
-        - name: Building Registry
-          href: building-registry.md
-        - name: Delivery Location Registry
-          href: delivery-location-registry.md
+        - name: Location-Based Actions
+          href: location-based-actions.md
         - name: Dialogue System
           href: dialogue-system.md
-        - name: Customer Behavior
-          href: customer-behavior.md
-        - name: Supplier NPCs
-          href: supplier-system.md
+        - name: Dialogue Injection
+          href: dialogue-injection.md
         - name: Relationship Management
           href: relationship-management.md
-    - name: Dealers
-      href: dealer-system.md
-    - name: Deliveries
-      href: delivery-system.md
-    - name: Dialogue Injection
-      href: dialogue-injection.md
-    - name: Quests
-      href: quests-system.md
-    - name: Map POIs
-      href: map-pois.md
-    - name: Native Interaction Prompts
-      href: interaction-prompts.md
-    - name: Cutscenes
-      href: cutscenes.md
+    - name: Roles
+      items:
+        - name: Customers
+          href: customer-behavior.md
+        - name: Dealers
+          href: dealer-system.md
+        - name: Suppliers
+          href: supplier-system.md
+    - name: Registries
+      items:
+        - name: Seating
+          href: seating-registry.md
+        - name: Buildings
+          href: building-registry.md
+        - name: Delivery Locations
+          href: delivery-location-registry.md
+- name: Items & Products
+  items:
+    - name: Items
+      items:
+        - name: Overview
+          href: items.md
+        - name: Item Registration
+          href: item-registration-basics.md
+        - name: Item Icons
+          href: item-icons.md
+        - name: Custom Furniture
+          href: furniture-items.md
+        - name: Equippable Items
+          href: equippable-items.md
+        - name: Avatar Equippable Prefabs
+          href: avatar-equippable-prefabs.md
+        - name: Clothing Items
+          href: clothing-items.md
+        - name: Builder API Reference
+          href: item-builder-reference.md
     - name: Products
       items:
         - name: Overview
@@ -82,34 +98,24 @@
           href: products-populator.md
         - name: Runtime Additives
           href: runtime-additives.md
-    - name: Items
-      items:
-        - name: Overview
-          href: items.md
-        - name: Item Registration
-          href: item-registration-basics.md
-        - name: Item Icons
-          href: item-icons.md
-        - name: Custom Furniture
-          href: furniture-items.md
-        - name: Equippable Items
-          href: equippable-items.md
-        - name: Avatar Equippable Prefabs
-          href: avatar-equippable-prefabs.md
-        - name: Builder API Reference
-          href: item-builder-reference.md
-        - name: Clothing Items
-          href: clothing-items.md
-    - name: Phone
-      items:
-        - name: Overview
-          href: phone-app.md
-        - name: Phone Calls
-          href: phone-calls.md
-        - name: Stages & Triggers
-          href: phone-calls-stages-triggers.md
-    - name: TV Apps
-      href: tv-app.md
+        - name: Mixing Ingredients & Effects
+          href: mixing-ingredients.md
+    - name: Stations
+      href: stations.md
+- name: Quests & Story
+  items:
+    - name: Quests
+      href: quests-system.md
+    - name: Complete Quest Example
+      href: quests-complete-example.md
+    - name: Cutscenes
+      href: cutscenes.md
+- name: World & Economy
+  items:
+    - name: Deliveries
+      href: delivery-system.md
+    - name: Cartel
+      href: cartel-system.md
     - name: Law Enforcement
       items:
         - name: Overview
@@ -120,30 +126,40 @@
           href: law-enforcement-intensity.md
         - name: Police Dispatch
           href: police-dispatch.md
-    - name: Stations
-      href: stations.md
+    - name: Leveling
+      href: leveling.md
+    - name: Weather
+      href: weather.md
+    - name: Map POIs
+      href: map-pois.md
+    - name: Jukeboxes
+      href: jukebox.md
+    - name: Casino
+      items:
+        - name: Casino Games
+          href: casino-games.md
+        - name: NPC Casino Slots
+          href: casino-slot-machines.md
+- name: "Phone, TV & UI"
+  items:
+    - name: Phone Apps
+      href: phone-app.md
+    - name: Phone Calls
+      items:
+        - name: Overview
+          href: phone-calls.md
+        - name: Stages & Triggers
+          href: phone-calls-stages-triggers.md
+    - name: TV Apps
+      href: tv-app.md
     - name: UI
       href: ui.md
-    - name: Casino Games
-      href: casino-games.md
-    - name: NPC Casino Slots
-      href: casino-slot-machines.md
-    - name: Cartel
-      href: cartel-system.md
-- name: Guides
+    - name: Interaction Prompts
+      href: interaction-prompts.md
+- name: Saving Data
   items:
-    - name: Create an NPC
-      href: basic-npc-creation.md
-    - name: Complete Quest Example
-      href: quests-complete-example.md
-    - name: Custom Items
-      href: item-registration-basics.md
-    - name: Mixing Ingredients & Effects
-      href: mixing-ingredients.md
-    - name: Phone App
-      href: phone-app.md
-    - name: TV App
-      href: tv-app.md
+    - name: Saveables
+      href: save-system.md
 - name: Resources
   items:
     - name: Release Channels

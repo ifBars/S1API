@@ -38,7 +38,7 @@ public sealed class RecyclerContractTests
         Assert.Equal(typeof(Vector3), type.GetProperty(nameof(Recycler.Position))!.PropertyType);
         Assert.Equal(typeof(GameObject), type.GetProperty(nameof(Recycler.GameObject))!.PropertyType);
         Assert.Empty(type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Where(method => !method.IsSpecialName));
+            .Where(method => !method.IsSpecialName && !GameAccess.GameObjectAccessMembers.IsDirectGameAccess(method)));
     }
 
     [Fact]

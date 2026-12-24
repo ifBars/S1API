@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1AvatarAnimation = Il2CppScheduleOne.AvatarFramework.Animation;
 #elif MONOMELON
@@ -22,8 +23,10 @@ namespace S1API.Avatar
     {
         internal static readonly List<Seat> All = new List<Seat>();
 
-        private readonly WeakReference<S1AvatarAnimation.AvatarSeat> seatReference;
-        private readonly WeakReference<S1AvatarAnimation.AvatarSeatSet>? seatSetReference;
+        // Strong references: on IL2CPP these are managed proxies that nothing else keeps alive, so a weak
+        // reference loses the seat while it still exists in the scene. Unity's null check covers destruction.
+        private readonly S1AvatarAnimation.AvatarSeat? gameSeat;
+        private readonly S1AvatarAnimation.AvatarSeatSet? gameSeatSet;
         private readonly Transform? seatTransform;
         private readonly Transform? sittingPoint;
         private readonly Transform? accessPoint;
@@ -33,7 +36,7 @@ namespace S1API.Avatar
 
         private Seat(S1AvatarAnimation.AvatarSeat seat)
         {
-            seatReference = new WeakReference<S1AvatarAnimation.AvatarSeat>(seat);
+            gameSeat = seat;
             seatTransform = seat != null ? seat.transform : null;
             sittingPoint = seat?.SittingPoint;
             accessPoint = seat?.AccessPoint;
@@ -47,7 +50,7 @@ namespace S1API.Avatar
                 : null;
             if (parentSet != null)
             {
-                seatSetReference = new WeakReference<S1AvatarAnimation.AvatarSeatSet>(parentSet);
+                gameSeatSet = parentSet;
                 var setGO = parentSet.gameObject;
                 seatSetName = setGO != null ? setGO.name : string.Empty;
 
@@ -165,23 +168,27 @@ namespace S1API.Avatar
         /// <summary>
         /// Attempts to retrieve the live game <c>AvatarSeat</c> component, if it still exists.
         /// </summary>
-        public S1AvatarAnimation.AvatarSeat? ResolveGameSeat()
-        {
-            seatReference.TryGetTarget(out var seat);
-            return seat;
-        }
+        public S1AvatarAnimation.AvatarSeat? ResolveGameSeat() =>
+            gameSeat != null ? gameSeat : null;
+
+        /// <summary>
+        /// Gets the game's seat that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game seat, or <see langword="null"/> when the seat has been destroyed.</returns>
+        [DirectGameAccess]
+        public S1AvatarAnimation.AvatarSeat? ToS1() =>
+            ResolveGameSeat();
 
         /// <summary>
         /// Attempts to retrieve the live parent <c>AvatarSeatSet</c>, if any.
         /// </summary>
-        public S1AvatarAnimation.AvatarSeatSet? ResolveSeatSet()
-        {
-            if (seatSetReference == null)
-                return null;
-
-            seatSetReference.TryGetTarget(out var seatSet);
-            return seatSet;
-        }
+        public S1AvatarAnimation.AvatarSeatSet? ResolveSeatSet() =>
+            gameSeatSet != null ? gameSeatSet : null;
 
         /// <summary>
         /// Returns the seat GameObject, if the component still exists.

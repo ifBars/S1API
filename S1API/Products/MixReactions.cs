@@ -18,6 +18,7 @@ namespace S1API.Products
     /// <remarks>
     /// Rules are applied after the game's own mixing calculation, on every client (the calculation is
     /// deterministic, so no networking is required as long as every peer has the same rules and effects).
+    /// In game 0.4.8, result effect tokens prefer the active product catalog before checking Resources.
     /// </remarks>
     public static class MixReactions
     {

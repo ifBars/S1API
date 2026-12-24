@@ -7,6 +7,7 @@ using S1PlayerScripts = ScheduleOne.PlayerScripts;
 
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -23,6 +24,9 @@ namespace S1API.Internal.Patches
     internal class PlayerPatches
     {
         private static readonly Log Logger = new Log("PlayerPatches");
+
+        /// <summary>Code of the last property each player was inside, keyed by the player's instance ID.</summary>
+        private static readonly Dictionary<int, string> LastVisitedPropertyCodes = new Dictionary<int, string>();
 
         /// <summary>
         /// INTERNAL: Static constructor to subscribe to game's player events.
@@ -254,11 +258,12 @@ namespace S1API.Internal.Patches
         {
             try
             {
+                LastVisitedPropertyCodes.Remove(__instance.GetInstanceID());
                 PlayerEventPatches.ForgetRemoteVehicle(__instance);
             }
             catch (Exception ex)
             {
-                Logger.Error($"Forgetting the synced vehicle of a destroyed player failed: {ex.Message}");
+                Logger.Error($"Forgetting the synced state of a destroyed player failed: {ex.Message}");
             }
 
             try
@@ -281,6 +286,25 @@ namespace S1API.Internal.Patches
         }
 
         /// <summary>
+        /// INTERNAL: Code of the last property <paramref name="player"/> was inside since it spawned, or null.
+        /// </summary>
+        internal static string? GetLastVisitedPropertyCode(S1PlayerScripts.Player player) =>
+            LastVisitedPropertyCodes.TryGetValue(player.GetInstanceID(), out var code) ? code : null;
+
+        /// <summary>
+        /// INTERNAL: Records the property the player is inside. Game 0.4.8f6 removed <c>Player.LastVisitedProperty</c>,
+        /// which this method used to set; the game runs it every half second.
+        /// </summary>
+        [HarmonyPatch(typeof(S1PlayerScripts.Player), "RecalculateCurrentProperty")]
+        [HarmonyPostfix]
+        private static void RecalculateCurrentPropertyPostfix(S1PlayerScripts.Player __instance)
+        {
+            var property = __instance.CurrentProperty;
+            if (property != null)
+                LastVisitedPropertyCodes[__instance.GetInstanceID()] = property.PropertyCode;
+        }
+
+        /// <summary>
         /// Prevent damage application for invincible players.
         /// </summary>
         /// <param name="__instance">Player instance taking damage.</param>
@@ -288,7 +312,10 @@ namespace S1API.Internal.Patches
         /// <param name="flinch">Whether player should flinch.</param>
         /// <param name="playBloodMist">Whether blood mist VFX should play.</param>
         /// <returns>False to skip original when invincible, true to apply damage.</returns>
-        [HarmonyPatch(typeof(S1PlayerScripts.Health.PlayerHealth), "TakeDamage")]
+        /// <remarks>
+        /// <c>TakeDamage</c> only calls this RPC writer, and 0.4.8 IL2CPP inlines it into every caller.
+        /// </remarks>
+        [HarmonyPatch(typeof(S1PlayerScripts.Health.PlayerHealth), "RpcWriter___Observers_TakeDamage_3505310624")]
         [HarmonyPrefix]
         private static bool PlayerHealth_TakeDamage(S1PlayerScripts.Health.PlayerHealth __instance, float damage, bool flinch = true, bool playBloodMist = true)
         {

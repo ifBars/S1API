@@ -1,4 +1,4 @@
-## Complete Example: Multi-Phase Quest
+# Complete Example: Multi-Phase Quest
 
 This guide demonstrates a complete multi-phase heist quest with NPC-triggered activation, parallel objectives, sequential phases, and state persistence.
 
@@ -14,8 +14,12 @@ This guide demonstrates a complete multi-phase heist quest with NPC-triggered ac
 
 ```csharp
 using S1API.Quests;
+using S1API.Quests.Constants;
 using S1API.Saveables;
 using UnityEngine;
+
+// S1API only saves quests that are in a namespace
+namespace BigScoreMod;
 
 /// <summary>
 /// "The Big Score" - A multi-part heist quest.
@@ -74,7 +78,7 @@ public class TheBigScoreQuest : Quest
         );
 
         // Phase 2: Recruit the crew (can be done in any order)
-        // Note: These don't Begin() automatically - we call Begin() after Phase 1
+        // Note: Only the first objective begins with the quest - we call Begin() on these after Phase 1
         _entryRecruitHacker = AddEntry("Recruit Zero (Hacker) - $500 via text");
 
         _entryRecruitMuscle = AddEntry(
@@ -101,11 +105,16 @@ public class TheBigScoreQuest : Quest
     }
 
     /// <summary>
+    /// Whether the quest was started, in this session or before the save was loaded
+    /// </summary>
+    public bool IsStarted => QuestState != QuestState.Inactive;
+
+    /// <summary>
     /// Start the quest (called when player talks to quest-giving NPC)
     /// </summary>
     public void StartQuest()
     {
-        Begin();  // Activates the quest
+        Begin();  // Activates the quest and its first objective
     }
 
     /// <summary>
@@ -204,8 +213,8 @@ public class TheBigScoreQuest : Quest
     {
         if (!_heistComplete) return;
 
+        // This is the last open objective, so the quest completes with it
         _entryReportBack?.Complete();
-        Complete();
     }
 }
 ```
@@ -216,28 +225,28 @@ Use a static manager class to coordinate quest state with NPCs and game systems:
 
 ```csharp
 using S1API.Quests;
-using MelonLoader;
+
+namespace BigScoreMod;
 
 public static class BigScoreManager
 {
     private static TheBigScoreQuest? _quest;
-    private static bool _questStarted = false;
 
     public static TheBigScoreQuest? Quest => _quest;
-    public static bool QuestStarted => _questStarted;
+    public static bool QuestStarted => _quest?.IsStarted ?? false;
     public static bool IsCrewComplete => _quest?.IsCrewComplete ?? false;
 
     public static void Initialize()
     {
-        // Create the quest via QuestManager
-        _quest = (TheBigScoreQuest)QuestManager.CreateQuest<TheBigScoreQuest>();
+        // S1API restores a quest that was active when the game was saved, so only create it when it's missing
+        _quest = QuestManager.GetQuestByName("The Big Score") as TheBigScoreQuest
+            ?? (TheBigScoreQuest)QuestManager.CreateQuest<TheBigScoreQuest>();
     }
 
     public static void StartQuest()
     {
-        if (_questStarted || _quest == null) return;
-        _quest.StartQuest();
-        _questStarted = true;
+        if (QuestStarted) return;
+        _quest?.StartQuest();
     }
 
     public static void OnIntroComplete()
@@ -260,6 +269,8 @@ Trigger quest progression from NPC dialogue callbacks:
 
 ```csharp
 using S1API.Entities;
+
+namespace BigScoreMod;
 
 public sealed class QuestGiverNPC : NPC
 {
@@ -295,20 +306,19 @@ public sealed class QuestGiverNPC : NPC
 
 ## Mod Entry Point
 
-Initialize the quest system when the game scene loads:
+Initialize the quest system each time a save has finished loading:
 
 ```csharp
 using MelonLoader;
+using S1API.Lifecycle;
+
+namespace BigScoreMod;
 
 public class Core : MelonMod
 {
-    public override void OnSceneWasLoaded(int buildIndex, string sceneName)
+    public override void OnInitializeMelon()
     {
-        if (sceneName == "Main")
-        {
-            // Initialize the quest manager after game loads
-            BigScoreManager.Initialize();
-        }
+        GameLifecycle.OnLoadComplete += BigScoreManager.Initialize;
     }
 }
 ```
@@ -330,11 +340,11 @@ public void StartQuest()
 
 ### 2. Phased Objectives
 
-Use `Begin()` on individual entries to control when they appear in the UI. Entries added with `AddEntry()` don't show until `Begin()` is called:
+Use `Begin()` on individual entries to control when they appear in the UI. The first entry begins together with the quest. The others don't show until you call `Begin()` on them:
 
 ```csharp
 // After completing Phase 1, begin Phase 2 objectives
-_entryTalkToNPC.Complete();
+_entryTalkToNPC?.Complete();
 _entryRecruitHacker?.Begin();
 _entryRecruitMuscle?.Begin();
 _entryRecruitContact?.Begin();
@@ -369,7 +379,7 @@ private void CheckCrewComplete()
 
 ### 5. Persistent State
 
-Use `[SaveableField]` to persist progress across save/load:
+S1API restores the state of an active quest and its objectives. Use `[SaveableField]` for your own progress fields:
 
 ```csharp
 [SaveableField("HackerRecruited")]

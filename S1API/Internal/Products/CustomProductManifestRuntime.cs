@@ -26,6 +26,8 @@ namespace S1API.Internal.Products
     /// <summary>INTERNAL: Owns the host-authoritative manifest handshake.</summary>
     internal static class CustomProductManifestRuntime
     {
+        private static readonly global::S1API.Logging.Log DebugLog =
+            new global::S1API.Logging.Log("CustomProductManifest");
         private const int ClientManifestTimeoutSeconds = 15;
         internal const int HostAcknowledgementTimeoutSeconds = 60;
         private static readonly object Gate = new object();
@@ -78,6 +80,41 @@ namespace S1API.Internal.Products
         private static Il2CppSystem.Func<FishNetSerializing.Reader,
             CustomProductManifestAckBroadcast>? _acknowledgementReader;
 #endif
+
+        /// <summary>
+        /// Opens a host session when a server transport starts and the native load has not opened one already.
+        /// </summary>
+        internal static void OnServerTransportStarting()
+        {
+            lock (Gate)
+            {
+                if (_hostActive)
+                    return;
+            }
+
+            BeginHostSession();
+        }
+
+        /// <summary>
+        /// Opens a client session when a client transport starts and the native join has not opened one already.
+        /// </summary>
+        internal static void OnClientTransportStarting()
+        {
+            lock (Gate)
+            {
+                if (!ShouldOpenClientSession(_clientSessionActive, FishNetInstanceFinder.IsServer))
+                    return;
+            }
+
+            BeginClientSession();
+        }
+
+        /// <remarks>
+        /// A host and a dedicated server also connect a client to themselves. It shares the server's registrations,
+        /// so it has nothing to validate.
+        /// </remarks>
+        internal static bool ShouldOpenClientSession(bool sessionActive, bool isServer) =>
+            !sessionActive && !isServer;
 
         internal static void BeginHostSession()
         {
@@ -381,10 +418,10 @@ namespace S1API.Internal.Products
             }
         }
 
-        internal static bool AuthorizeClientPlayerDataRequest(Action request)
+        internal static bool AuthorizeClientPlayerData(Action apply)
         {
-            if (request == null)
-                throw new ArgumentNullException(nameof(request));
+            if (apply == null)
+                throw new ArgumentNullException(nameof(apply));
 
             lock (Gate)
             {
@@ -393,13 +430,13 @@ namespace S1API.Internal.Products
                     return true;
                 }
 
-                bool authorized = ClientGate.AuthorizePlayerDataRequest(request);
+                bool authorized = ClientGate.AuthorizePlayerData(apply);
                 if (ShouldStartClientManifestDeadline(
                         authorized,
                         _clientDeadline))
                 {
                     _clientDeadline = DateTime.UtcNow.AddSeconds(ClientManifestTimeoutSeconds);
-                    Info("client player-data request deferred until manifest validation");
+                    Info("client player data held until manifest validation");
                 }
                 return authorized;
             }
@@ -447,7 +484,8 @@ namespace S1API.Internal.Products
                     }
                     return false;
                 }
-                if (!_hostRequiresValidation)
+                // The host's own client never receives a manifest, so nothing would release its data.
+                if (!_hostRequiresValidation || connection.IsLocalClient)
                     return true;
 
                 if (AcceptedConnections.Contains(connectionId))
@@ -804,6 +842,25 @@ namespace S1API.Internal.Products
                 localManifest = _localClientManifest;
             }
 
+            // Fallback products come first: they stand in for content the host no longer has,
+            // and generated mixes may be derived from them.
+            for (int i = 0; i < manifest.FallbackDescriptors.Length; i++)
+            {
+                if (!CustomProductSavePersistence.TryRestoreFallbackDescriptorFromNetwork(
+                        manifest.FallbackDescriptors[i]))
+                {
+                    RejectClient("host fallback product '" +
+                                 manifest.FallbackDescriptors[i].ProductId +
+                                 "' could not be restored safely");
+                    return;
+                }
+            }
+            if (manifest.FallbackDescriptors.Length != 0)
+            {
+                DebugLog.Debug("restored " + manifest.FallbackDescriptors.Length +
+                               " host fallback product(s) whose content mod is not installed on the host");
+            }
+
             for (int i = 0; i < manifest.GeneratedDescriptors.Length; i++)
             {
                 if (!CustomProductSavePersistence.TryRestoreGeneratedDescriptorFromNetwork(
@@ -828,14 +885,14 @@ namespace S1API.Internal.Products
             }
 
             string localHash = localManifest.CompatibilityHash;
-            Action? deferredRequest;
+            Action? heldPlayerData;
             CustomProductManifestAcceptance acceptance;
             lock (Gate)
             {
                 acceptance = ClientGate.Accept(
                     manifest.CompatibilityHash,
                     localHash,
-                    out deferredRequest);
+                    out heldPlayerData);
             }
 
             if (acceptance == CustomProductManifestAcceptance.AlreadyAccepted)
@@ -876,9 +933,9 @@ namespace S1API.Internal.Products
                 },
                 FishNetTransporting.Channel.Reliable);
 #endif
-            Info("client manifest accepted before player-data request; entries=" +
+            Info("client manifest accepted before player data was applied; entries=" +
                  manifest.Entries.Length);
-            deferredRequest?.Invoke();
+            heldPlayerData?.Invoke();
         }
 
         private static void ReceiveAcknowledgement(

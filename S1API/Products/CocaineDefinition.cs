@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppScheduleOne.Product;
 using S1CocaineDefinition = Il2CppScheduleOne.Product.CocaineDefinition;
@@ -26,6 +27,19 @@ namespace S1API.Products
         /// </summary>
         internal S1CocaineDefinition S1CocaineDefinition =>
             CrossType.As<S1CocaineDefinition>(S1ItemDefinition);
+
+        /// <summary>
+        /// Gets the game's cocaine definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game cocaine definition.</returns>
+        [DirectGameAccess]
+        public new S1CocaineDefinition ToS1() =>
+            this.S1CocaineDefinition;
 
         /// <summary>
         /// Represents the definition of a cocaine product within the system.

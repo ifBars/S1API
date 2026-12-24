@@ -26,6 +26,24 @@ namespace S1API.Internal.Patches
     }
 
     /// <summary>
+    /// INTERNAL: Returns the name a registered vehicle type sets. Since game 0.4.8 the getter reads a
+    /// <c>LocalizedString</c> that the clone shares with its base vehicle, and every spawned copy has its own instance,
+    /// so the name is looked up by vehicle code.
+    /// </summary>
+    [HarmonyPatch(typeof(S1Vehicles.LandVehicle), nameof(S1Vehicles.LandVehicle.VehicleName), MethodType.Getter)]
+    internal static class VehicleNamePatches
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(S1Vehicles.LandVehicle __instance, ref string __result)
+        {
+            if (!VehicleTypeRuntime.TryGetDisplayName(__instance.VehicleCode, out var name))
+                return true;
+            __result = name;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// INTERNAL: Skips a saved vehicle whose code no vehicle prefab has, for example after the mod that registered
     /// the type was removed. Vanilla throws there, which ends the loop in <c>VehiclesLoader.Load</c> and drops every
     /// vehicle after it.

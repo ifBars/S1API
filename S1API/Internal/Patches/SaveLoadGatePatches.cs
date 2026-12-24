@@ -68,7 +68,7 @@ namespace S1API.Internal.Patches
         [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.StartGame))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
-        private static bool StartGamePrefix(S1Persistence.LoadManager __instance, S1Persistence.SaveInfo info, bool allowLoadStacking, bool allowSaveBackup)
+        private static bool StartGamePrefix(S1Persistence.LoadManager __instance, S1Persistence.SaveInfo info, bool useTugboat)
         {
             try
             {
@@ -76,7 +76,7 @@ namespace S1API.Internal.Patches
                 // deferring either would only delay it by the gate wait.
                 string? rejection =
                     info == null ? "save info is null"
-                    : __instance.IsGameLoaded && !allowLoadStacking ? "a game is already loaded"
+                    : __instance.IsGameLoaded ? "a game is already loaded"
                     : __instance.IsLoading ? "a load is already running"
                     : !Directory.Exists(info.SavePath) ? "the save folder does not exist"
                     : null;
@@ -87,7 +87,7 @@ namespace S1API.Internal.Patches
                 }
 
                 return !Defer("StartGame", __instance, hostOnly: true, tutorial: PlaysTutorial(info!), resume:
-                    () => __instance.StartGame(info, allowLoadStacking, allowSaveBackup));
+                    () => __instance.StartGame(info, useTugboat));
             }
             catch (Exception ex)
             {
@@ -96,19 +96,20 @@ namespace S1API.Internal.Patches
             }
         }
 
-        [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.LoadAsClient))]
+        // Game 0.4.8 replaced LoadAsClient(steamId64) with JoinGame(joinCode).
+        [HarmonyPatch(typeof(S1Persistence.LoadManager), nameof(S1Persistence.LoadManager.JoinGame))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
-        private static bool LoadAsClientPrefix(S1Persistence.LoadManager __instance, string steamId64)
+        private static bool JoinGamePrefix(S1Persistence.LoadManager __instance, string joinCode)
         {
             try
             {
-                return !Defer("LoadAsClient", __instance, hostOnly: false, tutorial: false, resume:
-                    () => __instance.LoadAsClient(steamId64));
+                return !Defer("JoinGame", __instance, hostOnly: false, tutorial: false, resume:
+                    () => __instance.JoinGame(joinCode));
             }
             catch (Exception ex)
             {
-                Logger.Error($"Load gate check for LoadAsClient failed, the load runs: {ex}");
+                Logger.Error($"Load gate check for JoinGame failed, the load runs: {ex}");
                 return true;
             }
         }
@@ -225,6 +226,9 @@ namespace S1API.Internal.Patches
             var gameManager = S1DevUtilities.NetworkSingleton<S1DevUtilities.GameManager>.Instance;
             if (gameManager != null && gameManager.IsTutorial && !Application.isEditor)
                 return "tutorial";
+
+            if (!saveManager.IsUserSavePathInitialized)
+                return "user save path not initialized";
 
             return null;
         }

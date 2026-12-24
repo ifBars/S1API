@@ -203,5 +203,17 @@ public sealed class VehicleTypeTests : IDisposable
         Assert.NotNull(typeof(S1Vehicles.VehicleManager).GetMethod("Awake", flags, null, Type.EmptyTypes, null));
         Assert.NotNull(typeof(S1Vehicles.VehicleManager).GetMethod("GetVehiclePrefab", flags));
         Assert.NotNull(typeof(S1Vehicles.VehicleManager).GetMethod("SpawnAndLoadVehicle", flags));
+        Assert.NotNull(typeof(S1Vehicles.LandVehicle).GetProperty("VehicleName", flags)?.GetGetMethod());
+    }
+
+    [Fact]
+    public void UnknownOrUnbuiltCodeHasNoDisplayName()
+    {
+        Assert.False(VehicleTypeRuntime.TryGetDisplayName("shitbox", out _));
+        Assert.False(VehicleTypeRuntime.TryGetDisplayName(null, out _));
+
+        // Registered but never built: no vehicle manager woke, so there is no clone to name.
+        Assert.True(VehicleRegistry.RegisterType(new VehicleTypeDefinition { Code = "named_car", BaseCode = "shitbox", Name = "Named Car" }));
+        Assert.False(VehicleTypeRuntime.TryGetDisplayName("named_car", out _));
     }
 }

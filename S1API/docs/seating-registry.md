@@ -50,8 +50,7 @@ plan.SitAtSeatSet(null, 1650, durationMinutes: 130,
 Use the registry's `HierarchyPath` to discover the correct path for `seatSetPath`. The path is matched
 case-insensitively and supports suffix matching, so you can omit leading scene root segments.
 
-**Important:** `durationMinutes` must be positive. The game uses Duration to calculate when the sit
-action ends — with duration 0 the action has a zero-width time range and will never trigger.
+`durationMinutes` is in in-game minutes. 0 or a negative value uses the default of 60.
 
 If the seat set cannot be resolved at runtime, the action is automatically disabled and a warning is
 logged. This prevents a NullReferenceException in `NPCEvent_Sit.Started()` that would permanently

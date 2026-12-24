@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
+using S1API.Internal.Items;
 
 namespace S1API.Items
 {
@@ -78,10 +79,9 @@ namespace S1API.Items
             _definition = ScriptableObject.CreateInstance<S1Clothing.ClothingDefinition>();
             
             // Copy all StorableItemDefinition properties
-            _definition.ID = source.ID;
-            _definition.Name = source.Name;
-            _definition.Description = source.Description;
-            _definition.Icon = source.Icon;
+            ItemDefinitionAccess.SetId(_definition, source.ID);
+            ItemDefinitionAccess.CopyText(_definition, source);
+            ItemDefinitionAccess.SetIcon(_definition, source.Icon);
             _definition.StackLimit = source.StackLimit;
             _definition.BasePurchasePrice = source.BasePurchasePrice;
             _definition.ResellMultiplier = source.ResellMultiplier;
@@ -121,11 +121,16 @@ namespace S1API.Items
         /// <param name="name">Display name shown in UI.</param>
         /// <param name="description">Item description shown in tooltips.</param>
         /// <returns>The builder instance for fluent chaining.</returns>
+        /// <remarks>
+        /// Since game 0.4.8 the game localizes item text. S1API returns <paramref name="name"/> and
+        /// <paramref name="description"/> from the native getters as given, so they do not change with the game
+        /// language.
+        /// </remarks>
         public ClothingItemDefinitionBuilder WithBasicInfo(string id, string name, string description)
         {
-            _definition.ID = id;
-            _definition.Name = name;
-            _definition.Description = description;
+            ItemDefinitionAccess.SetId(_definition, id);
+            ItemDefinitionAccess.SetDisplayName(_definition, name);
+            ItemDefinitionAccess.SetDescription(_definition, description);
             _definition.name = string.IsNullOrEmpty(name) ? id : name;
             return this;
         }
@@ -214,7 +219,7 @@ namespace S1API.Items
         /// <returns>The builder instance for fluent chaining.</returns>
         public ClothingItemDefinitionBuilder WithIcon(Sprite icon)
         {
-            _definition.Icon = icon;
+            ItemDefinitionAccess.SetIcon(_definition, icon);
             return this;
         }
 

@@ -1,6 +1,7 @@
 #if IL2CPPMELON
 using S1Interaction = Il2CppScheduleOne.Interaction;
 #elif MONOMELON
+using HarmonyLib;
 using S1Interaction = ScheduleOne.Interaction;
 #endif
 
@@ -126,7 +127,24 @@ namespace S1API.Internal.Interaction
                 input == global::S1API.Interaction.InteractionPromptInput.PrimaryClick
                     ? S1Interaction.InteractableObject.EInteractionType.LeftMouse_Click
                     : S1Interaction.InteractableObject.EInteractionType.Key_Press;
-            _interactable.SetInteractionType(nativeInput);
+            SetInteractionType(_interactable, nativeInput);
+        }
+
+#if MONOMELON
+        private static readonly AccessTools.FieldRef<S1Interaction.InteractableObject, S1Interaction.InteractableObject.EInteractionType> InteractionTypeField =
+            AccessTools.FieldRefAccess<S1Interaction.InteractableObject, S1Interaction.InteractableObject.EInteractionType>("interactionType");
+#endif
+
+        // Game 0.4.8 removed SetInteractionType; the protected field it wrote is the only remaining writer.
+        private static void SetInteractionType(
+            S1Interaction.InteractableObject interactable,
+            S1Interaction.InteractableObject.EInteractionType type)
+        {
+#if IL2CPPMELON
+            interactable.interactionType = type;
+#else
+            InteractionTypeField(interactable) = type;
+#endif
         }
 
         private void ApplyState(global::S1API.Interaction.InteractionPromptState state)

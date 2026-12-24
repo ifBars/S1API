@@ -69,7 +69,7 @@ GameLifecycle.OnPreLoad += () =>
 
     ConsoleItemAliases.Register(
         alias: "focus-tablet",
-        canonicalItemId: focusTablet.ProductId);
+        canonicalItemId: focusTablet.ID);
 };
 ```
 
@@ -569,6 +569,10 @@ It does not create a placeholder or silently deserialize product data against a
 different definition. The host also holds target player data until it receives
 the matching acknowledgement, so an unmodded or incompatible peer cannot obtain
 custom inventory state before validation.
+
+The handshake runs for any FishNet server or client connection, so it also
+covers DedicatedServerMod servers. Install the same product mods on the server
+and on every client.
 
 When the host has no descriptor-backed custom products, no manifest packet or
 player-data gate is added. Vanilla/no-custom-product sessions retain the native

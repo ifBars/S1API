@@ -1,4 +1,5 @@
-﻿#if (IL2CPPMELON)
+﻿using S1API.GameAccess;
+#if (IL2CPPMELON)
 using S1ItemFramework = Il2CppScheduleOne.ItemFramework;
 #elif MONOMELON
 using S1ItemFramework = ScheduleOne.ItemFramework;
@@ -30,6 +31,19 @@ namespace S1API.Items.Buildable
         /// INTERNAL: A reference to the native game buildable item definition.
         /// </summary>
         internal S1ItemFramework.BuildableItemDefinition S1BuildableItemDefinition { get; }
+
+        /// <summary>
+        /// Gets the game's buildable item definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game buildable item definition.</returns>
+        [DirectGameAccess]
+        public new S1ItemFramework.BuildableItemDefinition ToS1() =>
+            this.S1BuildableItemDefinition;
 
         /// <summary>
         /// The sound type played when this item is built.

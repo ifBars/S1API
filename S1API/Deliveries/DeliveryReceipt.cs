@@ -6,6 +6,7 @@ using S1Delivery = ScheduleOne.Delivery;
 using S1DevUtilities = ScheduleOne.DevUtilities;
 #endif
 
+using System;
 using System.Collections.Generic;
 
 namespace S1API.Deliveries
@@ -20,7 +21,7 @@ namespace S1API.Deliveries
         internal DeliveryReceipt(S1Delivery.DeliveryReceipt receipt)
             : this(
                 receipt?.DeliveryID,
-                receipt?.StoreName,
+                receipt?.ShopCode,
                 receipt?.DestinationCode,
                 receipt?.LoadingDockIndex ?? -1,
                 receipt?.Items)
@@ -30,7 +31,7 @@ namespace S1API.Deliveries
         internal DeliveryReceipt(S1Delivery.DeliveryInstance delivery)
             : this(
                 delivery?.DeliveryID,
-                delivery?.StoreName,
+                delivery?.ShopCode,
                 delivery?.DestinationCode,
                 delivery?.LoadingDockIndex ?? -1,
                 delivery?.Items)
@@ -39,13 +40,13 @@ namespace S1API.Deliveries
 
         private DeliveryReceipt(
             string? id,
-            string? storeName,
+            string? shopCode,
             string? destinationCode,
             int loadingDockIndex,
             IEnumerable<S1DevUtilities.StringIntPair>? nativeItems)
         {
             Id = id ?? string.Empty;
-            StoreName = storeName ?? string.Empty;
+            ShopCode = shopCode ?? string.Empty;
             DestinationCode = destinationCode ?? string.Empty;
             LoadingDockIndex = loadingDockIndex;
             items = DeliveryItem.Snapshot(nativeItems);
@@ -57,9 +58,20 @@ namespace S1API.Deliveries
         public string Id { get; }
 
         /// <summary>
-        /// Gets the stable shop name that accepted the order.
+        /// Gets the stable code of the shop that accepted the order, for example <c>dans_hardware</c>.
         /// </summary>
-        public string StoreName { get; }
+        /// <remarks>Game 0.4.8 replaced delivery store names with shop codes and converts older saves.</remarks>
+        public string ShopCode { get; }
+
+        /// <summary>
+        /// Gets the stable shop identifier that accepted the order.
+        /// </summary>
+        /// <remarks>
+        /// Since game 0.4.8 this is the shop code (for example <c>dans_hardware</c> rather than
+        /// <c>Dan's Hardware</c>). Custom S1API supplier shops keep their previous value.
+        /// </remarks>
+        [Obsolete("Game 0.4.8 identifies shops by shop code. Use ShopCode instead; this returns the same value.", false)]
+        public string StoreName => ShopCode;
 
         /// <summary>
         /// Gets the property code of the delivery destination.

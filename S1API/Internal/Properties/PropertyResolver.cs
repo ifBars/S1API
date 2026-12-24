@@ -1,9 +1,12 @@
 #if (IL2CPPMELON)
+using S1Product = Il2CppScheduleOne.Product;
 using S1Properties = Il2CppScheduleOne.Effects;
 #elif MONOMELON
+using S1Product = ScheduleOne.Product;
 using S1Properties = ScheduleOne.Effects;
 #endif
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using S1API.Properties;
@@ -66,9 +69,7 @@ namespace S1API.Internal.Properties
                 if (string.IsNullOrWhiteSpace(id))
                     continue;
 
-                S1Properties.Effect? effect = null;
-                if (!CustomEffectRegistry.TryGetExisting(id, out effect))
-                    effect = FindByIdOrName(id, string.Empty);
+                var effect = FindByIdOrName(id, string.Empty);
                 if (effect != null && !results.Contains(effect))
                     results.Add(effect);
             }
@@ -81,28 +82,50 @@ namespace S1API.Internal.Properties
             var idNorm = (id ?? string.Empty).Trim();
             var nameNorm = (unityName ?? string.Empty).Trim();
 
+            var productManager = S1Product.ProductManager.Instance;
+            if (productManager != null)
+            {
+                var catalog = ProductEffectCatalog.Get(productManager);
+                if (catalog != null)
+                {
+                    var match = FindIn(catalog, idNorm, nameNorm);
+                    if (match != null)
+                        return match;
+                }
+            }
+
+            if (CustomEffectRegistry.TryGetExisting(idNorm, out var registered))
+                return registered;
+
             foreach (var path in SearchPaths)
             {
                 var props = Resources.LoadAll<S1Properties.Effect>(path);
                 if (props == null || props.Length == 0)
                     continue;
 
-                if (!string.IsNullOrEmpty(idNorm))
-                {
-                    var byId = props.FirstOrDefault(p => p != null && string.Equals(p.ID, idNorm, System.StringComparison.OrdinalIgnoreCase));
-                    if (byId != null)
-                        return byId;
-                }
-
-                if (!string.IsNullOrEmpty(nameNorm))
-                {
-                    var byName = props.FirstOrDefault(p => p != null && string.Equals(p.name, nameNorm, System.StringComparison.OrdinalIgnoreCase));
-                    if (byName != null)
-                        return byName;
-                }
+                var match = FindIn(props, idNorm, nameNorm);
+                if (match != null)
+                    return match;
             }
 
             return null;
+        }
+
+        private static S1Properties.Effect? FindIn(
+            IEnumerable<S1Properties.Effect> effects, string id, string unityName)
+        {
+            if (id.Length != 0)
+            {
+                var byId = effects.FirstOrDefault(effect =>
+                    effect != null && string.Equals(effect.ID, id, StringComparison.OrdinalIgnoreCase));
+                if (byId != null)
+                    return byId;
+            }
+
+            return unityName.Length != 0
+                ? effects.FirstOrDefault(effect =>
+                    effect != null && string.Equals(effect.name, unityName, StringComparison.OrdinalIgnoreCase))
+                : null;
         }
     }
 }

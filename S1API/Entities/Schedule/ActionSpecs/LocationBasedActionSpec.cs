@@ -53,7 +53,7 @@ namespace S1API.Entities.Schedule
         public Vector3 Destination { get; set; }
 
         /// <summary>
-        /// Gets or sets the time when this action should start, in minutes from midnight.
+        /// Gets or sets the time when this action should start, in 24-hour HHMM format (e.g. 830 for 8:30 AM, 1400 for 2:00 PM).
         /// </summary>
         public int StartTime { get; set; }
 
@@ -63,7 +63,7 @@ namespace S1API.Entities.Schedule
         public int DurationMinutes { get; set; } = 60;
 
         /// <summary>
-        /// Gets or sets whether the NPC should face the destination direction when walking.
+        /// Gets or sets whether the NPC should turn to the destination marker's forward direction on arrival.
         /// </summary>
         public bool FaceDestinationDirection { get; set; } = true;
 

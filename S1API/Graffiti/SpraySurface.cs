@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Graffiti = Il2CppScheduleOne.Graffiti;
 using Guid = Il2CppSystem.Guid;
@@ -21,6 +22,19 @@ namespace S1API.Graffiti
         /// INTERNAL: The in-game world spray surface instance.
         /// </summary>
         internal readonly S1Graffiti.WorldSpraySurface S1SpraySurface;
+
+        /// <summary>
+        /// Gets the game's spray surface that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game spray surface.</returns>
+        [DirectGameAccess]
+        public S1Graffiti.WorldSpraySurface ToS1() =>
+            this.S1SpraySurface;
 
         /// <summary>
         /// INTERNAL: Creates a SpraySurface wrapper.

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -9,9 +10,11 @@ using S1API.Internal.Utils;
 #if IL2CPPMELON
 using Il2CppTMPro;
 using Il2CppScheduleOne.Money;
+using S1Property = Il2CppScheduleOne.Property;
 #elif MONOMELON
 using TMPro;
 using ScheduleOne.Money;
+using S1Property = ScheduleOne.Property;
 #endif
 
 namespace S1API.Property
@@ -42,18 +45,24 @@ namespace S1API.Property
 
         // The cached property belongs to one world. Unity's == tells a destroyed object from a live one (??= does not), so
         // a registered wrapper that outlives its world looks the property up again by code.
-#if IL2CPPMELON
-        private Il2CppScheduleOne.Property.Property CurrentInnerProperty()
-#else
-        private ScheduleOne.Property.Property CurrentInnerProperty()
-#endif
+        private S1Property.Property CurrentInnerProperty()
         {
             // A wrapper made from a game property hands back its stored reference, as it always did.
             if (_registeredCode == null)
                 return _innerProperty!;
+            return FindRegisteredInnerProperty()
+                ?? throw new System.InvalidOperationException($"Property '{_registeredCode}' is not in the world yet. Check IsInWorld first.");
+        }
+
+        private S1Property.Property? FindRegisteredInnerProperty()
+        {
             var cached = _innerProperty;
             if (cached == null)
-                _innerProperty = cached = ResolveInnerProperty();
+            {
+                cached = global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode!);
+                if (cached != null)
+                    _innerProperty = cached;
+            }
             return cached;
         }
         private readonly string? _registeredCode;
@@ -65,18 +74,6 @@ namespace S1API.Property
         internal PropertyWrapper(string registeredCode)
         {
             _registeredCode = registeredCode;
-        }
-
-#if IL2CPPMELON
-        private Il2CppScheduleOne.Property.Property ResolveInnerProperty()
-#else
-        private ScheduleOne.Property.Property ResolveInnerProperty()
-#endif
-        {
-            var found = global::S1API.Internal.Properties.CustomPropertyWorld.Find(_registeredCode!);
-            if (found == null)
-                throw new System.InvalidOperationException($"Property '{_registeredCode}' is not in the world yet. Check IsInWorld first.");
-            return found;
         }
 
         /// <summary>
@@ -98,6 +95,22 @@ namespace S1API.Property
         {
             _innerProperty = property;
         }
+
+        /// <summary>
+        /// Gets the game's property that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>
+        /// The wrapped game property, or <see langword="null"/> when this wrapper belongs to a registered custom property
+        /// that is not in the world yet.
+        /// </returns>
+        [DirectGameAccess]
+        public S1Property.Property? ToS1() =>
+            _registeredCode == null ? _innerProperty : FindRegisteredInnerProperty();
 
         /// <summary>
         /// Gets the name of the property.
@@ -198,12 +211,24 @@ namespace S1API.Property
         /// <summary>
         /// Gets the number of loading docks available at this property.
         /// </summary>
+        /// <remarks>
+        /// Counts the reserved dock slots of <see cref="DeliveryRegistry.AddLoadingDock(PropertyWrapper, System.Func{Transform})"/> as well;
+        /// see <see cref="LoadingDocks"/>.
+        /// </remarks>
         public int LoadingDockCount =>
             InnerProperty.LoadingDockCount;
 
         /// <summary>
         /// Gets an immutable snapshot of the loading docks assigned to this property.
         /// </summary>
+        /// <remarks>
+        /// Docks added through <see cref="DeliveryRegistry.AddLoadingDock(PropertyWrapper, System.Func{Transform})"/> follow the property's
+        /// own docks. A slot whose dock does not exist yet, or whose registration was disposed, holds a placeholder
+        /// with <see cref="LoadingDock.IsDestroyed"/> set and an empty GUID that is never in use. Placeholders stay in
+        /// the list so later docks keep their positions; skip docks with <see cref="LoadingDock.IsDestroyed"/> set when
+        /// you need only usable docks. Null entries of the native array are left out, so a position here matches
+        /// <see cref="Delivery.LoadingDockIndex"/> only while the property's dock array has no null entries.
+        /// </remarks>
         public IReadOnlyList<LoadingDock> LoadingDocks
         {
             get
@@ -232,8 +257,12 @@ namespace S1API.Property
         /// <summary>
         /// Gets a value indicating whether the property is available in the demo version of the game.
         /// </summary>
-        public bool AvailableInDemo =>
-            InnerProperty.AvailableInDemo;
+        /// <remarks>
+        /// Game 0.4.8 removed the demo flag. This always returns <see langword="true"/>, the value the flag held for
+        /// every property unless a scene overrode it.
+        /// </remarks>
+        [System.Obsolete("Game 0.4.8 removed the demo flag; this always returns true.", false)]
+        public bool AvailableInDemo => true;
 
         /// <summary>
         /// Gets or sets a value indicating whether the property's content is currently culled.

@@ -106,6 +106,7 @@ namespace S1API.Products
         /// <summary>
         /// Creates or resolves the weed variant through the native product creator.
         /// </summary>
+        /// <remarks>In game 0.4.8, effect tokens prefer the active product catalog before checking Resources.</remarks>
         /// <returns>The existing S1API typed wrapper around the native weed definition.</returns>
         /// <exception cref="InvalidOperationException">
         /// Thrown when a name is not configured, when called before the product runtime is available,

@@ -372,11 +372,9 @@ namespace S1API.PhoneApp
             Transform imageTransform = iconObj.transform.Find("Mask/Image");
             _iconImage = imageTransform != null ? imageTransform.GetComponent<Image>() : null;
 
-            // Update label
-            Transform labelTransform = iconObj.transform.Find("Label");
-            Text? label = labelTransform?.GetComponent<Text>();
-            if (label != null)
-                label.text = IconLabel;
+            // 0.4.8 labels icons through TextMeshPro; older builds used a legacy Text.
+            if (!UiTextUtils.TrySetText(iconObj.transform.Find("Label"), IconLabel))
+                Logger.Warning($"The icon of {AppName} has no label to show '{IconLabel}'.");
 
             // Update image (prefer provided sprite or pending sprite over file path)
             if (_iconImage != null)

@@ -4,12 +4,12 @@ S1API can be installed as a runtime dependency for players or referenced as a Nu
 
 ## For mod users
 
-1. Install MelonLoader for Schedule One.
+1. Install MelonLoader for Schedule One, following the [official MelonLoader guide](https://melonwiki.xyz/#/README).
 2. Download the latest stable S1API release from one of the release channels:
    - [GitHub Releases](https://github.com/ifBars/S1API/releases)
    - [Nexus Mods](https://www.nexusmods.com/schedule1/mods/1194)
    - [Thunderstore](https://thunderstore.io/c/schedule-i/p/ifBars/S1API_Forked/)
-3. Drag the packaged `Plugins` folder into your Schedule One game directory.
+3. Copy the packaged `Mods`, `Plugins` and `UserLibs` folders into your Schedule One game directory. Older releases have no `UserLibs` folder.
 4. Launch Schedule One and check the MelonLoader console for S1API startup messages.
 
 > [!TIP]
@@ -17,7 +17,7 @@ S1API can be installed as a runtime dependency for players or referenced as a Nu
 
 ## For mod developers
 
-The quickest route is the [S1APITemplate](https://github.com/ifBars/S1APITemplate) project. For a manual setup, add the NuGet package to your mod project:
+The quickest route is the [S1APITemplate](https://github.com/ifBars/S1APITemplate) project; [Quickstart](quickstart.md) shows how to use it. For a manual setup, add the NuGet package to your mod project:
 
 ```xml
 <PackageReference Include="S1API.Forked" Version="*" />
@@ -30,7 +30,9 @@ dotnet add package S1API.Forked
 ```
 
 > [!WARNING]
-> Do not reference Schedule One's `Assembly-CSharp.dll` directly unless you are intentionally leaving the cross-compatible S1API path. Direct game assembly references tie your mod to one runtime shape.
+> Do not reference Schedule One's `Assembly-CSharp.dll` in a mod that should ship as one DLL. A DLL that uses the game's own types runs on one runtime only.
+
+If your mod needs those types, use the S1Interop compiler. It builds a Mono DLL and an IL2CPP DLL from one source. [Cross-Compatibility](api-overview.md#pick-an-approach) helps you choose, and [S1Interop Compiler](s1interop-compiler.md) covers the setup.
 
 ## How S1APILoader works
 
@@ -39,5 +41,5 @@ S1API ships runtime-specific builds and a small loader shim. At startup, S1APILo
 ## Next steps
 
 - Build a minimal mod in [Quickstart](quickstart.md).
-- Review the runtime model in [Cross-Compatibility](api-overview.md).
+- Choose between one DLL and one per runtime in [Cross-Compatibility](api-overview.md).
 - Browse the generated [API reference](../api/S1API.yml).

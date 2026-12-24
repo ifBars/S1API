@@ -33,7 +33,7 @@ namespace S1API.Internal.Deliveries
             S1Delivery.DeliveryInstance delivery,
             S1Delivery.EDeliveryStatus status)
         {
-            if (delivery == null || !SupplierRuntimeIds.IsOwnedShopName(delivery.StoreName))
+            if (delivery == null || !SupplierRuntimeIds.IsOwnedShopCode(delivery.ShopCode))
                 return false;
 
             if (status != S1Delivery.EDeliveryStatus.Arrived)
@@ -45,7 +45,7 @@ namespace S1API.Internal.Deliveries
             if (ReplayingArrivals.Contains(delivery))
                 return false;
 
-            S1Shop.ShopInterface? shop = FindShop(delivery.StoreName);
+            S1Shop.ShopInterface? shop = FindShop(delivery.ShopCode);
             if (shop?.DeliveryVehicle != null)
                 return false;
 
@@ -80,7 +80,7 @@ namespace S1API.Internal.Deliveries
                 return;
 
             ApplyPendingVehicleLoad(deliveryVehicle);
-            ReplayArrivals(shop.ShopName);
+            ReplayArrivals(shop.ShopCode);
         }
 
         internal static void Reset()
@@ -110,10 +110,10 @@ namespace S1API.Internal.Deliveries
             }
         }
 
-        private static void ReplayArrivals(string shopName)
+        private static void ReplayArrivals(string shopCode)
         {
             var pending = PendingArrivals
-                .Where(entry => string.Equals(entry.Key?.StoreName, shopName, StringComparison.Ordinal))
+                .Where(entry => string.Equals(entry.Key?.ShopCode, shopCode, StringComparison.Ordinal))
                 .ToArray();
 
             foreach (var entry in pending)
@@ -141,14 +141,16 @@ namespace S1API.Internal.Deliveries
             }
         }
 
-        private static S1Shop.ShopInterface? FindShop(string shopName)
+        // Deliveries name their shop by code. Native Supplier.Start renames an S1API supplier shop, so its
+        // display name never matches a delivery.
+        private static S1Shop.ShopInterface? FindShop(string shopCode)
         {
             if (S1Shop.ShopInterface.AllShops == null)
                 return null;
 
             foreach (S1Shop.ShopInterface shop in S1Shop.ShopInterface.AllShops)
             {
-                if (shop != null && string.Equals(shop.ShopName, shopName, StringComparison.Ordinal))
+                if (shop != null && string.Equals(shop.ShopCode, shopCode, StringComparison.Ordinal))
                     return shop;
             }
 

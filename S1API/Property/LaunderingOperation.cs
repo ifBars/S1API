@@ -1,4 +1,5 @@
-﻿#if MONOMELON
+﻿using S1API.GameAccess;
+#if MONOMELON
 using S1Property = ScheduleOne.Property;
 
 #elif IL2CPPMELON
@@ -18,6 +19,19 @@ namespace S1API.Property
         /// to the underlying implementation of the laundering operation functionalities
         /// </summary>
         internal readonly S1Property.LaunderingOperation InnerLaunderingOperation;
+
+        /// <summary>
+        /// Gets the game's laundering operation that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game laundering operation.</returns>
+        [DirectGameAccess]
+        public S1Property.LaunderingOperation ToS1() =>
+            InnerLaunderingOperation;
 
         /// <summary>
         /// A wrapper class that acts as a bridge to interact with an inner laundering operation implementation

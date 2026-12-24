@@ -86,7 +86,10 @@ public sealed class CustomProductManifestDataTests
             failure);
         Assert.Equal(new string('a', 32), serialized.SessionId);
 
-        manifest.Entries = new[] { CreateEntry(new string('x', 65536)) };
+        manifest.Entries = new[]
+        {
+            CreateEntry(new string('x', CustomProductManifestData.MaximumPayloadLength))
+        };
         Assert.Throws<InvalidOperationException>(
             () => manifest.Serialize(new string('b', 32)));
         Assert.Equal("original-session", manifest.SessionId);

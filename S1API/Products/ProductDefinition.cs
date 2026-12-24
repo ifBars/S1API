@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using Il2CppInterop.Runtime.InteropTypes;
 using S1Product = Il2CppScheduleOne.Product;
@@ -35,6 +36,19 @@ namespace S1API.Products
         /// </summary>
         internal S1Product.ProductDefinition S1ProductDefinition =>
             CrossType.As<S1Product.ProductDefinition>(S1ItemDefinition);
+
+        /// <summary>
+        /// Gets the game's product definition that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game product definition.</returns>
+        [DirectGameAccess]
+        public new S1Product.ProductDefinition ToS1() =>
+            this.S1ProductDefinition;
 
         /// <summary>
         /// INTERNAL: Creates a product definition from the in-game product definition.

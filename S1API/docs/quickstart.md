@@ -1,10 +1,59 @@
 # S1API Quickstart
 
-Create a small Schedule One mod with S1API by referencing the package, subscribing to a lifecycle event, and logging from inside the game runtime.
+Create a small Schedule One mod with S1API, subscribe to a lifecycle event, and log from inside the game.
 
 ## Create a mod project
 
-Start from [S1APITemplate](https://github.com/ifBars/S1APITemplate) when you want the fastest path. For a manual project, reference `S1API.Forked` and your mod loader packages, then build your mod assembly as usual.
+The fastest path is [S1APITemplate](https://github.com/ifBars/S1APITemplate). You need the [.NET SDK](https://dotnet.microsoft.com/download), version 8 or later.
+
+### Install the template
+
+`dotnet new s1api` is not built into .NET. It works after you install the template, which you do once per computer:
+
+```powershell
+dotnet new install S1API.Templates
+```
+
+### Create the project
+
+Go to the folder where you keep your mods. Then create a project and let its setup script find your game installs:
+
+```powershell
+dotnet new s1api -n MyMod
+Set-Location .\MyMod
+.\setup.ps1
+```
+
+This project uses S1API only and builds **one DLL that runs on both Mono and IL2CPP**.
+
+> [!TIP]
+> If you already know that your mod needs the game's own `ScheduleOne` types, add `--compiler` to `dotnet new s1api`. That project builds two DLLs from one source with the S1Interop compiler. [Cross-Compatibility](api-overview.md#pick-an-approach) compares the approaches, and you can switch later.
+
+To build against an S1API beta, run `.\setup.ps1 -Beta` instead of `.\setup.ps1`.
+
+### If a command fails
+
+| Message | What to do |
+| --- | --- |
+| "No templates or subcommands found matching: 's1api'" | The template isn't installed. [Install it](#install-the-template), then try again. |
+| "'--compiler' is not a valid option" | Your template is too old. [Update it](#update-the-template). |
+| `dotnet` is "not recognized" | Install the .NET SDK, then open a new terminal. |
+| "running scripts is disabled on this system" | Windows blocks PowerShell scripts by default. Run `powershell -ExecutionPolicy Bypass -File .\setup.ps1`, with any options such as `-Beta` at the end. |
+| "Could not find a Schedule I install" | Run the setup script with `-MonoPath "<mono-install>"` and `-Il2CppPath "<il2cpp-install>"`. One of them is enough unless you use `--compiler`. |
+
+### Update the template
+
+```powershell
+dotnet new update
+```
+
+Projects you already created don't change.
+
+If you installed the template from a clone of its repository, `dotnet new update` doesn't update it. Run `dotnet new uninstall`, which lists your templates and the command that removes each one. Remove the old template, then [install it](#install-the-template) again.
+
+### Without the template
+
+For a manual project, reference `S1API.Forked` and your mod loader packages:
 
 ```xml
 <ItemGroup>
@@ -14,26 +63,48 @@ Start from [S1APITemplate](https://github.com/ifBars/S1APITemplate) when you wan
 
 ## Hook into the game lifecycle
 
-Use S1API lifecycle hooks instead of guessing when game systems are ready.
+Use S1API lifecycle events instead of guessing when game systems are ready. The template's `Core.cs` already does this. A minimal version looks like this:
 
 ```csharp
 using MelonLoader;
 using S1API.Lifecycle;
 using S1API.Logging;
 
-public sealed class MyFirstS1Mod : MelonMod
-{
-    public override void OnInitializeMelon()
-    {
-        GameLifecycle.OnSaveLoaded += OnSaveLoaded;
-    }
+[assembly: MelonInfo(typeof(MyMod.Core), "MyMod", "1.0.0", "YourName")]
+[assembly: MelonGame("TVGS", "Schedule I")]
 
-    private static void OnSaveLoaded()
+namespace MyMod
+{
+    public sealed class Core : MelonMod
     {
-        Log.Info("S1API is loaded and the save is ready.");
+        private static readonly Log Logger = new Log("MyMod");
+
+        public override void OnInitializeMelon()
+        {
+            GameLifecycle.OnLoadComplete += OnLoadComplete;
+        }
+
+        private static void OnLoadComplete()
+        {
+            Logger.Msg("S1API is loaded and the save is ready.");
+        }
     }
 }
 ```
+
+## Build
+
+```powershell
+dotnet build .\MyMod.sln -c CrossCompat
+```
+
+The DLL is `bin/CrossCompat/netstandard2.1/MyMod.dll`. The same file works on both runtimes.
+
+A project created with `--compiler` builds with `DualRuntime` instead. See [S1Interop Compiler](s1interop-compiler.md).
+
+## Validate in game
+
+Copy the DLL to the game's `Mods` folder, launch Schedule One and load a save. Check the MelonLoader console for your log line before adding more behavior.
 
 ## Add one real feature
 
@@ -44,7 +115,3 @@ Once the lifecycle hook works, choose the module that matches your mod:
 - Register content with [Items](items.md).
 - Build an in-game app with [Phone Apps](phone-app.md).
 - Persist state with [Saveables](save-system.md).
-
-## Validate in game
-
-Build your mod, place the output DLL in the expected mod folder, and launch Schedule One. Check the MelonLoader console for your S1API log line before adding more behavior.

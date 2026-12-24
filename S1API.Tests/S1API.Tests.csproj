@@ -10,6 +10,8 @@
         <IsTestProject>true</IsTestProject>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
+        <!-- The tests build once per runtime and call ToS1/FromS1 on purpose. -->
+        <NoWarn>$(NoWarn);S1IC050</NoWarn>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'MonoMelon'">

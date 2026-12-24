@@ -92,6 +92,21 @@ public sealed class DealerLifecyclePolicyTests
             NPCDealer.ShouldEnsureConversationUi(relationshipUnlocked));
     }
 
+    [Theory]
+    [InlineData("D", "Dealer", "D")]
+    [InlineData("DL", "Dealer", "DL")]
+    [InlineData("", "Dealer", "D")]
+    [InlineData(null, "Revendedor", "R")]
+    [InlineData(null, null, "D")]
+    [InlineData("", "", "D")]
+    public void DealerCategoryBadgePrefersTheNativeTagLabel(
+        string? tagLabel,
+        string? categoryName,
+        string expected)
+    {
+        Assert.Equal(expected, NPCDealer.ResolveCategoryBadgeLabel(tagLabel, categoryName));
+    }
+
     [Fact]
     public void ConnectionIdsAreStableAcrossSpawnOrderReconciliation()
     {

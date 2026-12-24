@@ -115,10 +115,7 @@ namespace S1API.PhoneCalls
         /// <returns>A reference to the Stage entry</returns>
         protected CallStageEntry AddStage(string text)
         {
-            S1ScriptableObjects.PhoneCallData.Stage originalStage = new S1ScriptableObjects.PhoneCallData.Stage
-            {
-                Text = text
-            };
+            S1ScriptableObjects.PhoneCallData.Stage originalStage = new S1ScriptableObjects.PhoneCallData.Stage();
             S1PhoneCallData.Stages = S1PhoneCallData.Stages.AddItemToArray(originalStage);
 
             CallStageEntry callStageEntry = new CallStageEntry(originalStage)

@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 #if (IL2CPPMELON)
 using S1Growing = Il2CppScheduleOne.Growing;
 #elif MONOMELON
@@ -27,6 +28,19 @@ namespace S1API.Growing
         /// INTERNAL: The in-game ShroomColony object.
         /// </summary>
         internal readonly S1Growing.ShroomColony S1ShroomColony;
+
+        /// <summary>
+        /// Gets the game's shroom colony that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game shroom colony.</returns>
+        [DirectGameAccess]
+        public S1Growing.ShroomColony ToS1() =>
+            this.S1ShroomColony;
 
         /// <summary>
         /// INTERNAL: Create a wrapper around an existing ShroomColony.

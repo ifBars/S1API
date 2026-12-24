@@ -11,6 +11,7 @@ using S1CoreAvatar = ScheduleOne.Core.Avatar;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using S1API.Internal.Localization;
 using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
@@ -60,8 +61,13 @@ namespace S1API.Internal.Rendering
                 var clone = Object.Instantiate(source, EnsureHolder().transform, false);
                 clone.gameObject.name = name;
 
+                // Game 0.4.8 replaced the _name string with a LocalizableString; a fresh plain-text instance keeps
+                // the clone from sharing the source prefab's name object.
                 if (!ReflectionUtils.TrySetFieldOrProperty(clone, "_id", id)
-                    || !ReflectionUtils.TrySetFieldOrProperty(clone, "_name", name))
+                    || !ReflectionUtils.TrySetFieldOrProperty(
+                        clone,
+                        "_localizedName",
+                        LocalizableStrings.SetPlainText(null, name)))
                 {
                     Logger.Error($"Could not set the id or name on the AvatarObject cloned for '{id}'; "
                                  + "the game's AvatarObject members have changed.");
@@ -134,7 +140,7 @@ namespace S1API.Internal.Rendering
         {
             var missing = new List<string>();
             RequireMember(missing, typeof(S1CoreAvatar.AvatarObject), "_id");
-            RequireMember(missing, typeof(S1CoreAvatar.AvatarObject), "_name");
+            RequireMember(missing, typeof(S1CoreAvatar.AvatarObject), "_localizedName");
             RequireMember(missing, typeof(S1CoreAvatar.AvatarObject), "Id");
             RequireMember(missing, typeof(S1Avatar.AvatarObjectLibrary), "_avatarObjects");
             RequireMember(missing, typeof(S1AvatarFramework.Accessory), "AvatarObjectEquivalent");

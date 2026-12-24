@@ -41,7 +41,7 @@ namespace S1API.Lifecycle
 
         /// <summary>
         /// Registers a gate that the game start waits for. While <paramref name="ready"/> returns false,
-        /// <c>LoadManager.StartGame</c> and <c>LoadManager.LoadAsClient</c> are deferred and started again with the
+        /// <c>LoadManager.StartGame</c> and <c>LoadManager.JoinGame</c> are deferred and started again with the
         /// same arguments once every gate is open. The loading screen shows while a load waits.
         /// </summary>
         /// <param name="owner">Name shown in the log, usually the mod name.</param>

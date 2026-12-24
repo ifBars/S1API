@@ -94,7 +94,8 @@ public sealed class TemperatureContractTests
         };
         foreach (Type type in publicTypes)
         {
-            foreach (MemberInfo member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
+            foreach (MemberInfo member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+                .Where(member => !GameAccess.GameObjectAccessMembers.IsDirectGameAccess(member)))
             {
                 foreach (Type exposedType in GetExposedTypes(member))
                 {

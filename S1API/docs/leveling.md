@@ -1,10 +1,12 @@
-# Leveling 
+# Leveling
+
 ```csharp
 using S1API.Leveling;
 ```
 
 The Leveling module exposes the player progression system, including  
 ranks, tiers, XP, unlockables, and progression events.
+
 ---
 
 ## Overview
@@ -223,7 +225,7 @@ Triggered **only when the rank or tier actually increases**.
 ## Usage Example
 
 ```csharp
-using UnityEngine;
+using MelonLoader;
 using S1API.Leveling;
 
 public class Example
@@ -265,14 +267,14 @@ public class Example
         float rankAsFloat = fullRank.ToFloat();
         int rankIndex = fullRank.GetRankIndex();
 
-        Log.Msg($"Next Rank: {nextRank}");
-        Log.Msg($"Rank Float: {rankAsFloat}, Index: {rankIndex}");
+        MelonLogger.Msg($"Next Rank: {nextRank}");
+        MelonLogger.Msg($"Rank Float: {rankAsFloat}, Index: {rankIndex}");
 
         // Create and register unlockables
         var unlockable = new Unlockable(
             new FullRank(Rank.Peddler, 2),
             "New Dealer Slot",
-            null // u can add there Icon Sprite if u have
+            null! // or a Sprite to show as the icon
         );
 
         LevelManager.AddUnlockable(unlockable);
@@ -280,7 +282,7 @@ public class Example
         // Query unlockables for a specific rank
         foreach (var u in LevelManager.GetUnlockables(fullRank))
         {
-            Log.Msg($"Unlockable available: {u.Title} at {u.Rank}");
+            MelonLogger.Msg($"Unlockable available: {u.Title} at {u.Rank}");
         }
 
         // Rank comparison
@@ -292,18 +294,18 @@ public class Example
 
     private void OnXPChanged(FullRank oldRank, FullRank newRank)
     {
-        Log.Msg($"XP changed: {oldRank} -> {newRank}");
+        MelonLogger.Msg($"XP changed: {oldRank} -> {newRank}");
     }
 
     private void OnRankUp(FullRank oldRank, FullRank newRank)
     {
-        Log.Msg($"Rank UP: {oldRank} -> {newRank}");
+        MelonLogger.Msg($"Rank UP: {oldRank} -> {newRank}");
     }
 
-    //private void UnlockAdvancedFeature()
-    //{
-    //    Log.Msg("Advanced feature unlocked!"); js kidding :)
-    //} 
+    private void UnlockAdvancedFeature()
+    {
+        MelonLogger.Msg("Advanced feature unlocked!");
+    }
 }
 ```
 

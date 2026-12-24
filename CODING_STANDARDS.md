@@ -99,7 +99,7 @@ These come up most often in review.
 
 ### Keep the abstraction
 * Never expose game or Il2Cpp types in a public signature, including event args, return values, collections and generic arguments. Modders should only see S1API wrappers and `System`/Unity types.
-* If a modder needs a capability the wrapper doesn't have, extend the wrapper. A public `Native*` escape hatch defeats the point of the API.
+* If a modder needs a capability the wrapper doesn't have, extend the wrapper. A public `Native*` escape hatch defeats the point of the API. `ToS1()` and `FromS1()` with `[DirectGameAccess]` are the only supported way out.
 * Use managed units and names in public contracts, and convert to native storage internally (for example, linear distances in, squared native ranges inside).
 
 ### Respect defaults and caller intent
@@ -160,6 +160,7 @@ public static ItemDefinition GetItemDefinition(string itemID) { ... }
 
 ## What **NOT** to Do
 * Don't leak Il2Cpp (game) types across the API. The API should leave the modder in the native C# `System` environment.
+  The only exception is a wrapper's `ToS1()` or `FromS1()` member, which must carry `[DirectGameAccess]`. The source compatibility check rejects a game type in any other new public signature.
 * Don't use a managed `as`/`is` cast against a native-derived wrapper type; it fails silently on IL2CPP. Use `CrossType`.
 * Don't change shipped signatures, defaults or stable IDs as part of a cleanup. See the compatibility rules in [AGENTS.md](AGENTS.md#public-api-stability-and-compatibility).
 * Don't bundle unrelated refactors with a fix or feature.

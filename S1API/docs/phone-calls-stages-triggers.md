@@ -85,7 +85,7 @@ using S1API.Quests.Constants;
 trig.AddQuestSetter(
     EvaluationType.PassOnTrue,
     questData,
-    questAction: QuestAction.Start
+    questAction: QuestAction.Begin
 );
 ```
 

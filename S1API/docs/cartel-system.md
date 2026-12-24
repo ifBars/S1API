@@ -232,18 +232,6 @@ public class CartelReactiveNPC : NPC
         Schedule.Enable();
     }
 
-    protected override void OnDestroyed()
-    {
-        // Clean up event subscription
-        var cartel = Cartel.Instance;
-        if (cartel != null)
-        {
-            cartel.OnStatusChange -= OnCartelStatusChanged;
-        }
-
-        base.OnDestroyed();
-    }
-
     private void OnCartelStatusChanged(CartelStatus oldStatus, CartelStatus newStatus)
     {
         UpdateBehaviorForStatus(newStatus);
@@ -298,7 +286,7 @@ if (cartel?.GoonPool != null)
     CartelGoon goon = goonPool.SpawnGoon(new Vector3(10, 0, 20));
 
     // Spawn multiple goons
-    List<CartelGoon> goons = goonPool.SpawnGoons(3);
+    List<CartelGoon> goons = goonPool.SpawnGoons(new Vector3(10, 0, 20), 3);
 
     // Spawn goons at specific positions
     Vector3[] positions = new Vector3[]
@@ -424,10 +412,9 @@ public enum Region
 }
 ```
 
-### Influence Changed Event (Mono Only)
+### Influence Changed Event
 
 ```csharp
-// Note: This event is only available in Mono builds
 cartel.Influence.OnInfluenceChanged += (region, oldValue, newValue) =>
 {
     MelonLogger.Msg($"{region} influence: {oldValue:P0} -> {newValue:P0}");
@@ -474,7 +461,7 @@ public class InfluenceMonitor
 
 1. **Null Checking**: Always check if `Cartel.Instance` is null before accessing it, especially during scene transitions
 
-2. **Event Subscription**: Subscribe to events in `OnCreated()` and unsubscribe in `OnDestroyed()` for NPCs
+2. **Event Subscription**: For NPCs, subscribe in `OnCreated()`. Each save load has its own cartel, so there is nothing to unsubscribe when the player leaves the save
 
 3. **Backup Polling**: The example `CartelStatusWatcher` uses both events and polling to catch status changes reliably
 

@@ -22,7 +22,7 @@ namespace S1API.Law
 
         /// <summary>
         /// The time (in 24-hour format) when curfew warnings begin appearing.
-        /// Default: 20:00 (8 PM) - Two hours before curfew starts.
+        /// Default: 20:00 (8 PM) - One hour before curfew starts.
         /// </summary>
         public const int HourBeforeCurfew = 2000;
 
@@ -115,7 +115,7 @@ namespace S1API.Law
         /// <summary>
         /// Gets the number of minutes until curfew starts.
         /// </summary>
-        /// <returns>Minutes until curfew, or 0 if curfew is already active or disabled.</returns>
+        /// <returns>Minutes until curfew hours start, or 0 during them. This does not check whether curfew is enabled.</returns>
         public static int MinutesUntilCurfew()
         {
             if (!S1GameTime.TimeManager.InstanceExists) return 0;
@@ -131,7 +131,7 @@ namespace S1API.Law
         /// <summary>
         /// Gets the number of minutes until curfew ends.
         /// </summary>
-        /// <returns>Minutes until curfew ends, or 0 if curfew is not currently active.</returns>
+        /// <returns>Minutes until curfew ends, or 0 outside curfew hours. Before midnight this is currently negative.</returns>
         public static int MinutesUntilCurfewEnds()
         {
             if (!S1GameTime.TimeManager.InstanceExists) return 0;

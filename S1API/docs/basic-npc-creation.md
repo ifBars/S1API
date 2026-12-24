@@ -105,7 +105,7 @@ protected override void OnCreated()
 }
 ```
 
-If you wire events (customer/dealer/etc), unsubscribe in `OnDestroyed()`; see `S1API/docs/runtime-management.md`.
+Events on the NPC's own components (customer, dealer and so on) need no cleanup. Static events do; see [Unsubscribing from Events](runtime-management.md#unsubscribing-from-events).
 
 ## Step 4 (optional): Add interaction
 

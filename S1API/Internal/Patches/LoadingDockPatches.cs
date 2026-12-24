@@ -6,6 +6,7 @@ using S1Delivery = ScheduleOne.Delivery;
 using S1Vehicles = ScheduleOne.Vehicles;
 #endif
 
+using System.Reflection;
 using HarmonyLib;
 using S1API.Internal.Deliveries;
 
@@ -14,9 +15,17 @@ namespace S1API.Internal.Patches
     /// <summary>
     /// Observes native loading-dock transitions without replacing their behavior.
     /// </summary>
+    /// <remarks>
+    /// On IL2CPP the native bodies of <c>SetStaticOccupant</c> and the <c>IsAcceptingItems</c> setter are folded
+    /// together with many unrelated setters, and detouring them crashes the game. Those two patches are Mono-only;
+    /// IL2CPP reports the same transitions through <see cref="FoldedSetterPolling"/>.
+    /// </remarks>
     [HarmonyPatch(typeof(S1Delivery.LoadingDock))]
     internal static class LoadingDockPatches
     {
+        private static bool Prepare(MethodBase? original) =>
+            original == null || !FoldedSetterPolling.IsFoldedOnIl2Cpp(original);
+
         [HarmonyPatch("SetOccupant")]
         [HarmonyPrefix]
         private static void SetOccupantPrefix(

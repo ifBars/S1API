@@ -1,3 +1,4 @@
+using S1API.GameAccess;
 using System;
 using S1API.Entities;
 using S1API.Logging;
@@ -22,6 +23,20 @@ namespace S1API.Vehicles
     public sealed class VehicleSeatInfo
     {
         private S1Vehicles.VehicleSeat? _seat;
+
+        /// <summary>
+        /// Gets the game's vehicle seat that this wrapper represents.
+        /// </summary>
+        /// <remarks>
+        /// The game type in this signature is the game's own class on Mono and its <c>Il2Cpp</c> proxy on IL2CPP.
+        /// A mod that calls this member is tied to the runtime it was compiled for, unless it is built with the
+        /// S1Interop source compiler.
+        /// </remarks>
+        /// <returns>The wrapped game vehicle seat, or <see langword="null"/> when no game seat backs this entry or the entry has been invalidated.</returns>
+        [DirectGameAccess]
+        public S1Vehicles.VehicleSeat? ToS1() =>
+            _seat;
+
         private S1Player? _observedOccupant;
         private Player? _observedPlayer;
 
