@@ -38,6 +38,10 @@ namespace S1API.Internal.Phone
 
 #if IL2CPPMELON
         private static readonly Dictionary<IntPtr, string> Texts = new Dictionary<IntPtr, string>();
+
+        // Keeps every keyed object alive. Without this the IL2CPP GC can free one and reuse its address for an
+        // unrelated LocalizedString, which would then show this call's text.
+        private static readonly Dictionary<IntPtr, LocalizedString> Owners = new Dictionary<IntPtr, LocalizedString>();
 #else
         private static readonly Dictionary<LocalizedString, string> Texts =
             new Dictionary<LocalizedString, string>(ReferenceComparer.Instance);
@@ -55,6 +59,9 @@ namespace S1API.Internal.Phone
                 return false;
 
             Texts[KeyOf(localizedText)] = text ?? string.Empty;
+#if IL2CPPMELON
+            Owners[localizedText.Pointer] = localizedText;
+#endif
             return EnsurePatched();
         }
 
