@@ -151,6 +151,9 @@ jobs:
       - name: Prepare Build Inputs
         shell: bash
         run: |
+          # Mono can resolve IL2CPP DLLs with the same names from the staged inputs.
+          # Keep bin/Il2CppMelon for packing, but start Mono with clean references and intermediates.
+          rm -rf S1API/obj S1API/ScheduleOneAssemblies
           mkdir -p S1API/ScheduleOneAssemblies/Managed
           mkdir -p S1API/ScheduleOneAssemblies/MelonLoader
           mkdir -p S1API/ScheduleOneAssemblies/MelonLoaderMono
