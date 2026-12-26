@@ -192,9 +192,7 @@ namespace S1API.Internal.Compatibility
                 loader.enabled = false;
             // Runtime clones must not follow the player or switch to a distance impostor.
             avatar.CancelInvoke("UpdateAnimationActive");
-            avatar.SetVisible(true);
-            if (Utils.ReflectionUtils.TryGetFieldOrProperty(avatar, "_impostor") is Component impostor)
-                impostor.gameObject.SetActive(false);
+            ShowDetachedAvatar(avatar);
 
             if (avatar.LookController != null)
             {
@@ -239,6 +237,15 @@ namespace S1API.Internal.Compatibility
                 lod.ForceLOD(0);
             foreach (var renderer in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 renderer.updateWhenOffscreen = true;
+        }
+
+        // Since game 0.4.8, Avatar.SetVisible culls by player distance and can hide a detached rig.
+        private static void ShowDetachedAvatar(S1AvatarFramework.Avatar avatar)
+        {
+            if (Utils.ReflectionUtils.TryGetFieldOrProperty(avatar, "BodyContainer") is Transform body)
+                body.gameObject.SetActive(true);
+            if (Utils.ReflectionUtils.TryGetFieldOrProperty(avatar, "_impostor") is Component impostor)
+                impostor.gameObject.SetActive(false);
         }
 
         private static void AddPreviewLight(
@@ -317,7 +324,7 @@ namespace S1API.Internal.Compatibility
                 normalized.Height = 1.875f;
                 avatar.Appearance.ApplyNakedAppearance(normalized);
                 avatar.Appearance.ApplyOutfit(outfit);
-                avatar.SetVisible(true);
+                ShowDetachedAvatar(avatar);
                 foreach (var transform in avatar.GetComponentsInChildren<Transform>(true))
                     transform.gameObject.layer = 20;
                 foreach (var lod in avatar.GetComponentsInChildren<LODGroup>(true))

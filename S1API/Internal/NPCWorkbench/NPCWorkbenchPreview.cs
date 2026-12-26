@@ -92,7 +92,6 @@ namespace S1API.Internal.NPCWorkbench
                 foreach (var animator in avatar.GetComponentsInChildren<Animator>(true))
                     animator.enabled = true;
 
-                avatar.SetVisible(true);
                 foreach (var renderer in avatarObject.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     renderer.updateWhenOffscreen = true;
 
@@ -216,7 +215,6 @@ namespace S1API.Internal.NPCWorkbench
             try
             {
                 Compatibility.AvatarCompatibility.ApplyLegacySettings(_avatar, settings);
-                _avatar.SetVisible(true);
                 RefreshRenderers();
                 _rendererRefreshFrames = 2;
 
