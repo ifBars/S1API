@@ -422,6 +422,10 @@ namespace S1API.Internal.Entities
                 new Il2CppReferenceArray<S1ItemFramework.ItemDefinition>(0);
             data.Messaging.ConversationCategories ??=
                 new Il2CppStructArray<S1Messaging.EConversationCategory>(0);
+            data.Appearance.AlternativeAppearances ??=
+                new Il2CppReferenceArray<S1NPCFramework.Appearance.LabelledAppearance>(0);
+            data.Appearance.AlternativeOutfits ??=
+                new Il2CppReferenceArray<S1NPCFramework.Appearance.LabelledOutfit>(0);
 
             if (CrossType.Is(data, out S1NPCFramework.SupplierNPCData supplierData))
                 supplierData.DeliveryShopListings ??=
@@ -430,6 +434,10 @@ namespace S1API.Internal.Entities
             data.Inventory.RandomInventoryItems ??= Array.Empty<S1NPCFramework.Inventory.WeightedItem>();
             data.Inventory.StartingInventoryItems ??= Array.Empty<ScheduleOne.ItemFramework.ItemDefinition>();
             data.Messaging.ConversationCategories ??= Array.Empty<ScheduleOne.Messaging.EConversationCategory>();
+            data.Appearance.AlternativeAppearances ??=
+                Array.Empty<S1NPCFramework.Appearance.LabelledAppearance>();
+            data.Appearance.AlternativeOutfits ??=
+                Array.Empty<S1NPCFramework.Appearance.LabelledOutfit>();
 
             if (CrossType.Is(data, out S1NPCFramework.SupplierNPCData supplierData))
                 supplierData.DeliveryShopListings ??= Array.Empty<ScheduleOne.UI.Phone.PhoneShopInterface.Listing>();
