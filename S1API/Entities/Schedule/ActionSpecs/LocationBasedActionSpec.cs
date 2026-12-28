@@ -4,6 +4,7 @@ using S1NPCsBehaviour = Il2CppScheduleOne.NPCs.Behaviour;
 using S1NPCsOther = Il2CppScheduleOne.NPCs.Other;
 using S1InstanceFinder = Il2CppFishNet.InstanceFinder;
 using S1Graffiti = Il2CppScheduleOne.Graffiti;
+using DrawingList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Graffiti.SerializedGraffitiDrawing>;
 using S1AvatarFramework = Il2CppScheduleOne.AvatarFramework;
 #elif MONOMELON
 using S1NPCsSchedules = ScheduleOne.NPCs.Schedules;
@@ -11,6 +12,7 @@ using S1NPCsBehaviour = ScheduleOne.NPCs.Behaviour;
 using S1NPCsOther = ScheduleOne.NPCs.Other;
 using S1InstanceFinder = FishNet.InstanceFinder;
 using S1Graffiti = ScheduleOne.Graffiti;
+using DrawingList = System.Collections.Generic.List<ScheduleOne.Graffiti.SerializedGraffitiDrawing>;
 using S1AvatarFramework = ScheduleOne.AvatarFramework;
 #endif
 using S1API.Graffiti;
@@ -295,9 +297,49 @@ namespace S1API.Entities.Schedule
                 return;
             }
 
+            EnsureGraffitiDrawings(graffitiBehaviour);
             graffitiBehaviour.SetSpraySurface_Client(null, surface.NetworkObject);
 
             ToggleBehaviourByName(schedule, "GraffitiBehaviour", true);
+        }
+
+        /// <summary>
+        /// Copies the game's drawings from another NPC, because a behaviour S1API adds has none and would finish without
+        /// leaving anything on the wall. The list is copied since the game shuffles it.
+        /// </summary>
+        private static void EnsureGraffitiDrawings(S1NPCsBehaviour.GraffitiBehaviour target)
+        {
+            if (GetDrawings(target) is { Count: > 0 })
+                return;
+
+            foreach (S1NPCsBehaviour.GraffitiBehaviour source in Resources.FindObjectsOfTypeAll<S1NPCsBehaviour.GraffitiBehaviour>())
+            {
+                DrawingList? drawings = GetDrawings(source);
+                if (drawings == null || drawings.Count == 0)
+                    continue;
+
+                var copy = new DrawingList();
+                foreach (S1Graffiti.SerializedGraffitiDrawing drawing in drawings)
+                    copy.Add(drawing);
+
+#if IL2CPPMELON
+                target._drawinglist = copy;
+#else
+                ReflectionUtils.TrySetFieldOrProperty(target, "_drawinglist", copy);
+#endif
+                return;
+            }
+
+            Logger.Warning("[LocationBasedActionSpec] Graffiti: No game NPC with drawings found, so nothing will be left on the wall.");
+        }
+
+        private static DrawingList? GetDrawings(S1NPCsBehaviour.GraffitiBehaviour behaviour)
+        {
+#if IL2CPPMELON
+            return behaviour._drawinglist;
+#else
+            return ReflectionUtils.TryGetFieldOrProperty(behaviour, "_drawinglist") as DrawingList;
+#endif
         }
 
         private static void ToggleDrinking(LocationBasedActionSpec spec, NPCSchedule schedule, bool enabled)
