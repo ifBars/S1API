@@ -69,7 +69,19 @@ namespace S1API.Internal.Patches
         {
             _startCalled = false;
             _hasCustomNpcTypesCache = null;
+
+            foreach (System.Action release in SceneListenerCleanup)
+            {
+                try { release(); }
+                catch (System.Exception ex) { Logger.Debug($"Could not release a contacts listener: {ex.Message}"); }
+            }
+            SceneListenerCleanup.Clear();
         }
+
+        // On IL2CPP a listener that captures scene objects and is stored on one of them keeps the whole unloaded scene
+        // in memory, so each one is taken off again when the scene goes away.
+        private static readonly System.Collections.Generic.List<System.Action> SceneListenerCleanup =
+            new System.Collections.Generic.List<System.Action>();
 
         // Every generated mugshot refreshes its contact, and WaitForNPCs adds custom circles only after all mugshots
         // are ready, so during a load each refresh misses. SceneObjectIndexPatches reports every assigned circle, which
@@ -306,6 +318,7 @@ namespace S1API.Internal.Patches
                     // Update selection indicator
                     contactsApp.SelectionIndicator.position = cachedCircle.Rect.position;
                 };
+                SceneListenerCleanup.Add(() => cachedCircle.onClicked = null);
 
                 ApplyRoleIndicators(circle, npc.GetType());
             }
@@ -545,6 +558,7 @@ namespace S1API.Internal.Patches
                         {
                             zoomMethod.Invoke(contactsApp, new object[] { cachedOtherRect });
                         });
+                        SceneListenerCleanup.Add(startButton.onClick.RemoveAllListeners);
                     }
 
                     if (endButton != null && zoomMethod != null)
@@ -554,6 +568,7 @@ namespace S1API.Internal.Patches
                         {
                             zoomMethod.Invoke(contactsApp, new object[] { cachedNpcRect });
                         });
+                        SceneListenerCleanup.Add(endButton.onClick.RemoveAllListeners);
                     }
                 }
             }

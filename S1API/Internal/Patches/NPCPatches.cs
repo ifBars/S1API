@@ -1152,7 +1152,16 @@ namespace S1API.Internal.Patches
             }
         }
 
-        [HarmonyPatch(typeof(S1NPCs.NPC), "Awake")]
+#if IL2CPPMELON
+        // IL2CPP inlines NPC.Awake into dealers and suppliers, so a patch on it never runs for them and the game then
+        // resets them as already initialized, which empties a loaded inventory. All of them do call the method that
+        // holds its body, NPC.Awake_UserLogic_ScheduleOne.NPCs.NPC_Assembly-CSharp.dll, which gets this wrapper name.
+        private const string NativeAwakeMethod = nameof(S1NPCs.NPC.Method_Protected_Virtual_New_Void_0);
+#else
+        private const string NativeAwakeMethod = "Awake";
+#endif
+
+        [HarmonyPatch(typeof(S1NPCs.NPC), NativeAwakeMethod)]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
         private static bool NPC_Awake_Prefix(S1NPCs.NPC __instance, out NPCNativeAwakeScope? __state)
@@ -1191,7 +1200,7 @@ namespace S1API.Internal.Patches
             return true;
         }
 
-        [HarmonyPatch(typeof(S1NPCs.NPC), "Awake")]
+        [HarmonyPatch(typeof(S1NPCs.NPC), NativeAwakeMethod)]
         [HarmonyFinalizer]
         private static void NPC_Awake_Finalizer(S1NPCs.NPC __instance, NPCNativeAwakeScope? __state)
         {

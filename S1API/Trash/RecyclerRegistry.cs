@@ -133,7 +133,7 @@ namespace S1API.Trash
                 Recyclers.Remove(instanceId);
         }
 
-        private static void ClearSceneState()
+        internal static void ClearSceneState()
         {
             foreach (Recycler recycler in Recyclers.Values)
                 recycler.Cleanup();

@@ -82,6 +82,7 @@ namespace S1API.Internal.Lifecycle
                     NPCPatches.CustomNpcsReady = false; // Reset flag for next scene load
                     
                     QuestManager.Quests.Clear();
+                    Trash.RecyclerRegistry.ClearSceneState();
                     global::S1API.Map.Building.All.Clear();
                     DeliveryLocation.All.Clear();
                     Seat.Clear();
