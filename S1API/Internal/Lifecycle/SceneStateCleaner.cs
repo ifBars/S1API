@@ -98,6 +98,7 @@ namespace S1API.Internal.Lifecycle
 #pragma warning disable CS0618
                     Abstraction.EventHelper.ForgetCollectedEvents();
 #pragma warning restore CS0618
+                    global::S1API.Cartel.Cartel.ResetState();
                     DialogueInjector.ResetState();
                     DialogueChoiceListener.ResetState();
                     ContactsAppPatches.ResetState();
