@@ -65,7 +65,7 @@ public class MyDealerNPC : NPC
         // Wire up dealer events
         WireDealerEvents();
 
-        Aggressiveness = 2f;
+        Aggressiveness = 0.2f;
         Region = Region.Northtown;
         Schedule.Enable();
     }
@@ -277,7 +277,7 @@ public sealed class ProfessionalDealer : NPC
             SendTextMessage("Looking for work. Got product to move?");
             WireDealerEvents();
 
-            Aggressiveness = 2f;
+            Aggressiveness = 0.2f;
             Region = Region.Northtown;
             Schedule.Enable();
         }
