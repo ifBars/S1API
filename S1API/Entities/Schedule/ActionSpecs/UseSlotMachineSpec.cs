@@ -11,6 +11,7 @@ using S1DevUtilities = ScheduleOne.DevUtilities;
 using S1GameTime = ScheduleOne.GameTime;
 #endif
 
+using System;
 using UnityEngine;
 using S1API.Casino;
 using S1API.GameTime;
@@ -120,6 +121,18 @@ namespace S1API.Entities.Schedule
         /// </remarks>
         public Map.Building? Building { get; set; }
 
+        private const int BuildingEntryMinutes = 5;
+
+        /// <summary>
+        /// INTERNAL: How long the NPC stays in the building: the time to enter it, then the session.
+        /// </summary>
+        /// <remarks>
+        /// Capped below a day. The game turns the duration into a clock time, so a longer stay would end minutes after it
+        /// began.
+        /// </remarks>
+        internal static int GetBuildingStayMinutes(int sessionStart, int sessionEnd) =>
+            Math.Min(ClockArithmetic.MinutesBetween(sessionStart, sessionEnd) + BuildingEntryMinutes, 24 * 60 - 1);
+
         void IScheduleActionSpec.ApplyTo(NPCSchedule schedule)
         {
             var npc = schedule.NPC;
@@ -171,7 +184,7 @@ namespace S1API.Entities.Schedule
             {
                 // Add a StayInBuilding action that starts slightly before the slot machine action
                 // This gives the NPC time to enter the building
-                int buildingStartTime = ClockArithmetic.Subtract(effectiveStartTime, 5);
+                int buildingStartTime = ClockArithmetic.Subtract(effectiveStartTime, BuildingEntryMinutes);
                 var stayAction = schedule.AddActionInternal<S1NPCsSchedules.NPCEvent_StayInBuilding>(
                     buildingStartTime, 
                     string.IsNullOrEmpty(Name) ? "EnterBuildingForSlotMachine" : Name + "_EnterBuilding");
@@ -185,7 +198,7 @@ namespace S1API.Entities.Schedule
                         int durationMinutes = 60; // Default 1 hour
                         if (SessionMode == GamblingSessionMode.UntilTime || SessionMode == GamblingSessionMode.UntilTimeOrBroke)
                         {
-                            durationMinutes = ClockArithmetic.MinutesBetween(buildingStartTime, EndTime);
+                            durationMinutes = GetBuildingStayMinutes(effectiveStartTime, EndTime);
                         }
                         else
                         {
