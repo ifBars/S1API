@@ -15,29 +15,14 @@ namespace S1API.Dialogues
     public static class DialogueChoiceListener
     {
         /// <summary>
-        /// Stores the label of the expected dialogue choice that, when selected,
-        /// triggers the associated callback action in the dialogue system.
+        /// Counts scene resets, so callbacks registered before one never run after it.
         /// </summary>
-        /// <remarks>
-        /// This variable is utilized internally by the <c>DialogueChoiceListener</c> class
-        /// to match the label of the choice selected by the user. When the label matches
-        /// <c>expectedChoiceLabel</c>, the registered callback is executed.
-        /// </remarks>
-        private static string? _expectedChoiceLabel;
-
-        /// <summary>
-        /// Represents a delegate invoked when a specific dialogue choice is selected during interaction.
-        /// </summary>
-        private static Action? _callback;
+        private static int _generation;
 
         /// <summary>
         /// Resets static state so the listener works correctly across save loads.
         /// </summary>
-        internal static void ResetState()
-        {
-            _expectedChoiceLabel = null;
-            _callback = null;
-        }
+        internal static void ResetState() => _generation++;
 
         /// Registers a specific dialogue choice with a callback to be invoked when the choice is selected.
         /// <param name="handlerRef">The reference to the DialogueHandler that manages dialogue choices.</param>
@@ -45,32 +30,27 @@ namespace S1API.Dialogues
         /// <param name="action">The callback action to execute when the dialogue choice is selected.</param>
         public static void Register(DialogueHandler handlerRef, string label, Action action)
         {
-            _expectedChoiceLabel = label;
-            _callback = action;
+            if (handlerRef == null)
+                return;
 
-            if (handlerRef != null)
+            Action<string> listener = CreateListener(label, action);
+            handlerRef.onDialogueChoiceChosen.AddListener((UnityAction<string>)delegate (string choice)
             {
-                void ForwardCall() => OnChoice();
-
-                // ✅ IL2CPP-safe: explicit method binding via wrapper
-                handlerRef.onDialogueChoiceChosen.AddListener((UnityAction<string>)delegate (string choice)
-                {
-                    if (choice == _expectedChoiceLabel)
-                        ((UnityAction)ForwardCall).Invoke();
-                });
-            }
+                listener(choice);
+            });
         }
 
         /// <summary>
-        /// Executes the registered callback when the expected dialogue choice is selected.
+        /// INTERNAL: Builds a listener that runs only its own callback, and only for its own label.
         /// </summary>
-        /// <remarks>
-        /// This method is invoked internally and should not be called directly.
-        /// It ensures that the provided callback is executed only when the expected dialogue choice matches.
-        /// </remarks>
-        private static void OnChoice()
+        internal static Action<string> CreateListener(string label, Action action)
         {
-            _callback?.Invoke();
+            int generation = _generation;
+            return choice =>
+            {
+                if (generation == _generation && choice == label)
+                    action?.Invoke();
+            };
         }
     }
 }
