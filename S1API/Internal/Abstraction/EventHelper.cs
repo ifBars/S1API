@@ -1,8 +1,11 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
+#if IL2CPPMELON
+using NativeAction = Il2CppSystem.Action;
+#else
+using NativeAction = System.Action;
+#endif
 
 namespace S1API.Internal.Abstraction
 {
@@ -12,31 +15,37 @@ namespace S1API.Internal.Abstraction
     [Obsolete("Use S1API.Utils.EventHelper instead. This compatibility type will be hidden from public usage in a future update.")]
     public static class EventHelper
     {
-        // The values hold the exact delegate Unity got. On IL2CPP every conversion from Action makes a new native
-        // delegate, and Unity only removes the one that was added.
-        private static readonly Dictionary<Action, object> SubscribedActions =
-            new Dictionary<Action, object>();
-
-        private static readonly Dictionary<Delegate, object> SubscribedGenericActions =
-            new Dictionary<Delegate, object>();
-
-        internal static void AddListener(Action listener, Action<Action> subscribe)
+        internal static void AddListener(Action listener, object owner, string eventName, Action<NativeAction> subscribe)
         {
-            if (SubscribedActions.ContainsKey(listener))
+            if (listener == null)
                 return;
 
-            subscribe(listener);
-            SubscribedActions.Add(listener, listener);
-        }
-
-        internal static void RemoveListener(Action listener, Action<Action> unsubscribe)
-        {
-            if (!SubscribedActions.ContainsKey(listener))
+            var subscriptions = EventSubscriptions.For(owner, create: true)!;
+            if (subscriptions.ContainsKey((listener, eventName)))
                 return;
 
-            unsubscribe(listener);
-            SubscribedActions.Remove(listener);
+            NativeAction wrapped = listener;
+            subscribe(wrapped);
+            subscriptions.Add((listener, eventName), wrapped);
         }
+
+        internal static void RemoveListener(Action listener, object owner, string eventName, Action<NativeAction> unsubscribe)
+        {
+            if (listener == null)
+                return;
+
+            var subscriptions = EventSubscriptions.For(owner, create: false);
+            if (subscriptions == null || !subscriptions.TryGetValue((listener, eventName), out object? wrapped))
+                return;
+
+            unsubscribe((NativeAction)wrapped);
+            subscriptions.Remove((listener, eventName));
+        }
+
+        /// <summary>
+        /// Drops the records of events the game has already destroyed.
+        /// </summary>
+        internal static void ForgetCollectedEvents() => EventSubscriptions.Sweep();
 
         /// <summary>
         /// Adds a listener to a Unity event in a Mono and IL2CPP compatible manner.
@@ -45,7 +54,11 @@ namespace S1API.Internal.Abstraction
         /// <param name="unityEvent">The Unity event to subscribe to.</param>
         public static void AddListener(Action listener, UnityEvent unityEvent)
         {
-            if (listener == null || unityEvent == null || SubscribedActions.ContainsKey(listener))
+            if (listener == null || unityEvent == null)
+                return;
+
+            var subscriptions = EventSubscriptions.For(unityEvent, create: true)!;
+            if (subscriptions.ContainsKey((listener, null)))
                 return;
 
 #if IL2CPPMELON
@@ -54,7 +67,7 @@ namespace S1API.Internal.Abstraction
             UnityAction wrapped = new UnityAction(listener);
 #endif
             unityEvent.AddListener(wrapped);
-            SubscribedActions.Add(listener, wrapped);
+            subscriptions.Add((listener, null), wrapped);
         }
 
         /// <summary>
@@ -67,11 +80,11 @@ namespace S1API.Internal.Abstraction
             if (listener == null || unityEvent == null)
                 return;
 
-            SubscribedActions.TryGetValue(listener, out object? wrappedAction);
-            SubscribedActions.Remove(listener);
-            if (wrappedAction == null)
+            var subscriptions = EventSubscriptions.For(unityEvent, create: false);
+            if (subscriptions == null || !subscriptions.TryGetValue((listener, null), out object? wrappedAction))
                 return;
 
+            subscriptions.Remove((listener, null));
             if (wrappedAction is UnityAction unityAction)
                 unityEvent.RemoveListener(unityAction);
         }
@@ -84,7 +97,11 @@ namespace S1API.Internal.Abstraction
         /// <param name="unityEvent">The Unity event to subscribe to.</param>
         public static void AddListener<T>(Action<T> listener, UnityEvent<T> unityEvent)
         {
-            if (listener == null || unityEvent == null || SubscribedGenericActions.ContainsKey(listener))
+            if (listener == null || unityEvent == null)
+                return;
+
+            var subscriptions = EventSubscriptions.For(unityEvent, create: true)!;
+            if (subscriptions.ContainsKey((listener, null)))
                 return;
 
 #if IL2CPPMELON
@@ -93,7 +110,7 @@ namespace S1API.Internal.Abstraction
             UnityAction<T> wrapped = new UnityAction<T>(listener);
 #endif
             unityEvent.AddListener(wrapped);
-            SubscribedGenericActions.Add(listener, wrapped);
+            subscriptions.Add((listener, null), wrapped);
         }
 
         /// <summary>
@@ -107,13 +124,13 @@ namespace S1API.Internal.Abstraction
             if (listener == null || unityEvent == null)
                 return;
 
-            if (!SubscribedGenericActions.TryGetValue(listener, out object? wrappedAction)
-                || wrappedAction == null)
+            var subscriptions = EventSubscriptions.For(unityEvent, create: false);
+            if (subscriptions == null || !subscriptions.TryGetValue((listener, null), out object? wrappedAction))
                 return;
 
+            subscriptions.Remove((listener, null));
             if (wrappedAction is UnityAction<T> unityAction)
                 unityEvent.RemoveListener(unityAction);
-            SubscribedGenericActions.Remove(listener);
         }
 
         /// <summary>
@@ -163,19 +180,20 @@ namespace S1API.Internal.Abstraction
             EventTriggerType eventType,
             Action<BaseEventData> listener)
         {
-            if (trigger == null || listener == null || !SubscribedGenericActions.ContainsKey(listener))
+            if (trigger == null || listener == null)
                 return;
 
-            EventTrigger.Entry? entry = trigger.triggers.
-#if IL2CPPMELON
-                _items.
-#endif
-                FirstOrDefault(candidate => candidate.eventID == eventType);
-            if (entry == null)
-                return;
+            for (int i = 0; i < trigger.triggers.Count; i++)
+            {
+                EventTrigger.Entry entry = trigger.triggers[i];
+                if (entry == null || entry.eventID != eventType
+                    || EventSubscriptions.For(entry.callback, create: false)?.ContainsKey((listener, null)) != true)
+                    continue;
 
-            RemoveListener(listener, entry.callback);
-            trigger.triggers.Remove(entry);
+                RemoveListener(listener, entry.callback);
+                trigger.triggers.RemoveAt(i);
+                return;
+            }
         }
     }
 }
