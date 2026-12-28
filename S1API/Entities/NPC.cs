@@ -31,6 +31,7 @@ using S1Money = Il2CppScheduleOne.Money;
 using ConversationCategoryList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Messaging.EConversationCategory>;
 using S1MessageConversationData = Il2CppScheduleOne.Persistence.Datas.MSGConversationData;
 using S1ItemSet = Il2CppScheduleOne.Persistence.Datas.ItemSet;
+using S1DeserializedItemSet = Il2CppScheduleOne.Persistence.Datas.DeserializedItemSet;
 #elif MONOMELON
 using NativeVehicleLifecycleAction = System.Action<ScheduleOne.Vehicles.LandVehicle>;
 using S1DevUtilities = ScheduleOne.DevUtilities;
@@ -63,6 +64,7 @@ using S1Money = ScheduleOne.Money;
 using ConversationCategoryList = System.Collections.Generic.List<ScheduleOne.Messaging.EConversationCategory>;
 using S1MessageConversationData = ScheduleOne.Persistence.Datas.MSGConversationData;
 using S1ItemSet = ScheduleOne.Persistence.Datas.ItemSet;
+using S1DeserializedItemSet = ScheduleOne.Persistence.Datas.DeserializedItemSet;
 #endif
 
 #if IL2CPPMELON
@@ -4573,6 +4575,7 @@ namespace S1API.Entities
         private NPCMessaging? _messaging;
         private S1MessageConversationData? _conversationBeforeNetworkSpawn;
         private S1MessageConversationData? _savedConversationAwaitingNativeAwake;
+        private S1DeserializedItemSet? _savedInventoryAwaitingNativeAwake;
         private bool _dealerRecruitAwaitingNativeAwake;
         private S1ItemSet? _dealerOverflowAwaitingNativeAwake;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
@@ -4688,6 +4691,53 @@ namespace S1API.Entities
             }
 
             S1NPC.MSGConversation.Load(data);
+        }
+
+        /// <summary>
+        /// Loads a saved inventory, and loads it again in <see cref="FinalizeNetworkSpawn"/> when native <c>Awake</c>
+        /// is still to come: it initializes the prepared NPC a second time, which clears the inventory.
+        /// </summary>
+        internal void RestoreSavedInventory(S1DeserializedItemSet itemSet)
+        {
+            _savedInventoryAwaitingNativeAwake =
+                DealerLoadRestorePolicy.MustWaitForNativeAwake(hasDialogueHandler: S1NPC.DialogueHandler != null)
+                    ? itemSet
+                    : null;
+            LoadInventory(itemSet);
+        }
+
+        private void RestoreInventoryAfterSpawn()
+        {
+            var itemSet = _savedInventoryAwaitingNativeAwake;
+            _savedInventoryAwaitingNativeAwake = null;
+            if (itemSet == null)
+                return;
+
+            try
+            {
+                LoadInventory(itemSet);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"[NPC] Could not restore the saved inventory of '{GetSafeNpcId()}' after spawn: {ex}");
+            }
+        }
+
+        private void LoadInventory(S1DeserializedItemSet itemSet)
+        {
+            Internal.Patches.NPCPatches.RestoreInventoryAfterInitialization(
+                Inventory.EnsureInitialized,
+                () =>
+                {
+                    var inventory = S1NPC.GetComponent<S1NPCs.NPCInventory>();
+                    if (inventory?.ItemSlots == null)
+                    {
+                        throw new InvalidOperationException(
+                            $"Inventory slots were not initialized for custom NPC '{GetSafeNpcId()}'.");
+                    }
+
+                    itemSet.LoadTo(inventory.ItemSlots);
+                });
         }
 
         /// <summary>
@@ -4972,6 +5022,7 @@ namespace S1API.Entities
                 {
                     Logger.Warning($"[S1API] Failed to ensure Dealer on NPC: {ex.Message}");
                 }
+                RestoreInventoryAfterSpawn();
                 RecruitDealerAfterSpawn();
                 RestoreDealerOverflowAfterSpawn();
 

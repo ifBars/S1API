@@ -1632,19 +1632,7 @@ namespace S1API.Internal.Patches
                     {
                         if (S1Datas.ItemSet.TryDeserialize(inventoryData, out var itemSet))
                         {
-                            RestoreInventoryAfterInitialization(
-                                customNpc.Inventory.EnsureInitialized,
-                                () =>
-                                {
-                                    var inventory = s1BaseNpc.GetComponent<S1NPCs.NPCInventory>();
-                                    if (inventory?.ItemSlots == null)
-                                    {
-                                        throw new InvalidOperationException(
-                                            $"Inventory slots were not initialized for custom NPC '{baseData.ID}'.");
-                                    }
-
-                                    itemSet.LoadTo(inventory.ItemSlots);
-                                });
+                            customNpc.RestoreSavedInventory(itemSet);
                         }
                         else
                         {
