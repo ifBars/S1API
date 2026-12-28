@@ -72,6 +72,7 @@ namespace S1API.Internal.Lifecycle
                             TryRun(
                                 npc.CleanupRuntimeHooks,
                                 "Failed to remove NPC runtime hooks during scene cleanup");
+                            npc.NotifyDestroyed();
 
                             if (npc.gameObject != null)
                                 TryRun(() => UnityEngine.Object.Destroy(npc.gameObject));
@@ -81,7 +82,7 @@ namespace S1API.Internal.Lifecycle
                     NPC.FinalizedCustomNpcTypes.Clear();
                     NPCPatches.CustomNpcsReady = false; // Reset flag for next scene load
                     
-                    QuestManager.Quests.Clear();
+                    QuestManager.DestroyAll();
                     global::S1API.Map.Building.All.Clear();
                     DeliveryLocation.All.Clear();
                     Seat.Clear();
