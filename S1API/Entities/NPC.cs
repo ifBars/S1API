@@ -639,12 +639,20 @@ namespace S1API.Entities
 
         private static void NormalizeBaseEmployeeNavigation(GameObject prefabRoot, NpcRootRole rootRole)
         {
-            if (prefabRoot == null || rootRole != NpcRootRole.Plain)
+            if (prefabRoot == null)
                 return;
 
             var movement = prefabRoot.GetComponent<S1NPCs.NPCMovement>()
                            ?? prefabRoot.GetComponentInChildren<S1NPCs.NPCMovement>(true);
             UnityEngine.AI.NavMeshAgent agent = EnsureRootNavMeshAgent(prefabRoot);
+
+            // With the employee prefab's agent type, custom dealers find no path in parts of the map.
+            if (movement != null)
+                movement.SetAgentType(S1NPCs.NPCMovement.EAgentType.Humanoid);
+
+            if (rootRole != NpcRootRole.Plain)
+                return;
+
             int propertyInteriorArea = UnityEngine.AI.NavMesh.GetAreaFromName(PropertyInteriorNavMeshAreaName);
             int ladderArea = UnityEngine.AI.NavMesh.GetAreaFromName(LadderNavMeshAreaName);
             agent.areaMask = IncludeNavMeshArea(
@@ -654,7 +662,6 @@ namespace S1API.Entities
 
             if (movement != null)
             {
-                movement.SetAgentType(S1NPCs.NPCMovement.EAgentType.Humanoid);
                 SetGameMember(
                     movement,
                     "_defaultObstacleAvoidanceType",
@@ -767,7 +774,10 @@ namespace S1API.Entities
                     controller.DialogueEnabled = source.DialogueEnabled;
                     controller.UseDialogueBehaviour = source.UseDialogueBehaviour;
                     controller.Choices = source.Choices;
-                    controller.GreetingOverrides = source.GreetingOverrides;
+                    // An employee's greeting ("Hello boss.") would otherwise be used before the dealer is hired.
+                    controller.GreetingOverrides = CrossType.Is<S1Dialogue.DialogueController_Employee>(source, out _)
+                        ? new List<S1Dialogue.DialogueController.GreetingOverride>()
+                        : source.GreetingOverrides;
                     controller.OverrideContainer = source.OverrideContainer;
                     RemoveComponentImmediate(source);
                 }

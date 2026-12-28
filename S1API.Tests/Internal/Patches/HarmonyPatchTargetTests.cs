@@ -20,6 +20,9 @@ public sealed class HarmonyPatchTargetTests
     [Theory]
     [InlineData("LoadManager", "QueueLoadRequest")]
     [InlineData("PlayerHealth", "TakeDamage")]
+#if IL2CPPMELON
+    [InlineData("NPC", "Awake")]
+#endif
     public void MethodsInlinedOnIl2CppAreNotPatched(string typeName, string methodName)
     {
         Assert.Empty(FindPatches(info => info.declaringType?.Name == typeName && info.methodName == methodName));
