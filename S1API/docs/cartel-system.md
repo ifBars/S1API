@@ -243,13 +243,13 @@ public class CartelReactiveNPC : NPC
         {
             case CartelStatus.Hostile:
                 // Make NPC aggressive or fearful
-                Aggressiveness = 5f;
+                Aggressiveness = 0.5f;
                 SendTextMessage("Things are getting dangerous with the cartel...");
                 break;
 
             case CartelStatus.Truced:
                 // Make NPC calm
-                Aggressiveness = 1f;
+                Aggressiveness = 0.1f;
                 SendTextMessage("Finally, some peace with the cartel.");
                 break;
 

@@ -37,7 +37,7 @@ public sealed class MyCustomNPC : NPC
         
         // Set up initial state
         Region = Region.Northtown;
-        Aggressiveness = 5f;
+        Aggressiveness = 0.5f;
     }
     
     protected override void OnLoaded()
@@ -110,7 +110,7 @@ bool isInVehicle = IsInVehicle;
 ```csharp
 // Aggression level
 float aggressiveness = Aggressiveness;
-Aggressiveness = 3f; // Set aggression (0-10)
+Aggressiveness = 0.3f; // Set aggression (0-1)
 
 // Region association
 Region region = Region;
@@ -322,7 +322,7 @@ protected override void OnCreated()
     
     // Set basic properties
     Region = Region.Northtown;
-    Aggressiveness = 3f;
+    Aggressiveness = 0.3f;
     
     // Set up messaging
     SendTextMessage("Hello! I'm here to help.");
@@ -349,17 +349,17 @@ protected override void OnCreated()
     // TimeManager is in S1API.GameTime and its times are 24-hour HHMM values.
     if (TimeManager.CurrentTime >= 1800) { // Evening
         SendTextMessage("Good evening! How can I help?");
-        Aggressiveness = 2f; // Less aggressive in evening
+        Aggressiveness = 0.2f; // Less aggressive in evening
     } else { // Daytime
         SendTextMessage("Good day! What do you need?");
-        Aggressiveness = 4f; // More aggressive during day
+        Aggressiveness = 0.4f; // More aggressive during day
     }
     
     // React to being attacked
     OnAttackedByPlayer += player => {
         if (CurrentHealth < MaxHealth / 2f) {
             SendTextMessage("I'm not feeling well...");
-            Aggressiveness = 1f; // Less aggressive when injured
+            Aggressiveness = 0.1f; // Less aggressive when injured
         }
     };
 }
@@ -490,7 +490,7 @@ protected override void OnCreated()
     {
         // Runtime setup
         Region = Region.Northtown;
-        Aggressiveness = 3f;
+        Aggressiveness = 0.3f;
         
         // Set up events
         Customer.OnDealCompleted += () => {

@@ -2976,12 +2976,17 @@ namespace S1API.Entities
         }
         
         /// <summary>
-        /// How aggressive this NPC is towards others.
+        /// How aggressive this NPC is towards others, from 0 to 1. Higher values make it more likely to fight back than flee.
         /// </summary>
         public float Aggressiveness
         {
             get => S1NPC.Aggression;
-            set => SetNpcMember("Aggression", value);
+            set
+            {
+                // Game 0.4.8 made Aggression read-only: it comes from a stack whose base value is set here.
+                NPCDataAccess.ApplyDefaultAggression(S1NPC, value);
+                S1NPC.AggressionController?.SetDefaultValue(value);
+            }
         }
 
         /// <summary>

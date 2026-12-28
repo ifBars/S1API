@@ -180,6 +180,16 @@ namespace S1API.Internal.Entities
             });
         }
 
+        /// <summary>
+        /// Stores the default aggression, which the NPC's native Awake copies into its live aggression value.
+        /// </summary>
+        internal static bool ApplyDefaultAggression(S1NPCs.NPC npc, float value) =>
+            ApplyToData(npc, data =>
+            {
+                if (data.Behaviour != null)
+                    data.Behaviour.DefaultAggression = value;
+            });
+
         internal static Sprite? GetIcon(S1NPCs.NPC npc) =>
             GetCurrentData(npc)?.Appearance?.Mugshot;
 
