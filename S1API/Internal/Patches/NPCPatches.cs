@@ -2678,10 +2678,24 @@ namespace S1API.Internal.Patches
                     return false; // Skip original
                 }
                 
+                // Each part is restored on its own: one that throws must not drop the others, because the next
+                // save would then overwrite them with the empty state.
+                void ReportFailure(string part, Exception ex) =>
+                    Logger.Warning($"[NPCPatches] Dealer '{dealerId}': restoring the saved {part} failed: {ex}");
+
                 if (dealerData.Recruited)
-                    __instance.SetIsRecruited(null);
-                
-                RestoreDealerCash(__instance, dealerData.Cash, dealerId);
+                {
+                    DealerLoadRestorePolicy.TryRestorePart("recruited state", () =>
+                    {
+                        if (isCustomNPC)
+                            apiNpc!.RestoreDealerRecruited(__instance);
+                        else
+                            __instance.SetIsRecruited(null);
+                    }, ReportFailure);
+                }
+
+                DealerLoadRestorePolicy.TryRestorePart(
+                    "cash", () => RestoreDealerCash(__instance, dealerData.Cash, dealerId), ReportFailure);
 
                 // Assign customers - use a coroutine to ensure all NPCs are loaded first
                 if (dealerData.AssignedCustomerIDs != null && dealerData.AssignedCustomerIDs.Length > 0)
@@ -2689,114 +2703,19 @@ namespace S1API.Internal.Patches
                     MelonCoroutines.Start(DelayedCustomerAssignment(__instance, dealerData.AssignedCustomerIDs));
                 }
 
-                // Restore contracts
-                if (dealerData.ActiveContractGUIDs != null)
-                {
-                    for (int j = 0; j < dealerData.ActiveContractGUIDs.Length; j++)
-                    {
-#if MONOMELON
-                        if (!GUIDManager.IsGUIDValid(dealerData.ActiveContractGUIDs[j]))
-#else
-                        if (!Il2Cpp.GUIDManager.IsGUIDValid(dealerData.ActiveContractGUIDs[j]))
-#endif
-                        {
-                            Logger.Warning($"Invalid contract GUID: {dealerData.ActiveContractGUIDs[j]}");
-                            continue;
-                        }
-#if MONOMELON
-                        var contract = GUIDManager.GetObject<S1Quests.Contract>(new Guid(dealerData.ActiveContractGUIDs[j]));
-#else
-                        var contract = Il2Cpp.GUIDManager.GetObject<S1Quests.Contract>(new Il2CppSystem.Guid(dealerData.ActiveContractGUIDs[j]));
-#endif
-                        
-                        if (contract != null)
-                        {
-                            Type dealerType = typeof(S1Economy.Dealer);
-                            MethodInfo? addContractMethod = dealerType.GetMethod("AddContract",  BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                            if (addContractMethod != null)
-                                addContractMethod.Invoke(__instance, [contract]);
-                        }
-                    }
-                }
+                DealerLoadRestorePolicy.TryRestorePart(
+                    "contracts", () => RestoreDealerContracts(__instance, dealerData), ReportFailure);
 
                 if (dealerData.HasBeenRecommended)
-                    __instance.MarkAsRecommended();
+                    DealerLoadRestorePolicy.TryRestorePart(
+                        "recommended state", () => __instance.MarkAsRecommended(), ReportFailure);
 
-                // overflow items loading - ensure slots exist first
                 if (dealerData.OverflowItems != null)
                 {
-                    try
-                    {
-                        EnsureDealerOverflowSlots(__instance);
-                        
-                        var overflowSlotsObj = Utils.ReflectionUtils.TryGetFieldOrProperty(__instance, "overflowSlots");
-                        
-                        if (overflowSlotsObj != null)
-                        {
-                            // Get the array length/count
-                            var countProp = overflowSlotsObj.GetType().GetProperty("Length") ?? 
-                                           overflowSlotsObj.GetType().GetProperty("Count");
-                            int slotCount = countProp?.GetValue(overflowSlotsObj) is int countValue
-                                ? countValue
-                                : 0;
-                            
-                            if (slotCount > 0)
-                            {
-                                // Convert to ItemSlot array for LoadTo
-                                var slotsArray = new S1Items.ItemSlot[slotCount];
-#if IL2CPPMELON
-                                // For IL2CPP, cast to Il2CppReferenceArray and use direct indexing
-                                var il2cppArray = overflowSlotsObj as Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<S1Items.ItemSlot>;
-                                if (il2cppArray != null)
-                                {
-                                    for (int i = 0; i < slotCount && i < il2cppArray.Length; i++)
-                                    {
-                                        var slot = il2cppArray[i];
-                                        if (slot == null)
-                                        {
-                                            // Create a new slot if null
-                                            slot = new S1Items.ItemSlot();
-                                            slot.SetSlotOwner(__instance.Cast<S1Items.IItemSlotOwner>());
-                                            // Note: Can't directly set array elements in IL2CPP arrays via reflection
-                                            // The slot will be created but may not persist in the array
-                                        }
-                                        slotsArray[i] = slot;
-                                    }
-                                }
-#else
-                                // For Mono, cast to regular array and use direct indexing
-                                var monoArray = overflowSlotsObj as S1Items.ItemSlot[];
-                                if (monoArray != null)
-                                {
-                                    for (int i = 0; i < slotCount && i < monoArray.Length; i++)
-                                    {
-                                        var slot = monoArray[i];
-                                        if (slot == null)
-                                        {
-                                            // Create a new slot if null
-                                            slot = new S1Items.ItemSlot();
-                                            slot.SetSlotOwner(__instance);
-                                            monoArray[i] = slot; // Can set directly in Mono arrays
-                                        }
-                                        slotsArray[i] = slot;
-                                    }
-                                }
-#endif
-
-                                if (dealerData.OverflowItems != null && slotsArray != null && slotsArray.Length > 0)
-                                {
-                                    dealerData.OverflowItems.LoadTo(slotsArray);
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warning($"Failed to load overflow items for dealer '{baseNpc?.ID ?? "unknown"}': {ex.Message}");
-                        Logger.Warning($"Stack trace: {ex.StackTrace}");
-                    }
+                    RestoreDealerOverflowItems(__instance, dealerData.OverflowItems, dealerId);
+                    if (isCustomNPC)
+                        apiNpc!.KeepDealerOverflowForNativeAwake(dealerData.OverflowItems);
                 }
-
             }
             catch (Exception ex)
             {
@@ -3029,6 +2948,116 @@ namespace S1API.Internal.Patches
             }
 
             return false; // Skip original method
+        }
+
+        /// <summary>
+        /// Loads saved overflow items into the dealer's overflow slots, creating the slots when they are missing.
+        /// </summary>
+        internal static void RestoreDealerOverflowItems(S1Economy.Dealer dealer, S1Datas.ItemSet overflowItems, string dealerId)
+        {
+            try
+            {
+                EnsureDealerOverflowSlots(dealer);
+                
+                var overflowSlotsObj = Utils.ReflectionUtils.TryGetFieldOrProperty(dealer, "overflowSlots");
+                
+                if (overflowSlotsObj != null)
+                {
+                    // Get the array length/count
+                    var countProp = overflowSlotsObj.GetType().GetProperty("Length") ?? 
+                                   overflowSlotsObj.GetType().GetProperty("Count");
+                    int slotCount = countProp?.GetValue(overflowSlotsObj) is int countValue
+                        ? countValue
+                        : 0;
+                    
+                    if (slotCount > 0)
+                    {
+                        // Convert to ItemSlot array for LoadTo
+                        var slotsArray = new S1Items.ItemSlot[slotCount];
+#if IL2CPPMELON
+                        // For IL2CPP, cast to Il2CppReferenceArray and use direct indexing
+                        var il2cppArray = overflowSlotsObj as Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<S1Items.ItemSlot>;
+                        if (il2cppArray != null)
+                        {
+                            for (int i = 0; i < slotCount && i < il2cppArray.Length; i++)
+                            {
+                                var slot = il2cppArray[i];
+                                if (slot == null)
+                                {
+                                    // Create a new slot if null
+                                    slot = new S1Items.ItemSlot();
+                                    slot.SetSlotOwner(dealer.Cast<S1Items.IItemSlotOwner>());
+                                    // Note: Can't directly set array elements in IL2CPP arrays via reflection
+                                    // The slot will be created but may not persist in the array
+                                }
+                                slotsArray[i] = slot;
+                            }
+                        }
+#else
+                        // For Mono, cast to regular array and use direct indexing
+                        var monoArray = overflowSlotsObj as S1Items.ItemSlot[];
+                        if (monoArray != null)
+                        {
+                            for (int i = 0; i < slotCount && i < monoArray.Length; i++)
+                            {
+                                var slot = monoArray[i];
+                                if (slot == null)
+                                {
+                                    // Create a new slot if null
+                                    slot = new S1Items.ItemSlot();
+                                    slot.SetSlotOwner(dealer);
+                                    monoArray[i] = slot; // Can set directly in Mono arrays
+                                }
+                                slotsArray[i] = slot;
+                            }
+                        }
+#endif
+
+                        if (overflowItems != null && slotsArray != null && slotsArray.Length > 0)
+                        {
+                            overflowItems.LoadTo(slotsArray);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"Failed to load overflow items for dealer '{dealerId}': {ex.Message}");
+                Logger.Warning($"Stack trace: {ex.StackTrace}");
+            }
+        }
+
+        private static void RestoreDealerContracts(S1Economy.Dealer dealer, S1Datas.DealerData dealerData)
+        {
+            var contractGuids = dealerData.ActiveContractGUIDs;
+            if (contractGuids != null)
+            {
+                for (int j = 0; j < contractGuids.Length; j++)
+                {
+#if MONOMELON
+                    if (!GUIDManager.IsGUIDValid(contractGuids[j]))
+#else
+                    if (!Il2Cpp.GUIDManager.IsGUIDValid(contractGuids[j]))
+#endif
+                    {
+                        Logger.Warning($"Invalid contract GUID: {contractGuids[j]}");
+                        continue;
+                    }
+#if MONOMELON
+                    var contract = GUIDManager.GetObject<S1Quests.Contract>(new Guid(contractGuids[j]));
+#else
+                    var contract = Il2Cpp.GUIDManager.GetObject<S1Quests.Contract>(new Il2CppSystem.Guid(contractGuids[j]));
+#endif
+                    
+                    if (contract != null)
+                    {
+                        Type dealerType = typeof(S1Economy.Dealer);
+                        MethodInfo? addContractMethod = dealerType.GetMethod("AddContract",  BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                        if (addContractMethod != null)
+                            addContractMethod.Invoke(dealer, [contract]);
+                    }
+                }
+            }
         }
 
         /// <summary>
