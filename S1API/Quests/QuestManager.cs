@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Reflection;
+using S1API.Logging;
 using S1API.Quests.Identifiers;
 
 #if (IL2CPPMELON)
@@ -22,9 +23,19 @@ namespace S1API.Quests
         internal static readonly System.Collections.Generic.List<Quest> Quests = new System.Collections.Generic.List<Quest>();
 
         /// <summary>
+        /// INTERNAL: Every quest created in this scene, including ended ones, that has not been told it was destroyed.
+        /// </summary>
+        private static readonly System.Collections.Generic.List<Quest> AwaitingDestroy = new System.Collections.Generic.List<Quest>();
+
+        private static readonly Log Logger = new Log("QuestManager");
+
+        /// <summary>
         /// Creates a new quest for the player to complete from your custom quest class.
         /// </summary>
-        /// <param name="guid">The unique identifier for this quest. By default, assigned a random GUID.</param>
+        /// <param name="guid">
+        /// The unique identifier for this quest, as a GUID string. A random GUID is assigned by default, and when the
+        /// value is not a valid GUID or another active quest already uses it.
+        /// </param>
         /// <typeparam name="T">Your custom quest class that derived from <see cref="Quest"/>.</typeparam>
         /// <returns>The instance of your quest.</returns>
         public static Quest CreateQuest<T>(string? guid = null) where T : Quest =>
@@ -34,16 +45,54 @@ namespace S1API.Quests
         /// Creates a new quest for the player to complete from your custom quest class.
         /// </summary>
         /// <param name="questType">Your custom quest class that derived from <see cref="Quest"/>.</param>
-        /// <param name="guid">The unique identifier for this quest. By default, assigned a random GUID.</param>
-        /// <returns></returns>
+        /// <param name="guid">
+        /// The unique identifier for this quest, as a GUID string. A random GUID is assigned by default, and when the
+        /// value is not a valid GUID or another active quest already uses it.
+        /// </param>
+        /// <returns>The instance of your quest.</returns>
         public static Quest CreateQuest(Type questType, string? guid = null)
         {
             Quest? quest = (Quest)Activator.CreateInstance(questType)!;
             if (quest == null)
                 throw new Exception($"Unable to create quest instance of {questType.FullName}!");
 
+            if (!string.IsNullOrEmpty(guid))
+            {
+                string? resolved = ResolveGuid(guid, Quests.Select(x => x.S1Quest.StaticGUID));
+                if (resolved != null)
+                    quest.S1Quest.StaticGUID = resolved;
+                else
+                    Logger.Warning($"Quest '{questType.FullName}' gets a random GUID: '{guid}' is not a valid GUID or another active quest uses it.");
+            }
+
             Quests.Add(quest);
+            AwaitingDestroy.Add(quest);
             return quest;
+        }
+
+        /// <summary>
+        /// INTERNAL: The GUID in the format the game uses, or null when it is invalid or already in use.
+        /// </summary>
+        internal static string? ResolveGuid(string guid, System.Collections.Generic.IEnumerable<string?> inUse)
+        {
+            if (!Guid.TryParse(guid, out Guid parsed) || parsed == Guid.Empty)
+                return null;
+
+            string normalized = parsed.ToString();
+            return inUse.Contains(normalized, StringComparer.OrdinalIgnoreCase) ? null : normalized;
+        }
+
+        /// <summary>
+        /// INTERNAL: Forgets all quests when their scene goes away, after telling each one it was destroyed. Ended quests
+        /// are told here too, because the game ends a quest before it raises its completion events.
+        /// </summary>
+        internal static void DestroyAll()
+        {
+            foreach (Quest quest in AwaitingDestroy.ToArray())
+                quest.NotifyDestroyed();
+
+            AwaitingDestroy.Clear();
+            Quests.Clear();
         }
 
         /// <summary>
@@ -53,7 +102,8 @@ namespace S1API.Quests
         /// <returns>The quest instance</returns>
         public static Quest? GetQuestByGuid(string guid)
         {
-            return Quests.FirstOrDefault(x => x.S1Quest.StaticGUID == guid);
+            string wanted = Guid.TryParse(guid, out Guid parsed) ? parsed.ToString() : guid;
+            return Quests.FirstOrDefault(x => string.Equals(x.S1Quest.StaticGUID, wanted, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>

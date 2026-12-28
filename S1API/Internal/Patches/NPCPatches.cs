@@ -1933,6 +1933,7 @@ namespace S1API.Internal.Patches
                 {
                     npc.CleanupRuntimeHooks();
                     NPC.All.Remove(npc);
+                    npc.NotifyDestroyed();
                     break;
                 }
             }

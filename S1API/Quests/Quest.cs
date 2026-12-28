@@ -167,6 +167,7 @@ namespace S1API.Quests
 
         internal readonly S1Quests.Quest S1Quest;
         private readonly GameObject _gameObject;
+        private bool _failRaised;
 
         /// <summary>
         /// Gets the game's quest object that this quest drives.
@@ -391,9 +392,10 @@ namespace S1API.Quests
         /// <param name="questState">The state it ended in.</param>
         internal void OnQuestEnded(S1Quests.EQuestState questState)
         {
-            // Fire OnFail event if quest failed
-            if (questState == S1Quests.EQuestState.Failed)
+            // Game Quest.Fail ends the quest, then ends it again when its own network message arrives.
+            if (questState == S1Quests.EQuestState.Failed && !_failRaised)
             {
+                _failRaised = true;
                 OnFail?.Invoke();
             }
             
@@ -477,7 +479,11 @@ namespace S1API.Quests
         /// starts locally and is not sent to other players, since it has no network GUID yet. The same applies to
         /// <see cref="Cancel"/>, <see cref="Expire"/>, <see cref="Fail"/> and <see cref="Complete"/>.
         /// </remarks>
-        public void Begin() => S1Quest?.Begin(HasNetworkGuid(S1Quest));
+        public void Begin()
+        {
+            _failRaised = false;
+            S1Quest?.Begin(HasNetworkGuid(S1Quest));
+        }
 
         /// <summary>
         /// Cancels the quest for the save file.

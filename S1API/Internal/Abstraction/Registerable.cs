@@ -41,6 +41,21 @@
             OnDestroyed();
         
         /// <summary>
+        /// INTERNAL: Runs <see cref="DestroyInternal"/> without letting a failing mod override interrupt the caller's cleanup.
+        /// </summary>
+        internal void NotifyDestroyed()
+        {
+            try
+            {
+                DestroyInternal();
+            }
+            catch (System.Exception ex)
+            {
+                MelonLoader.MelonLogger.Error($"[S1API] {GetType().FullName}.OnDestroyed failed: {ex}");
+            }
+        }
+
+        /// <summary>
         /// Called after the instance has been created/registered.
         /// Override to perform setup that depends on registration.
         /// </summary>
