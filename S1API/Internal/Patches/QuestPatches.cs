@@ -47,6 +47,11 @@ namespace S1API.Internal.Patches
             = new System.Collections.Generic.Dictionary<string, S1Datas.QuestData>();
 
         /// <summary>
+        /// INTERNAL: Drops quest data no quest picked up, so it cannot reach a quest in the next save.
+        /// </summary>
+        internal static void ResetState() => PendingQuestDataByGuid.Clear();
+
+        /// <summary>
         /// Executes additional logic after quests are saved by the SaveManager.
         /// Ensures that directories for modded quests are properly created and that
         /// only non-vanilla modded quests are saved into the specified folder.

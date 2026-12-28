@@ -90,7 +90,12 @@ namespace S1API.Quests
         /// this keeps the 0.4.7 name (<c>Quest_</c> plus the first six GUID characters) so existing saves resolve.
         /// </summary>
         internal static string GetSaveFolderName(S1Quests.Quest quest) =>
-            "Quest_" + quest.GUID.ToString().Substring(0, 6);
+            "Quest_" + quest.GUID.ToString().Substring(0, SaveFolderGuidLength);
+
+        /// <summary>
+        /// INTERNAL: How many GUID characters tell quests apart in a save. Active quests must differ in them.
+        /// </summary>
+        internal const int SaveFolderGuidLength = 6;
 
         /// <summary>
         /// INTERNAL: Creates empty localized title and description holders on <see cref="S1Quest"/> where missing.
@@ -392,16 +397,25 @@ namespace S1API.Quests
         /// <param name="questState">The state it ended in.</param>
         internal void OnQuestEnded(S1Quests.EQuestState questState)
         {
-            // Game Quest.Fail ends the quest, then ends it again when its own network message arrives.
-            if (questState == S1Quests.EQuestState.Failed && !_failRaised)
-            {
-                _failRaised = true;
-                OnFail?.Invoke();
-            }
+            if (questState == S1Quests.EQuestState.Failed)
+                RaiseFailOnce();
             
             // Cleanup our quest in the API manager as well as game quests list
             S1Quests.Quest.Quests.Remove(S1Quest);
             QuestManager.Quests.Remove(this);
+        }
+
+        /// <summary>
+        /// INTERNAL: Raises <see cref="OnFail"/> once per <see cref="Begin"/>. Game Quest.Fail ends the quest, then ends
+        /// it again when its own network message arrives.
+        /// </summary>
+        internal void RaiseFailOnce()
+        {
+            if (_failRaised)
+                return;
+
+            _failRaised = true;
+            OnFail?.Invoke();
         }
 
         /// <summary>

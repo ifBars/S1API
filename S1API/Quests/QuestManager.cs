@@ -34,7 +34,8 @@ namespace S1API.Quests
         /// </summary>
         /// <param name="guid">
         /// The unique identifier for this quest, as a GUID string. A random GUID is assigned by default, and when the
-        /// value is not a valid GUID or another active quest already uses it.
+        /// value is not a valid GUID or its first six characters match those of another active quest, because saves tell
+        /// quests apart by them.
         /// </param>
         /// <typeparam name="T">Your custom quest class that derived from <see cref="Quest"/>.</typeparam>
         /// <returns>The instance of your quest.</returns>
@@ -47,7 +48,8 @@ namespace S1API.Quests
         /// <param name="questType">Your custom quest class that derived from <see cref="Quest"/>.</param>
         /// <param name="guid">
         /// The unique identifier for this quest, as a GUID string. A random GUID is assigned by default, and when the
-        /// value is not a valid GUID or another active quest already uses it.
+        /// value is not a valid GUID or its first six characters match those of another active quest, because saves tell
+        /// quests apart by them.
         /// </param>
         /// <returns>The instance of your quest.</returns>
         public static Quest CreateQuest(Type questType, string? guid = null)
@@ -62,7 +64,7 @@ namespace S1API.Quests
                 if (resolved != null)
                     quest.S1Quest.StaticGUID = resolved;
                 else
-                    Logger.Warning($"Quest '{questType.FullName}' gets a random GUID: '{guid}' is not a valid GUID or another active quest uses it.");
+                    Logger.Warning($"Quest '{questType.FullName}' gets a random GUID: '{guid}' is not a valid GUID, or its first {Quest.SaveFolderGuidLength} characters match another active quest's.");
             }
 
             Quests.Add(quest);
@@ -71,7 +73,8 @@ namespace S1API.Quests
         }
 
         /// <summary>
-        /// INTERNAL: The GUID in the format the game uses, or null when it is invalid or already in use.
+        /// INTERNAL: The GUID in the format the game uses, or null when it is invalid or would share a save folder with
+        /// one in use.
         /// </summary>
         internal static string? ResolveGuid(string guid, System.Collections.Generic.IEnumerable<string?> inUse)
         {
@@ -79,7 +82,10 @@ namespace S1API.Quests
                 return null;
 
             string normalized = parsed.ToString();
-            return inUse.Contains(normalized, StringComparer.OrdinalIgnoreCase) ? null : normalized;
+            string savedPart = normalized.Substring(0, Quest.SaveFolderGuidLength);
+            return inUse.Any(other => other != null && other.StartsWith(savedPart, StringComparison.OrdinalIgnoreCase))
+                ? null
+                : normalized;
         }
 
         /// <summary>
@@ -88,11 +94,29 @@ namespace S1API.Quests
         /// </summary>
         internal static void DestroyAll()
         {
-            foreach (Quest quest in AwaitingDestroy.ToArray())
-                quest.NotifyDestroyed();
+            if (!DrainAll(AwaitingDestroy, quest => quest.NotifyDestroyed()))
+                Logger.Warning("A quest keeps creating quests in OnDestroyed; the last ones were dropped without being told.");
 
-            AwaitingDestroy.Clear();
             Quests.Clear();
+        }
+
+        /// <summary>
+        /// INTERNAL: Empties a list through a callback that may add to it again.
+        /// </summary>
+        /// <returns>False when the callback still added items after several rounds; those are dropped.</returns>
+        internal static bool DrainAll<T>(System.Collections.Generic.List<T> pending, Action<T> notify)
+        {
+            for (int round = 0; round < 5 && pending.Count > 0; round++)
+            {
+                T[] batch = pending.ToArray();
+                pending.Clear();
+                foreach (T item in batch)
+                    notify(item);
+            }
+
+            bool drained = pending.Count == 0;
+            pending.Clear();
+            return drained;
         }
 
         /// <summary>

@@ -27,4 +27,12 @@ public sealed class QuestGuidTests
     {
         Assert.Null(QuestManager.ResolveGuid(Id, new[] { Id.ToUpperInvariant() }));
     }
+
+    [Theory]
+    [InlineData("0f2b7aff-0000-4000-8000-000000000001", null)]
+    [InlineData("0f2b7bff-0000-4000-8000-000000000001", Id)]
+    public void GuidThatWouldShareASaveFolderIsRejected(string active, string? expected)
+    {
+        Assert.Equal(expected, QuestManager.ResolveGuid(Id, new[] { active }));
+    }
 }

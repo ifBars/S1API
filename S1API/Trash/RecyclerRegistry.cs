@@ -136,7 +136,16 @@ namespace S1API.Trash
         internal static void ClearSceneState()
         {
             foreach (Recycler recycler in Recyclers.Values)
-                recycler.Cleanup();
+            {
+                try
+                {
+                    recycler.Cleanup();
+                }
+                catch (Exception exception)
+                {
+                    Logger.Warning($"Could not release a recycler's listeners: {exception.Message}");
+                }
+            }
 
             Recyclers.Clear();
         }
