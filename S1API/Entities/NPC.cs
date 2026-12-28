@@ -30,6 +30,7 @@ using S1Registry = Il2CppScheduleOne.Registry;
 using S1Money = Il2CppScheduleOne.Money;
 using ConversationCategoryList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Messaging.EConversationCategory>;
 using S1MessageConversationData = Il2CppScheduleOne.Persistence.Datas.MSGConversationData;
+using S1ItemSet = Il2CppScheduleOne.Persistence.Datas.ItemSet;
 #elif MONOMELON
 using NativeVehicleLifecycleAction = System.Action<ScheduleOne.Vehicles.LandVehicle>;
 using S1DevUtilities = ScheduleOne.DevUtilities;
@@ -61,6 +62,7 @@ using S1Registry = ScheduleOne.Registry;
 using S1Money = ScheduleOne.Money;
 using ConversationCategoryList = System.Collections.Generic.List<ScheduleOne.Messaging.EConversationCategory>;
 using S1MessageConversationData = ScheduleOne.Persistence.Datas.MSGConversationData;
+using S1ItemSet = ScheduleOne.Persistence.Datas.ItemSet;
 #endif
 
 #if IL2CPPMELON
@@ -4586,6 +4588,8 @@ namespace S1API.Entities
         private NPCMessaging? _messaging;
         private S1MessageConversationData? _conversationBeforeNetworkSpawn;
         private S1MessageConversationData? _savedConversationAwaitingNativeAwake;
+        private bool _dealerRecruitAwaitingNativeAwake;
+        private S1ItemSet? _dealerOverflowAwaitingNativeAwake;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
             _noticedDrugDealingRegistrations;
         private ManagedEventRegistrationTracker<AwarenessEventRegistration<S1PlayerScripts.Player>>?
@@ -4699,6 +4703,81 @@ namespace S1API.Entities
             }
 
             S1NPC.MSGConversation.Load(data);
+        }
+
+        /// <summary>
+        /// Recruits a saved dealer now, or keeps that for <see cref="FinalizeNetworkSpawn"/> while native
+        /// <c>Awake</c> has not yet given the NPC the dialogue handler the native call reads its greeting from.
+        /// </summary>
+        internal void RestoreDealerRecruited(S1Economy.Dealer dealer)
+        {
+            if (!DealerLoadRestorePolicy.MustWaitForNativeAwake(hasDialogueHandler: S1NPC.DialogueHandler != null))
+            {
+                _dealerRecruitAwaitingNativeAwake = false;
+                dealer.SetIsRecruited(null);
+                return;
+            }
+
+            // The flag alone keeps the dealer recruited for readers and for a save made before the spawn.
+            _dealerRecruitAwaitingNativeAwake = true;
+            SetDealerRecruitedFlag(dealer, true);
+        }
+
+        /// <summary>
+        /// Keeps saved overflow items for <see cref="FinalizeNetworkSpawn"/>: native <c>Dealer.Awake</c> replaces the
+        /// overflow slots, so items loaded before it are gone afterwards.
+        /// </summary>
+        internal void KeepDealerOverflowForNativeAwake(S1ItemSet overflowItems)
+        {
+            _dealerOverflowAwaitingNativeAwake =
+                DealerLoadRestorePolicy.MustWaitForNativeAwake(hasDialogueHandler: S1NPC.DialogueHandler != null)
+                    ? overflowItems
+                    : null;
+        }
+
+        private void RestoreDealerOverflowAfterSpawn()
+        {
+            var overflowItems = _dealerOverflowAwaitingNativeAwake;
+            _dealerOverflowAwaitingNativeAwake = null;
+            if (overflowItems == null)
+                return;
+
+            var dealer = gameObject.GetComponent<S1Economy.Dealer>();
+            if (dealer == null)
+            {
+                Logger.Warning($"[NPC] Could not restore the overflow items of '{GetSafeNpcId()}' after spawn: the Dealer component is missing.");
+                return;
+            }
+
+            Internal.Patches.NPCPatches.RestoreDealerOverflowItems(dealer, overflowItems, GetSafeNpcId());
+        }
+
+        private void RecruitDealerAfterSpawn()
+        {
+            if (!_dealerRecruitAwaitingNativeAwake)
+                return;
+
+            _dealerRecruitAwaitingNativeAwake = false;
+            try
+            {
+                var dealer = gameObject.GetComponent<S1Economy.Dealer>();
+                if (dealer == null)
+                    throw new InvalidOperationException("the Dealer component is missing");
+
+                DealerLoadRestorePolicy.RecruitAfterNativeAwake(
+                    recruited => SetDealerRecruitedFlag(dealer, recruited),
+                    () => dealer.SetIsRecruited(null));
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning($"[NPC] Could not finish recruiting the saved dealer '{GetSafeNpcId()}' after spawn, so its dealer dialogue choices are missing: {ex}");
+            }
+        }
+
+        private static void SetDealerRecruitedFlag(S1Economy.Dealer dealer, bool recruited)
+        {
+            if (!ReflectionUtils.TrySetFieldOrProperty(dealer, "IsRecruited", recruited))
+                throw new InvalidOperationException("Dealer.IsRecruited could not be set");
         }
 
         internal void PreserveConversationBeforeNativeAwake()
@@ -4908,6 +4987,8 @@ namespace S1API.Entities
                 {
                     Logger.Warning($"[S1API] Failed to ensure Dealer on NPC: {ex.Message}");
                 }
+                RecruitDealerAfterSpawn();
+                RestoreDealerOverflowAfterSpawn();
 
                 try
                 {
