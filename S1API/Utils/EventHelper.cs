@@ -1,6 +1,11 @@
 using System;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
+#if IL2CPPMELON
+using NativeAction = Il2CppSystem.Action;
+#else
+using NativeAction = System.Action;
+#endif
 
 namespace S1API.Utils
 {
@@ -10,11 +15,11 @@ namespace S1API.Utils
     public static class EventHelper
     {
 #pragma warning disable CS0618
-        internal static void AddListener(Action listener, Action<Action> subscribe) =>
-            Internal.Abstraction.EventHelper.AddListener(listener, subscribe);
+        internal static void AddListener(Action listener, object owner, string eventName, Action<NativeAction> subscribe) =>
+            Internal.Abstraction.EventHelper.AddListener(listener, owner, eventName, subscribe);
 
-        internal static void RemoveListener(Action listener, Action<Action> unsubscribe) =>
-            Internal.Abstraction.EventHelper.RemoveListener(listener, unsubscribe);
+        internal static void RemoveListener(Action listener, object owner, string eventName, Action<NativeAction> unsubscribe) =>
+            Internal.Abstraction.EventHelper.RemoveListener(listener, owner, eventName, unsubscribe);
 
         /// <summary>
         /// Adds a listener to a Unity event in a Mono and IL2CPP compatible manner.

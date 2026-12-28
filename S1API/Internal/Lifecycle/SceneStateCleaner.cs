@@ -95,6 +95,9 @@ namespace S1API.Internal.Lifecycle
                     Compatibility.AvatarCompatibility.ResetRendering();
                     global::S1API.Rendering.IconFactory.ResetAccessoryIconState();
                     LoadingScreenPatches.ResetState();
+#pragma warning disable CS0618
+                    Abstraction.EventHelper.ForgetCollectedEvents();
+#pragma warning restore CS0618
                     DialogueInjector.ResetState();
                     DialogueChoiceListener.ResetState();
                     ContactsAppPatches.ResetState();
