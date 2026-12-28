@@ -64,9 +64,9 @@ namespace S1API.Internal.Lifecycle
                 Internal.Utils.SceneObjectIndexes.ResetAll();
                 if (afterUnload)
                 {
-                    for (int i = 0; i < NPC.All.Count; i++)
+                    // OnDestroyed overrides may change the list.
+                    foreach (NPC npc in NPC.All.ToArray())
                     {
-                        var npc = NPC.All[i];
                         if (npc != null)
                         {
                             TryRun(
@@ -83,6 +83,7 @@ namespace S1API.Internal.Lifecycle
                     NPCPatches.CustomNpcsReady = false; // Reset flag for next scene load
                     
                     QuestManager.DestroyAll();
+                    QuestPatches.ResetState();
                     global::S1API.Map.Building.All.Clear();
                     DeliveryLocation.All.Clear();
                     Seat.Clear();
