@@ -331,9 +331,7 @@ using S1API.Entities.Equippables;
 
 | Value | Item |
 |---|---|
-| `EquippablePath.Custom("Tools/SprayPaint/SprayPaint_Spray")` | Spray paint can |
-
-`EquippablePath.SprayPaint` points to an asset that isn't in the game ([issue #533](https://github.com/ifBars/S1API/issues/533)). Use the path above to hold a can. `EnsureGraffiti()` finds the can by itself.
+| `EquippablePath.SprayPaint` | Spray paint can |
 
 ### Custom paths
 

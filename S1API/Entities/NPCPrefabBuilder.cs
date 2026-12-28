@@ -910,7 +910,7 @@ namespace S1API.Entities
         /// </summary>
         /// <remarks>
         /// Adds GraffitiBehaviour and SprayPaint. If sprayPaintEquippablePath is null, tries: (1) Resources
-        /// "Weapons/SprayPaint/SprayPaint_AvatarEquippable", (2) runtime fallback: first SprayPaint in scene with
+        /// "Tools/SprayPaint/SprayPaint_Spray", (2) runtime fallback: first SprayPaint in scene with
         /// non-null _sprayPaintPrefab. Modders can pass a Resources path or bundle a spray paint equippable.
         /// </remarks>
         /// <param name="sprayPaintEquippablePath">Resources path. Null for default. Use <see cref="EquippablePath.SprayPaint"/>.</param>
@@ -926,7 +926,7 @@ namespace S1API.Entities
         {
             try
             {
-                var path = sprayPaintEquippablePath ?? "Weapons/SprayPaint/SprayPaint_AvatarEquippable";
+                var path = sprayPaintEquippablePath ?? EquippablePath.SprayPaint.ResourcePath;
                 var sprayPrefab = Resources.Load<GameObject>(path);
             S1AvatarFramework.Equipping.AvatarEquippable? sprayEquippable = null;
                 if (sprayPrefab != null)
