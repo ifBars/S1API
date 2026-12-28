@@ -171,7 +171,7 @@ namespace S1API.Entities.Schedule
             {
                 // Add a StayInBuilding action that starts slightly before the slot machine action
                 // This gives the NPC time to enter the building
-                int buildingStartTime = Mathf.Max(1, effectiveStartTime - 5); // Start 5 minutes earlier, minimum 1
+                int buildingStartTime = ClockArithmetic.Subtract(effectiveStartTime, 5);
                 var stayAction = schedule.AddActionInternal<S1NPCsSchedules.NPCEvent_StayInBuilding>(
                     buildingStartTime, 
                     string.IsNullOrEmpty(Name) ? "EnterBuildingForSlotMachine" : Name + "_EnterBuilding");
@@ -185,9 +185,7 @@ namespace S1API.Entities.Schedule
                         int durationMinutes = 60; // Default 1 hour
                         if (SessionMode == GamblingSessionMode.UntilTime || SessionMode == GamblingSessionMode.UntilTimeOrBroke)
                         {
-                            durationMinutes = EndTime > StartTime 
-                                ? EndTime - buildingStartTime 
-                                : (1440 - buildingStartTime) + EndTime; // Handle wrap-around
+                            durationMinutes = ClockArithmetic.MinutesBetween(buildingStartTime, EndTime);
                         }
                         else
                         {
