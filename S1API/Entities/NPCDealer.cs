@@ -613,8 +613,8 @@ namespace S1API.Entities
                                 var npc = npcProp.GetValue(customer) as S1NPCs.NPC;
                                 if (npc != null)
                                 {
-                                    // Find the S1API NPC wrapper for this base NPC
-                                    var apiNPC = NPC.All.FirstOrDefault(n => n.S1NPC == npc);
+                                    // Built-in NPCs only get a wrapper once something asks for them
+                                    var apiNPC = NPC.FromS1(npc) ?? NPC.Get(npc.ID);
                                     if (apiNPC != null)
                                         result.Add(apiNPC);
                                 }
@@ -627,8 +627,8 @@ namespace S1API.Entities
                 {
                     if (customer?.NPC != null)
                     {
-                        // Find the S1API NPC wrapper for this base NPC
-                        var apiNPC = NPC.All.FirstOrDefault(n => n.S1NPC == customer.NPC);
+                        // Built-in NPCs only get a wrapper once something asks for them
+                        var apiNPC = NPC.FromS1(customer.NPC) ?? NPC.Get(customer.NPC.ID);
                         if (apiNPC != null)
                             result.Add(apiNPC);
                     }
