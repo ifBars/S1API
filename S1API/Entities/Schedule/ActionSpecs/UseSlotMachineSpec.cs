@@ -130,8 +130,15 @@ namespace S1API.Entities.Schedule
         /// Capped below a day. The game turns the duration into a clock time, so a longer stay would end minutes after it
         /// began.
         /// </remarks>
-        internal static int GetBuildingStayMinutes(int sessionStart, int sessionEnd) =>
-            Math.Min(ClockArithmetic.MinutesBetween(sessionStart, sessionEnd) + BuildingEntryMinutes, 24 * 60 - 1);
+        internal static int GetBuildingStayMinutes(int sessionStart, int sessionEnd)
+        {
+            const int longestStay = 24 * 60 - 1;
+
+            // Equal times mean a whole day, as in the session window check.
+            return sessionStart == sessionEnd
+                ? longestStay
+                : Math.Min(ClockArithmetic.MinutesBetween(sessionStart, sessionEnd) + BuildingEntryMinutes, longestStay);
+        }
 
         void IScheduleActionSpec.ApplyTo(NPCSchedule schedule)
         {
