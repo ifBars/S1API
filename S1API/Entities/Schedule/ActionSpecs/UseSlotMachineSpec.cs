@@ -85,6 +85,7 @@ namespace S1API.Entities.Schedule
         /// <value>The end time as HHMM (0-2359). Default is 0.</value>
         /// <remarks>
         /// Used with <see cref="GamblingSessionMode.UntilTime"/> and <see cref="GamblingSessionMode.UntilTimeOrBroke"/>.
+        /// A time before the start time is on the next day. The same time as the start time means a whole day.
         /// </remarks>
         public int EndTime { get; set; }
         
@@ -124,21 +125,20 @@ namespace S1API.Entities.Schedule
         private const int BuildingEntryMinutes = 5;
 
         /// <summary>
+        /// INTERNAL: The length of a session with an end time. Equal times mean a whole day.
+        /// </summary>
+        internal static int GetSessionMinutes(int sessionStart, int sessionEnd) =>
+            sessionStart == sessionEnd ? 24 * 60 : ClockArithmetic.MinutesBetween(sessionStart, sessionEnd);
+
+        /// <summary>
         /// INTERNAL: How long the NPC stays in the building: the time to enter it, then the session.
         /// </summary>
         /// <remarks>
         /// Capped below a day. The game turns the duration into a clock time, so a longer stay would end minutes after it
         /// began.
         /// </remarks>
-        internal static int GetBuildingStayMinutes(int sessionStart, int sessionEnd)
-        {
-            const int longestStay = 24 * 60 - 1;
-
-            // Equal times mean a whole day, as in the session window check.
-            return sessionStart == sessionEnd
-                ? longestStay
-                : Math.Min(ClockArithmetic.MinutesBetween(sessionStart, sessionEnd) + BuildingEntryMinutes, longestStay);
-        }
+        internal static int GetBuildingStayMinutes(int sessionStart, int sessionEnd) =>
+            Math.Min(GetSessionMinutes(sessionStart, sessionEnd) + BuildingEntryMinutes, 24 * 60 - 1);
 
         void IScheduleActionSpec.ApplyTo(NPCSchedule schedule)
         {
@@ -327,6 +327,13 @@ namespace S1API.Entities.Schedule
                 }
             }
 
+            // Counted in total minutes, because the clock time starts over at midnight
+            int sessionEndMinute = timeManager == null
+                ? 0
+                : timeManager.GetTotalMinSum()
+                    - ClockArithmetic.MinutesBetween(startTime, timeManager.CurrentTime)
+                    + GetSessionMinutes(startTime, endTime);
+
             // Wait for NPC to arrive at the slot machine position
             // Check if NPC can pathfind to the location first
             if (npc != null && npc.gameObject != null && !npc.Movement.CanGetTo(targetPosition))
@@ -370,34 +377,12 @@ namespace S1API.Entities.Schedule
             // If NPC arrived (or we gave up waiting), start gambling
             if (npc != null && npc.gameObject != null)
             {
-                yield return GamblingSession(npc, targetPosition, bet, maxDistance, mode, spinCount, endTime, timeBetweenSpins);
+                yield return GamblingSession(npc, targetPosition, bet, maxDistance, mode, spinCount, sessionEndMinute, timeBetweenSpins);
             }
             else
             {
                 Logger.Error($"[{npc?.ID}] NPC is null when trying to start gambling session");
             }
-        }
-
-        private static System.Collections.IEnumerator GamblingSessionDelayed(
-            NPC npc, 
-            Vector3 position, 
-            int bet, 
-            float maxDistance,
-            GamblingSessionMode mode,
-            int spinCount,
-            int endTime,
-            float timeBetweenSpins,
-            int startTime)
-        {
-            // Wait until the start time is reached
-            var timeManager = S1DevUtilities.NetworkSingleton<S1GameTime.TimeManager>.Instance;
-            while (timeManager != null && timeManager.CurrentTime < startTime)
-            {
-                yield return new WaitForSeconds(1f);
-            }
-
-            // Start the gambling session
-            yield return GamblingSession(npc, position, bet, maxDistance, mode, spinCount, endTime, timeBetweenSpins);
         }
 
         private static System.Collections.IEnumerator GamblingSession(
@@ -407,7 +392,7 @@ namespace S1API.Entities.Schedule
             float maxDistance,
             GamblingSessionMode mode,
             int spinCount,
-            int endTime,
+            int sessionEndMinute,
             float timeBetweenSpins)
         {
             yield return new WaitForSeconds(1f);
@@ -455,18 +440,16 @@ namespace S1API.Entities.Schedule
                 }
 
                 float npcCash = SlotMachineHelper.GetNPCCash(npc);
-                int currentTime = timeManager != null ? timeManager.CurrentTime : -1;
+                bool beforeEnd = timeManager != null && timeManager.GetTotalMinSum() < sessionEndMinute;
                 
                 // Check session end conditions based on mode
                 bool shouldContinue = mode switch
                 {
                     GamblingSessionMode.SingleSpin => completedSpins < 1,
                     GamblingSessionMode.SpinCount => completedSpins < spinCount,
-                    GamblingSessionMode.UntilTime => timeManager != null && currentTime < endTime,
+                    GamblingSessionMode.UntilTime => beforeEnd,
                     GamblingSessionMode.UntilBroke => npcCash >= bet,
-                    GamblingSessionMode.UntilTimeOrBroke => 
-                        (timeManager != null && currentTime < endTime) && 
-                        npcCash >= bet,
+                    GamblingSessionMode.UntilTimeOrBroke => beforeEnd && npcCash >= bet,
                     _ => false
                 };
 
