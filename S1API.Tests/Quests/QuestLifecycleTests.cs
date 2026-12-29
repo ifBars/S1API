@@ -4,6 +4,13 @@ using S1API.Quests;
 
 namespace S1API.Tests.Quests;
 
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class QuestStateCollection
+{
+    public const string Name = "Quest state";
+}
+
+[Collection(QuestStateCollection.Name)]
 public sealed class QuestLifecycleTests
 {
     [Fact]
