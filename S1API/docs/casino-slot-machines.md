@@ -331,7 +331,7 @@ An NPC that tries different machines:
 ### NPC stops gambling early
 
 **Check:**
-- For `UntilTime` mode: Verify `endTime` is set correctly
+- For `UntilTime` mode: Verify `endTime` is set correctly. An `endTime` before `startTime` is on the next day
 - For `SpinCount` mode: Check if NPC ran out of cash before completing all spins
 - For `UntilTimeOrBroke` mode: NPC stops at whichever comes first (time or broke)
 - Check console logs for "Out of money" or similar messages
