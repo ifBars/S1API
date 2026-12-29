@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using S1API.Internal.Patches;
 using S1API.Quests;
 
 namespace S1API.Tests.Quests;
@@ -63,6 +64,24 @@ public sealed class QuestLifecycleTests
 
         Assert.False(QuestManager.DrainAll(pending, item => pending.Add(item + 1)));
         Assert.Empty(pending);
+    }
+
+    [Fact]
+    public void SavedDataOfQuestsThatWereNotRestoredIsDropped()
+    {
+        try
+        {
+            QuestPatches.PendingQuestDataByGuid["restored"] = null!;
+            QuestPatches.PendingQuestDataByGuid["rejected"] = null!;
+
+            QuestPatches.KeepPendingQuestData(new[] { null, "", "RESTORED" });
+
+            Assert.Equal(new[] { "restored" }, QuestPatches.PendingQuestDataByGuid.Keys);
+        }
+        finally
+        {
+            QuestPatches.ResetState();
+        }
     }
 
     // The real constructor builds game objects, which need the game.
