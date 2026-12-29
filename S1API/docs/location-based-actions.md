@@ -139,13 +139,10 @@ builder.EnsureSmokeBreak(debugMode: true);
 
 ### Graffiti
 
-The NPC walks to the destination, takes out a spray can and sprays toward a surface, using the game's `GraffitiBehaviour`.
+The NPC walks to the destination, then to the wall, takes out a spray can and leaves a drawing, using the game's `GraffitiBehaviour`.
 
-- **The NPC sprays from the destination.** It turns to the surface but does not walk to it, so pick a destination right next to the wall.
-- **Allow at least 3 hours plus the walk.** The game picks a random length of 120 to 180 in-game minutes. If the action ends sooner, the graffiti counts as interrupted. While the cartel is hostile, an interruption gives the player 50 XP and lowers cartel influence in that region.
-
-> [!WARNING]
-> Custom NPCs currently don't leave a drawing on the wall when they finish. See [issue #532](https://github.com/ifBars/S1API/issues/532).
+- **The surface is picked on arrival.** The NPC then walks to it. If it can't reach the wall, it sprays from the destination.
+- **Allow at least 3 hours plus both walks.** The game picks a random length of 120 to 180 in-game minutes. If the action ends sooner, the graffiti counts as interrupted. While the cartel is hostile, an interruption gives the player 50 XP and lowers cartel influence in that region.
 
 **Prefab requirement:** `builder.EnsureGraffiti()`
 
