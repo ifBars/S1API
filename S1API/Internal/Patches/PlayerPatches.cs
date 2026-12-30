@@ -1,6 +1,5 @@
 ﻿#if (IL2CPPMELON)
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
-using Il2CppInterop.Runtime;
 #else
 using S1PlayerScripts = ScheduleOne.PlayerScripts;
 #endif
@@ -9,7 +8,6 @@ using S1PlayerScripts = ScheduleOne.PlayerScripts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using HarmonyLib;
 using S1API.Entities;
 using S1API.Internal.Utils;
