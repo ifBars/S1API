@@ -2984,7 +2984,9 @@ namespace S1API.Entities
             set
             {
                 // Game 0.4.8 made Aggression read-only: it comes from a stack whose base value is set here.
-                NPCDataAccess.ApplyDefaultAggression(S1NPC, value);
+                // A built-in NPC's default data is a game asset, so a change to it would carry over into the next save.
+                if (IsCustomNPC)
+                    NPCDataAccess.ApplyDefaultAggression(S1NPC, value);
                 S1NPC.AggressionController?.SetDefaultValue(value);
             }
         }
