@@ -315,7 +315,7 @@ Common runtime properties and methods:
 string id = ID;
 string fullName = FullName;
 Vector3 position = Position;
-Aggressiveness = 3f;
+Aggressiveness = 0.3f; // 0 to 1
 Region = Region.Northtown;
 
 SendTextMessage("Hello!");
