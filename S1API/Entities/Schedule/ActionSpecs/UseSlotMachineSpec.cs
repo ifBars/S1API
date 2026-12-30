@@ -315,8 +315,18 @@ namespace S1API.Entities.Schedule
             float timeBetweenSpins,
             int startTime)
         {
-            // Wait until the start time is reached (only if it hasn't passed yet)
+            // The start and end of the session can't be found without the game's clock
             var timeManager = S1DevUtilities.NetworkSingleton<S1GameTime.TimeManager>.Instance;
+            while (timeManager == null)
+            {
+                if (npc == null || npc.gameObject == null)
+                    yield break;
+
+                yield return new WaitForSeconds(1f);
+                timeManager = S1DevUtilities.NetworkSingleton<S1GameTime.TimeManager>.Instance;
+            }
+
+            // Wait until the start time is reached (only if it hasn't passed yet)
             int currentTime = timeManager != null ? timeManager.CurrentTime : -1;
             
             if (currentTime >= 0 && currentTime < startTime)
