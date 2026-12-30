@@ -33,12 +33,9 @@ namespace S1API.Internal.Patches
         private static readonly Il2CppSystem.Action LocalPlayerSpawnedHandler = new Action(HandleLocalPlayerSpawned);
         private static readonly Il2CppSystem.Action<S1PlayerScripts.Player> PlayerSpawnedHandler =
             new Action<S1PlayerScripts.Player>(HandlePlayerSpawned);
-        private static readonly Il2CppSystem.Action<S1PlayerScripts.Player> PlayerDespawnedHandler =
-            new Action<S1PlayerScripts.Player>(HandlePlayerDespawned);
 #else
         private static readonly Action LocalPlayerSpawnedHandler = HandleLocalPlayerSpawned;
         private static readonly Action<S1PlayerScripts.Player> PlayerSpawnedHandler = HandlePlayerSpawned;
-        private static readonly Action<S1PlayerScripts.Player> PlayerDespawnedHandler = HandlePlayerDespawned;
 #endif
 
         /// <summary>
@@ -54,12 +51,9 @@ namespace S1API.Internal.Patches
                 S1PlayerScripts.Player.onLocalPlayerSpawned += LocalPlayerSpawnedHandler;
                 S1PlayerScripts.Player.onPlayerSpawned -= PlayerSpawnedHandler;
                 S1PlayerScripts.Player.onPlayerSpawned += PlayerSpawnedHandler;
-                S1PlayerScripts.Player.onPlayerDespawned -= PlayerDespawnedHandler;
-                S1PlayerScripts.Player.onPlayerDespawned += PlayerDespawnedHandler;
 #else
                 SubscribeOnce("onLocalPlayerSpawned", LocalPlayerSpawnedHandler);
                 SubscribeOnce("onPlayerSpawned", PlayerSpawnedHandler);
-                SubscribeOnce("onPlayerDespawned", PlayerDespawnedHandler);
 #endif
             }
             catch (Exception ex)
@@ -135,37 +129,6 @@ namespace S1API.Internal.Patches
         }
 
         /// <summary>
-        /// INTERNAL: Handler for when any player despawns.
-        /// </summary>
-        /// <param name="gamePlayer">The game's Player instance that despawned.</param>
-        private static void HandlePlayerDespawned(S1PlayerScripts.Player gamePlayer)
-        {
-            try
-            {
-                if (gamePlayer == null)
-                {
-                    Logger.Warning("Game fired onPlayerDespawned with null player");
-                    return;
-                }
-
-                var apiPlayer = Player.All.FirstOrDefault(p => p.S1Player == gamePlayer);
-                if (apiPlayer != null)
-                {
-                    Player.RaisePlayerDespawned(apiPlayer);
-                }
-                else
-                {
-                    Logger.Warning($"Game fired onPlayerDespawned for {gamePlayer.PlayerName} but no API Player instance found in Player.All list");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Error handling player despawned event: {ex.Message}");
-                Logger.Error($"Stack trace: {ex.StackTrace}");
-            }
-        }
-
-        /// <summary>
         /// INTERNAL: Adds players to the player list upon wake.
         /// </summary>
         /// <param name="__instance">The player to add.</param>
@@ -211,7 +174,15 @@ namespace S1API.Internal.Patches
                 var apiPlayer = Player.All.FirstOrDefault(player => player.S1Player == __instance);
                 if (apiPlayer != null)
                 {
-                    Player.All.Remove(apiPlayer);
+                    try
+                    {
+                        // The game has an onPlayerDespawned event but never raises it.
+                        Player.RaisePlayerDespawned(apiPlayer);
+                    }
+                    finally
+                    {
+                        Player.All.Remove(apiPlayer);
+                    }
                 }
                 else
                 {
