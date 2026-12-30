@@ -41,7 +41,7 @@ namespace S1API.Items.Clothing
         /// INTERNAL: Creates a new builder instance with a fresh ClothingDefinition.
         /// </summary>
         internal ClothingItemDefinitionBuilder()
-            : base(ScriptableObject.CreateInstance<S1Clothing.ClothingDefinition>())
+            : base(ScriptableObject.CreateInstance<S1Clothing.ClothingDefinition>)
         {
             Definition.Category = S1CoreItemFramework.EItemCategory.Clothing;
 
