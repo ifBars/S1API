@@ -85,7 +85,6 @@ namespace S1API.Internal.Lifecycle
                     global::S1API.Map.Building.All.Clear();
                     DeliveryLocation.All.Clear();
                     Seat.Clear();
-                    Trash.RecyclerRegistry.ClearSceneState();
                     ParkingLotRegistry.All.Clear();
                     ShopManager.InvalidateCache();
                     DeferredMapResolver.Clear();
