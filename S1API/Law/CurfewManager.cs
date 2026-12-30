@@ -131,7 +131,7 @@ namespace S1API.Law
         /// <summary>
         /// Gets the number of minutes until curfew ends.
         /// </summary>
-        /// <returns>Minutes until curfew ends, or 0 outside curfew hours. Before midnight this is currently negative.</returns>
+        /// <returns>Minutes until curfew ends, or 0 outside curfew hours. This does not check whether curfew is enabled.</returns>
         public static int MinutesUntilCurfewEnds()
         {
             if (!S1GameTime.TimeManager.InstanceExists) return 0;
@@ -140,8 +140,7 @@ namespace S1API.Law
             if (!S1GameTime.TimeManager.Instance.IsCurrentTimeWithinRange(CurfewStartTime, CurfewEndTime))
                 return 0;
 
-            return S1GameTime.TimeManager.GetMinSumFrom24HourTime(CurfewEndTime) -
-                   S1GameTime.TimeManager.GetMinSumFrom24HourTime(currentTime);
+            return global::S1API.Internal.Utils.ClockArithmetic.MinutesBetween(currentTime, CurfewEndTime);
         }
     }
 }

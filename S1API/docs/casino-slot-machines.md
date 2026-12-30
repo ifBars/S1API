@@ -320,7 +320,7 @@ An NPC that tries different machines:
 1. Does the NPC have enough cash? Use `GetNPCCash()` to verify
 2. Is the slot machine position correct? The NPC searches within `maxSearchDistance`
 3. Is another NPC already using that machine? Slot machines can only be used by one entity at a time
-4. For time-based sessions, ensure `endTime` is after `startTime`
+4. For time-based sessions, is the current time inside the session? An `endTime` before `startTime` is on the next day, and equal times mean a whole day
 
 ### NPC walks to wrong machine
 
@@ -331,7 +331,7 @@ An NPC that tries different machines:
 ### NPC stops gambling early
 
 **Check:**
-- For `UntilTime` mode: Verify `endTime` is set correctly
+- For `UntilTime` mode: Verify `endTime` is set correctly. An `endTime` before `startTime` is on the next day
 - For `SpinCount` mode: Check if NPC ran out of cash before completing all spins
 - For `UntilTimeOrBroke` mode: NPC stops at whichever comes first (time or broke)
 - Check console logs for "Out of money" or similar messages
