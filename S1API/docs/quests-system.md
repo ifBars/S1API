@@ -191,6 +191,8 @@ private void HandleCompleted() => MelonLogger.Msg("Quest completed");
 private void HandleFailed() => MelonLogger.Msg("Quest failed");
 ```
 
+Use methods of the quest itself, as above. S1API [attaches a callback to only one event](https://github.com/ifBars/S1API/issues/535), so a `static` method, or a lambda that uses nothing from the quest, stops working from the second quest or save load on. `OnFail` can also [run twice](https://github.com/ifBars/S1API/issues/536) for one `Fail()` call, so make sure a second call does no harm.
+
 ## Saving
 
 S1API saves active quests with the game, including the state of their objectives. For anything else, add `[SaveableField("name")]` to a field of your quest, as `_collected` does in the first example.
