@@ -367,6 +367,7 @@ namespace S1API.Quests
             PoiAccess.SetUIPrefab(poi, uiPrefabObject);
             S1Quest.PoIPrefab = poiPrefabObject;
 
+            S1Quest.onActiveState.AddListener((UnityAction)OnQuestActive);
             S1Quest.onQuestEnd.AddListener((UnityAction<S1Quests.EQuestState>)OnQuestEnded);
         }
 
@@ -459,8 +460,13 @@ namespace S1API.Quests
         }
 
         /// <summary>
-        /// INTERNAL: Raises <see cref="OnFail"/> once per <see cref="Begin"/>. Game Quest.Fail ends the quest, then ends
-        /// it again when its own network message arrives.
+        /// INTERNAL: Called when the quest becomes active, also when the game or another player restarts it.
+        /// </summary>
+        internal void OnQuestActive() => _failRaised = false;
+
+        /// <summary>
+        /// INTERNAL: Raises <see cref="OnFail"/> once each time the quest is active. Game Quest.Fail ends the quest, then
+        /// ends it again when its own network message arrives.
         /// </summary>
         internal void RaiseFailOnce()
         {
@@ -546,11 +552,7 @@ namespace S1API.Quests
         /// starts locally and is not sent to other players, since it has no network GUID yet. The same applies to
         /// <see cref="Cancel"/>, <see cref="Expire"/>, <see cref="Fail"/> and <see cref="Complete"/>.
         /// </remarks>
-        public void Begin()
-        {
-            _failRaised = false;
-            S1Quest?.Begin(HasNetworkGuid(S1Quest));
-        }
+        public void Begin() => S1Quest?.Begin(HasNetworkGuid(S1Quest));
 
         /// <summary>
         /// Cancels the quest for the save file.

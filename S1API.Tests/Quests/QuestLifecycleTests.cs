@@ -14,7 +14,7 @@ public sealed class QuestStateCollection
 public sealed class QuestLifecycleTests
 {
     [Fact]
-    public void OnFailRunsOncePerBegin()
+    public void OnFailRunsOnceEachTimeTheQuestIsActive()
     {
         int raised = 0;
         TestQuest quest = CreateQuest();
@@ -24,7 +24,7 @@ public sealed class QuestLifecycleTests
         quest.RaiseFailOnce();
         Assert.Equal(1, raised);
 
-        quest.Begin();
+        quest.OnQuestActive();
         quest.RaiseFailOnce();
         Assert.Equal(2, raised);
     }
