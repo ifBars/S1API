@@ -126,7 +126,7 @@ namespace S1API.Entities.Equippables
         #region Graffiti
 
         /// <summary>Spray paint (for EnsureGraffiti).</summary>
-        public static readonly EquippablePath SprayPaint = new("Weapons/SprayPaint/SprayPaint_AvatarEquippable");
+        public static readonly EquippablePath SprayPaint = new("Tools/SprayPaint/SprayPaint_Spray");
 
         #endregion
     }

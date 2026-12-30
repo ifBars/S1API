@@ -1,18 +1,24 @@
 #if (IL2CPPMELON)
+using S1NPCs = Il2CppScheduleOne.NPCs;
 using S1NPCsSchedules = Il2CppScheduleOne.NPCs.Schedules;
 using S1NPCsBehaviour = Il2CppScheduleOne.NPCs.Behaviour;
 using S1NPCsOther = Il2CppScheduleOne.NPCs.Other;
 using S1InstanceFinder = Il2CppFishNet.InstanceFinder;
 using S1Graffiti = Il2CppScheduleOne.Graffiti;
+using DrawingList = Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Graffiti.SerializedGraffitiDrawing>;
 using S1AvatarFramework = Il2CppScheduleOne.AvatarFramework;
 #elif MONOMELON
+using S1NPCs = ScheduleOne.NPCs;
 using S1NPCsSchedules = ScheduleOne.NPCs.Schedules;
 using S1NPCsBehaviour = ScheduleOne.NPCs.Behaviour;
 using S1NPCsOther = ScheduleOne.NPCs.Other;
 using S1InstanceFinder = FishNet.InstanceFinder;
 using S1Graffiti = ScheduleOne.Graffiti;
+using DrawingList = System.Collections.Generic.List<ScheduleOne.Graffiti.SerializedGraffitiDrawing>;
 using S1AvatarFramework = ScheduleOne.AvatarFramework;
 #endif
+using System.Collections;
+using MelonLoader;
 using S1API.Graffiti;
 using S1API.Internal.Utils;
 using S1API.Logging;
@@ -150,9 +156,8 @@ namespace S1API.Entities.Schedule
                     global::S1API.Utils.EventHelper.AddListener(() => ToggleSmoking(schedule, false), action.onEndAction);
                     break;
                 case LocationArriveBehaviour.Graffiti:
-                    var destPos = destinationTransform != null ? destinationTransform.position : Destination;
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleGraffiti(this, schedule, destPos, true), action.onStartAction);
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleGraffiti(this, schedule, default, false), action.onEndAction);
+                    global::S1API.Utils.EventHelper.AddListener(() => ToggleGraffiti(this, schedule, action, markerPosition, true), action.onStartAction);
+                    global::S1API.Utils.EventHelper.AddListener(() => ToggleGraffiti(this, schedule, action, markerPosition, false), action.onEndAction);
                     break;
                 case LocationArriveBehaviour.Drinking:
                     global::S1API.Utils.EventHelper.AddListener(() => ToggleDrinking(this, schedule, true), action.onStartAction);
@@ -235,13 +240,19 @@ namespace S1API.Entities.Schedule
                 smoking.End();
         }
 
-        private static void ToggleGraffiti(LocationBasedActionSpec spec, NPCSchedule schedule, Vector3 destinationPosition, bool enabled)
+        private static void ToggleGraffiti(
+            LocationBasedActionSpec spec,
+            NPCSchedule schedule,
+            S1NPCsSchedules.NPCEvent_LocationBasedAction action,
+            Vector3 destinationPosition,
+            bool enabled)
         {
             if (!IsServer() || schedule?.NPC?.S1NPC == null)
                 return;
 
             if (!enabled)
             {
+                action.Destination.position = destinationPosition;
                 ToggleBehaviourByName(schedule, "GraffitiBehaviour", false);
                 return;
             }
@@ -295,9 +306,75 @@ namespace S1API.Entities.Schedule
                 return;
             }
 
+            EnsureGraffitiDrawings(graffitiBehaviour);
             graffitiBehaviour.SetSpraySurface_Client(null, surface.NetworkObject);
 
-            ToggleBehaviourByName(schedule, "GraffitiBehaviour", true);
+            Transform? standPoint = surface.NPCStandPoint;
+            if (standPoint == null || !baseNpc.Movement.CanGetTo(standPoint.position))
+            {
+                ToggleBehaviourByName(schedule, "GraffitiBehaviour", true);
+                return;
+            }
+
+            // The game keeps walking the NPC to this marker while the action runs.
+            action.Destination.position = standPoint.position;
+            MelonCoroutines.Start(SprayAtStandPoint(schedule, action, baseNpc.Movement));
+        }
+
+        private static IEnumerator SprayAtStandPoint(
+            NPCSchedule schedule,
+            S1NPCsSchedules.NPCEvent_LocationBasedAction action,
+            S1NPCs.NPCMovement movement)
+        {
+            while (action != null && movement != null && action.IsActionStarted)
+            {
+                if (Vector3.Distance(movement.FootPosition, action.Destination.position) < action.DestinationThreshold)
+                {
+                    ToggleBehaviourByName(schedule, "GraffitiBehaviour", true);
+                    yield break;
+                }
+
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// Copies the game's drawings from another NPC, because a behaviour S1API adds has none and would finish without
+        /// leaving anything on the wall. The list is copied since the game shuffles it.
+        /// </summary>
+        private static void EnsureGraffitiDrawings(S1NPCsBehaviour.GraffitiBehaviour target)
+        {
+            if (GetDrawings(target) is { Count: > 0 })
+                return;
+
+            foreach (S1NPCsBehaviour.GraffitiBehaviour source in Resources.FindObjectsOfTypeAll<S1NPCsBehaviour.GraffitiBehaviour>())
+            {
+                DrawingList? drawings = GetDrawings(source);
+                if (drawings == null || drawings.Count == 0)
+                    continue;
+
+                var copy = new DrawingList();
+                foreach (S1Graffiti.SerializedGraffitiDrawing drawing in drawings)
+                    copy.Add(drawing);
+
+#if IL2CPPMELON
+                target._drawinglist = copy;
+#else
+                ReflectionUtils.TrySetFieldOrProperty(target, "_drawinglist", copy);
+#endif
+                return;
+            }
+
+            Logger.Warning("[LocationBasedActionSpec] Graffiti: No game NPC with drawings found, so nothing will be left on the wall.");
+        }
+
+        private static DrawingList? GetDrawings(S1NPCsBehaviour.GraffitiBehaviour behaviour)
+        {
+#if IL2CPPMELON
+            return behaviour._drawinglist;
+#else
+            return ReflectionUtils.TryGetFieldOrProperty(behaviour, "_drawinglist") as DrawingList;
+#endif
         }
 
         private static void ToggleDrinking(LocationBasedActionSpec spec, NPCSchedule schedule, bool enabled)
