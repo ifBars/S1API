@@ -99,7 +99,7 @@ namespace MyMod
 Your mod can then move the quest along from anywhere, for example with `Core.PackageRun?.FindStash()` in a dialogue callback.
 
 > [!WARNING]
-> Don't create quests in `Player.LocalPlayerSpawned`. On the first load it runs before saved quests are back, so you would get a duplicate, and it [does not run again](https://github.com/ifBars/S1API/issues/534) when the player loads another save in the same session.
+> Don't create quests in `Player.LocalPlayerSpawned`. It runs before saved quests are back, so you would get a duplicate.
 
 ## Quest Settings
 
@@ -190,8 +190,6 @@ protected override void OnCreated()
 private void HandleCompleted() => MelonLogger.Msg("Quest completed");
 private void HandleFailed() => MelonLogger.Msg("Quest failed");
 ```
-
-Use methods of the quest itself, as above. S1API [attaches a callback to only one event](https://github.com/ifBars/S1API/issues/535), so a `static` method, or a lambda that uses nothing from the quest, stops working from the second quest or save load on. `OnFail` can also [run twice](https://github.com/ifBars/S1API/issues/536) for one `Fail()` call, so make sure a second call does no harm.
 
 ## Saving
 
