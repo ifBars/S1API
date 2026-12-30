@@ -374,14 +374,10 @@ namespace S1API.Entities.Schedule
                 Logger.Warning($"[{npc?.ID}] Max wait time reached ({maxWaitTime}s), proceeding anyway");
             }
 
-            // If NPC arrived (or we gave up waiting), start gambling
+            // If NPC arrived (or we gave up waiting), start gambling. The NPC is gone once the player leaves the save.
             if (npc != null && npc.gameObject != null)
             {
                 yield return GamblingSession(npc, targetPosition, bet, maxDistance, mode, spinCount, sessionEndMinute, timeBetweenSpins);
-            }
-            else
-            {
-                Logger.Error($"[{npc?.ID}] NPC is null when trying to start gambling session");
             }
         }
 
