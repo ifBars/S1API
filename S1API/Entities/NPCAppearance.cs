@@ -82,7 +82,9 @@ namespace S1API.Entities
             if (avatarSettings != null)
                 _customAvatarSettings = ScriptableObject.Instantiate(avatarSettings);
 
-            ApplyToAvatar(_runtimeAvatar);
+            // A built-in NPC already looks right; applying the converted settings adds underwear and changes colors.
+            if (npc.IsCustomNPC)
+                ApplyToAvatar(_runtimeAvatar);
         }
 
         /// <summary>
