@@ -191,8 +191,6 @@ private void HandleCompleted() => MelonLogger.Msg("Quest completed");
 private void HandleFailed() => MelonLogger.Msg("Quest failed");
 ```
 
-Use methods of the quest itself, as above. S1API [attaches a callback to only one event](https://github.com/ifBars/S1API/issues/535), so a `static` method, or a lambda that uses nothing from the quest, stops working from the second quest or save load on. `OnFail` can also [run twice](https://github.com/ifBars/S1API/issues/536) for one `Fail()` call, so make sure a second call does no harm.
-
 ## Saving
 
 S1API saves active quests with the game, including the state of their objectives. For anything else, add `[SaveableField("name")]` to a field of your quest, as `_collected` does in the first example.
@@ -216,7 +214,7 @@ if (cleanCash != null)
 
 The identifiers for the game's quests are in `S1API.Quests.Identifiers`.
 
-`CreateQuest` accepts a `guid`, but [currently ignores it](https://github.com/ifBars/S1API/issues/537). Find your quests by title and give each one a unique title.
+If you look up your quests by title, give each one a unique title. Or pass a GUID string to `CreateQuest` and use `QuestManager.GetQuestByGuid`. Active quests must differ in the first six characters of their GUID, or the new quest gets a random one and S1API logs a warning.
 
 ## See Also
 
