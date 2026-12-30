@@ -35,17 +35,19 @@ public sealed class DialogueChoiceListenerTests
     }
 
     [Fact]
-    public void CallbacksFromBeforeASceneResetDoNotRun()
+    public void OnlyCallbacksFromAfterASceneResetRun()
     {
         try
         {
-            int calls = 0;
-            Action<string> listener = DialogueChoiceListener.CreateListener("buy", () => calls++);
+            var calls = new List<string>();
+            Action<string> before = DialogueChoiceListener.CreateListener("buy", () => calls.Add("before"));
 
             DialogueChoiceListener.ResetState();
-            listener("buy");
+            Action<string> after = DialogueChoiceListener.CreateListener("buy", () => calls.Add("after"));
+            before("buy");
+            after("buy");
 
-            Assert.Equal(0, calls);
+            Assert.Equal(new[] { "after" }, calls);
         }
         finally
         {
