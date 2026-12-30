@@ -1,6 +1,5 @@
 ﻿#if (IL2CPPMELON)
 using S1PlayerScripts = Il2CppScheduleOne.PlayerScripts;
-using Il2CppInterop.Runtime;
 #else
 using S1PlayerScripts = ScheduleOne.PlayerScripts;
 #endif
@@ -9,7 +8,6 @@ using S1PlayerScripts = ScheduleOne.PlayerScripts;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using HarmonyLib;
 using S1API.Entities;
 using S1API.Internal.Utils;
@@ -28,37 +26,32 @@ namespace S1API.Internal.Patches
         /// <summary>Code of the last property each player was inside, keyed by the player's instance ID.</summary>
         private static readonly Dictionary<int, string> LastVisitedPropertyCodes = new Dictionary<int, string>();
 
+#if IL2CPPMELON
+        // Kept so removal passes the same native delegates that were added.
+        private static readonly Il2CppSystem.Action LocalPlayerSpawnedHandler = new Action(HandleLocalPlayerSpawned);
+        private static readonly Il2CppSystem.Action<S1PlayerScripts.Player> PlayerSpawnedHandler =
+            new Action<S1PlayerScripts.Player>(HandlePlayerSpawned);
+#else
+        private static readonly Action LocalPlayerSpawnedHandler = HandleLocalPlayerSpawned;
+        private static readonly Action<S1PlayerScripts.Player> PlayerSpawnedHandler = HandlePlayerSpawned;
+#endif
+
         /// <summary>
-        /// INTERNAL: Static constructor to subscribe to game's player events.
+        /// INTERNAL: Subscribes to the game's player events. Leaving a save sets these events to null, so this runs
+        /// again for every player that wakes up, before the game raises them for that player.
         /// </summary>
-        static PlayerPatches()
+        private static void EnsurePlayerEventsSubscribed()
         {
             try
             {
-                var playerType = typeof(S1PlayerScripts.Player);
-
-                // onLocalPlayerSpawned (no parameters)
 #if IL2CPPMELON
-                S1PlayerScripts.Player.onLocalPlayerSpawned += new Action(HandleLocalPlayerSpawned);
+                S1PlayerScripts.Player.onLocalPlayerSpawned -= LocalPlayerSpawnedHandler;
+                S1PlayerScripts.Player.onLocalPlayerSpawned += LocalPlayerSpawnedHandler;
+                S1PlayerScripts.Player.onPlayerSpawned -= PlayerSpawnedHandler;
+                S1PlayerScripts.Player.onPlayerSpawned += PlayerSpawnedHandler;
 #else
-                SubscribeToStandardEvent(playerType, "onLocalPlayerSpawned", 
-                    new Action(HandleLocalPlayerSpawned));
-#endif
-
-                // onPlayerSpawned (Action<Player>)
-#if IL2CPPMELON
-                S1PlayerScripts.Player.onPlayerSpawned += new Action<S1PlayerScripts.Player>(HandlePlayerSpawned);
-#else
-                SubscribeToStandardEvent(playerType, "onPlayerSpawned", 
-                    new Action<S1PlayerScripts.Player>(HandlePlayerSpawned));
-#endif
-
-                // onPlayerDespawned (Action<Player>)
-#if IL2CPPMELON
-                S1PlayerScripts.Player.onPlayerDespawned += new Action<S1PlayerScripts.Player>(HandlePlayerDespawned);
-#else
-                SubscribeToStandardEvent(playerType, "onPlayerDespawned", 
-                    new Action<S1PlayerScripts.Player>(HandlePlayerDespawned));
+                SubscribeOnce("onLocalPlayerSpawned", LocalPlayerSpawnedHandler);
+                SubscribeOnce("onPlayerSpawned", PlayerSpawnedHandler);
 #endif
             }
             catch (Exception ex)
@@ -68,79 +61,16 @@ namespace S1API.Internal.Patches
             }
         }
 
-        /// <summary>
-        /// Subscribes to a static event field on Mono using standard .NET delegates.
-        /// </summary>
-        private static void SubscribeToStandardEvent(Type targetType, string eventName, Delegate handler)
+#if !IL2CPPMELON
+        private static void SubscribeOnce(string eventName, Delegate handler)
         {
-            var existing = ReflectionUtils.TryGetStaticFieldOrProperty(targetType, eventName) as Delegate;
-            var combined = existing != null ? Delegate.Combine(existing, handler) : handler;
-            ReflectionUtils.TrySetStaticFieldOrProperty(targetType, eventName, combined);
-        }
-
-#if IL2CPPMELON
-        /// <summary>
-        /// Subscribes to a static event field on IL2CPP using converted delegates.
-        /// Handles both parameterless Action and generic Action&lt;T&gt; events.
-        /// </summary>
-        private static void SubscribeToIL2CPPEvent(Type targetType, string eventName, string methodName, Type? parameterType)
-        {
-            var methodInfo = typeof(PlayerPatches).GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public);
-            if (methodInfo == null)
-            {
-                Logger.Warning($"Could not find player event handler '{methodName}'.");
-                return;
-            }
-
-            var existing = ReflectionUtils.TryGetStaticFieldOrProperty(targetType, eventName);
-    
-            object? il2cppDelegate;
-    
-            if (parameterType == null)
-            {
-                // Action with no parameters
-                var managedAction = (Action)Delegate.CreateDelegate(typeof(Action), methodInfo);
-                il2cppDelegate = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(managedAction);
-            }
-            else
-            {
-                // Action<Player>
-                var managedActionType = typeof(Action<>).MakeGenericType(parameterType);
-                var managedDelegate = Delegate.CreateDelegate(managedActionType, methodInfo);
-        
-                // Convert using DelegateSupport with the generic IL2CPP Action type
-                var il2cppActionType = typeof(Il2CppSystem.Action<>).MakeGenericType(parameterType);
-                var convertMethod = typeof(DelegateSupport).GetMethod("ConvertDelegate", BindingFlags.Public | BindingFlags.Static);
-                if (convertMethod == null)
-                {
-                    Logger.Warning("Could not find IL2CPP delegate conversion method.");
-                    return;
-                }
-
-                var genericConvert = convertMethod.MakeGenericMethod(il2cppActionType);
-                il2cppDelegate = genericConvert.Invoke(null, new object[] { managedDelegate });
-            }
-
-            if (il2cppDelegate == null)
-            {
-                Logger.Warning($"Could not convert player event handler '{methodName}' to an IL2CPP delegate.");
-                return;
-            }
-    
-            if (existing != null)
-            {
-                var combined = Il2CppSystem.Delegate.Combine(
-                    existing as Il2CppSystem.Delegate, 
-                    il2cppDelegate as Il2CppSystem.Delegate
-                );
-                ReflectionUtils.TrySetStaticFieldOrProperty(targetType, eventName, combined);
-            }
-            else
-            {
-                ReflectionUtils.TrySetStaticFieldOrProperty(targetType, eventName, il2cppDelegate);
-            }
+            Type playerType = typeof(S1PlayerScripts.Player);
+            var existing = ReflectionUtils.TryGetStaticFieldOrProperty(playerType, eventName) as Delegate;
+            ReflectionUtils.TrySetStaticFieldOrProperty(
+                playerType, eventName, Delegate.Combine(Delegate.Remove(existing, handler), handler));
         }
 #endif
+
         /// <summary>
         /// INTERNAL: Handler for when the local player spawns.
         /// </summary>
@@ -197,37 +127,6 @@ namespace S1API.Internal.Patches
         }
 
         /// <summary>
-        /// INTERNAL: Handler for when any player despawns.
-        /// </summary>
-        /// <param name="gamePlayer">The game's Player instance that despawned.</param>
-        private static void HandlePlayerDespawned(S1PlayerScripts.Player gamePlayer)
-        {
-            try
-            {
-                if (gamePlayer == null)
-                {
-                    Logger.Warning("Game fired onPlayerDespawned with null player");
-                    return;
-                }
-
-                var apiPlayer = Player.All.FirstOrDefault(p => p.S1Player == gamePlayer);
-                if (apiPlayer != null)
-                {
-                    Player.RaisePlayerDespawned(apiPlayer);
-                }
-                else
-                {
-                    Logger.Warning($"Game fired onPlayerDespawned for {gamePlayer.PlayerName} but no API Player instance found in Player.All list");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error($"Error handling player despawned event: {ex.Message}");
-                Logger.Error($"Stack trace: {ex.StackTrace}");
-            }
-        }
-
-        /// <summary>
         /// INTERNAL: Adds players to the player list upon wake.
         /// </summary>
         /// <param name="__instance">The player to add.</param>
@@ -235,6 +134,8 @@ namespace S1API.Internal.Patches
         [HarmonyPostfix]
         private static void PlayerAwake(S1PlayerScripts.Player __instance)
         {
+            EnsurePlayerEventsSubscribed();
+
             try
             {
                 new Player(__instance);
@@ -271,7 +172,15 @@ namespace S1API.Internal.Patches
                 var apiPlayer = Player.All.FirstOrDefault(player => player.S1Player == __instance);
                 if (apiPlayer != null)
                 {
-                    Player.All.Remove(apiPlayer);
+                    try
+                    {
+                        // The game has an onPlayerDespawned event but never raises it.
+                        Player.RaisePlayerDespawned(apiPlayer);
+                    }
+                    finally
+                    {
+                        Player.All.Remove(apiPlayer);
+                    }
                 }
                 else
                 {

@@ -3,15 +3,15 @@ using S1API.GameAccess;
 using Il2Cpp;
 using S1Cartel = Il2CppScheduleOne.Cartel;
 using S1DevUtilities = Il2CppScheduleOne.DevUtilities;
-using Il2CppInterop.Runtime;
+using NativeStatusHandler = Il2CppSystem.Action<Il2Cpp.ECartelStatus, Il2Cpp.ECartelStatus>;
 #elif MONOMELON
 using S1Cartel = ScheduleOne.Cartel;
 using S1DevUtilities = ScheduleOne.DevUtilities;
+using NativeStatusHandler = System.Action<global::ECartelStatus, global::ECartelStatus>;
 #endif
 
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using S1API.Internal.Utils;
 
 namespace S1API.Cartel
@@ -24,9 +24,18 @@ namespace S1API.Cartel
     {
         private static Cartel? _cachedInstance;
         private static S1Cartel.Cartel? _lastS1Cartel;
-#if IL2CPPMELON
-        private static readonly Dictionary<Action<CartelStatus, CartelStatus>, object> _eventDelegates = new Dictionary<Action<CartelStatus, CartelStatus>, object>();
-#endif
+        private static readonly List<(S1Cartel.Cartel Cartel, Action<CartelStatus, CartelStatus> Listener, NativeStatusHandler Handler)> StatusSubscriptions =
+            new List<(S1Cartel.Cartel, Action<CartelStatus, CartelStatus>, NativeStatusHandler)>();
+
+        /// <summary>
+        /// INTERNAL: Forgets the cartel of the scene that was unloaded.
+        /// </summary>
+        internal static void ResetState()
+        {
+            StatusSubscriptions.Clear();
+            _cachedInstance = null;
+            _lastS1Cartel = null;
+        }
 
         /// <summary>
         /// INTERNAL: Reference to the game Cartel instance.
@@ -146,109 +155,25 @@ namespace S1API.Cartel
                 if (value == null)
                     return;
 
-#if IL2CPPMELON
-                // For IL2CPP, use reflection to get the event's add_ method
-                var eventInfo = typeof(S1Cartel.Cartel).GetEvent("OnStatusChange", BindingFlags.Public | BindingFlags.Instance);
-                if (eventInfo == null)
-                    return;
+                Action<ECartelStatus, ECartelStatus> forward = (oldStatus, newStatus) =>
+                    value(ConvertStatus(oldStatus), ConvertStatus(newStatus));
+                NativeStatusHandler handler = forward;
+                S1Cartel.OnStatusChange += handler;
 
-                // Create a wrapper delegate that matches the game's event signature
-                var ecartelStatusType = typeof(ECartelStatus);
-                var handlerType = typeof(Action<,>).MakeGenericType(ecartelStatusType, ecartelStatusType);
-                
-                // Create a wrapper instance to hold the value
-                var wrapper = new EventWrapper(value);
-                var wrapperMethod = typeof(EventWrapper).GetMethod(nameof(EventWrapper.Handle), BindingFlags.Public | BindingFlags.Instance);
-                if (wrapperMethod == null)
-                    return;
-
-                var managedDelegate = Delegate.CreateDelegate(handlerType, wrapper, wrapperMethod);
-
-                // Convert to Il2Cpp delegate
-                var il2cppActionType = typeof(Il2CppSystem.Action<,>).MakeGenericType(ecartelStatusType, ecartelStatusType);
-                var convertMethod = typeof(DelegateSupport).GetMethod("ConvertDelegate", BindingFlags.Public | BindingFlags.Static);
-                if (convertMethod == null)
-                    return;
-
-                var genericConvert = convertMethod.MakeGenericMethod(il2cppActionType);
-                var il2cppDelegate = genericConvert.Invoke(null, new object[] { managedDelegate });
-                if (il2cppDelegate == null)
-                    return;
-
-                // Use the add_ method to subscribe
-                var addMethod = eventInfo.GetAddMethod();
-                addMethod?.Invoke(S1Cartel, new object[] { il2cppDelegate });
-
-                // Track for removal
-                _eventDelegates[value] = il2cppDelegate;
-#else
-                // For Mono, use standard += operator
-                S1Cartel.OnStatusChange += (oldStatus, newStatus) =>
-                {
-                    value?.Invoke(ConvertStatus(oldStatus), ConvertStatus(newStatus));
-                };
-#endif
+                // Keep the exact delegate the game got: removal needs it.
+                StatusSubscriptions.Add((S1Cartel, value, handler));
             }
             remove
             {
-                if (value == null)
+                int index = StatusSubscriptions.FindLastIndex(
+                    subscription => subscription.Cartel == S1Cartel && subscription.Listener == value);
+                if (index < 0)
                     return;
 
-#if IL2CPPMELON
-                // Try to remove the tracked delegate
-                if (_eventDelegates.TryGetValue(value, out var il2cppDelegate))
-                {
-                    var eventInfo = typeof(S1Cartel.Cartel).GetEvent("OnStatusChange", BindingFlags.Public | BindingFlags.Instance);
-                    if (eventInfo != null)
-                    {
-                        var removeMethod = eventInfo.GetRemoveMethod();
-                        removeMethod?.Invoke(S1Cartel, new object[] { il2cppDelegate });
-                    }
-                    
-                    _eventDelegates.Remove(value);
-                }
-#else
-                // Note: Event removal is not fully supported due to delegate wrapping
-                // Modders should be cautious when removing handlers
-#endif
+                S1Cartel.OnStatusChange -= StatusSubscriptions[index].Handler;
+                StatusSubscriptions.RemoveAt(index);
             }
         }
-
-#if IL2CPPMELON
-        /// <summary>
-        /// INTERNAL: Wrapper class to hold the event handler for IL2CPP delegate conversion.
-        /// </summary>
-        private class EventWrapper
-        {
-            private readonly Action<CartelStatus, CartelStatus> _handler;
-
-            public EventWrapper(Action<CartelStatus, CartelStatus> handler)
-            {
-                _handler = handler;
-            }
-
-            public void Handle(ECartelStatus oldStatus, ECartelStatus newStatus)
-            {
-                _handler?.Invoke(ConvertStatus(oldStatus), ConvertStatus(newStatus));
-            }
-
-            private static CartelStatus ConvertStatus(object status)
-            {
-                if (status == null)
-                    return CartelStatus.Unknown;
-
-                int statusValue = (int)status;
-                return statusValue switch
-                {
-                    0 => CartelStatus.Unknown,
-                    1 => CartelStatus.Truced,
-                    2 => CartelStatus.Hostile,
-                    3 => CartelStatus.Defeated,
-                    _ => CartelStatus.Unknown
-                };
-            }
-        }
-#endif
 
         /// <summary>
         /// Converts the game's ECartelStatus enum to S1API's CartelStatus enum.
