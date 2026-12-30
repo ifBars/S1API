@@ -234,7 +234,11 @@ namespace S1API.Internal.Patches
         [HarmonyPatch(typeof(S1Persistence.ItemSet), nameof(S1Persistence.ItemSet.LoadTo), new Type[] { typeof(System.Collections.Generic.List<S1ItemFramework.ItemSlot>) })]
 #endif
         [HarmonyPrefix]
+#if (IL2CPPMELON)
+        private static void ItemSet_LoadTo_Prefix(S1Persistence.ItemSet __instance, Il2CppSystem.Collections.Generic.List<S1ItemFramework.ItemSlot> slots)
+#else
         private static void ItemSet_LoadTo_Prefix(S1Persistence.ItemSet __instance, System.Collections.Generic.List<S1ItemFramework.ItemSlot> slots)
+#endif
         {
             if (__instance.Items == null || slots == null)
                 return;

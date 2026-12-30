@@ -32,6 +32,31 @@ public sealed class HarmonyPatchTargetTests
         Assert.Empty(FindPatches(info => info.methodType == MethodType.Constructor));
     }
 
+    // Harmony passes the argument on without a cast, so a wrong type reads unrelated memory instead of failing.
+    [Fact]
+    public void PatchArgumentsHaveTheGameMethodsTypes()
+    {
+        IEnumerable<string> problems =
+            from patchClass in AllTypes(typeof(global::S1API.Internal.Patches.NPCPatches).Assembly)
+            let classInfo = HarmonyMethodExtensions.GetFromType(patchClass)
+            where classInfo.Count > 0
+            from patch in patchClass.GetMethods(AllDeclared)
+            let methodInfo = HarmonyMethodExtensions.GetFromMethod(patch)
+            where methodInfo.Count > 0
+            let info = HarmonyMethod.Merge(classInfo.Concat(methodInfo).ToList())
+            where info.declaringType != null && info.methodName != null
+            from target in FindTargets(info)
+            from argument in patch.GetParameters()
+            from original in target.GetParameters()
+            where argument.Name == original.Name
+                && !WithoutRef(argument.ParameterType).IsAssignableFrom(WithoutRef(original.ParameterType))
+            select $"{patchClass.FullName}.{patch.Name}: {argument.Name} is {original.ParameterType}, not {argument.ParameterType}";
+
+        Assert.Empty(problems);
+    }
+
+    private static Type WithoutRef(Type type) => type.IsByRef ? type.GetElementType()! : type;
+
     private static List<string> FindPatches(Func<HarmonyMethod, bool> matches)
     {
         IEnumerable<string> patches =
@@ -88,7 +113,9 @@ public sealed class HarmonyPatchTargetTests
         return problems;
     }
 
-    private static int CountMatches(HarmonyMethod info)
+    private static int CountMatches(HarmonyMethod info) => FindTargets(info).Length;
+
+    private static MethodInfo[] FindTargets(HarmonyMethod info)
     {
         // HarmonyX folds ref/out/pointer variations into argumentTypes when it reads the attribute.
         Type[]? wanted = info.argumentTypes;
@@ -101,11 +128,11 @@ public sealed class HarmonyPatchTargetTests
                 continue;
 
             return wanted == null
-                ? named.Length
-                : named.Count(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual(wanted));
+                ? named
+                : named.Where(m => m.GetParameters().Select(p => p.ParameterType).SequenceEqual(wanted)).ToArray();
         }
 
-        return 0;
+        return Array.Empty<MethodInfo>();
     }
 
     private static IEnumerable<Type> AllTypes(Assembly assembly)
