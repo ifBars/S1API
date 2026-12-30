@@ -36,6 +36,7 @@ using S1API.Internal.Abstraction;
 using S1API.Internal.Localization;
 using S1API.Internal.Map;
 using S1API.Internal.Utils;
+using S1API.Logging;
 using S1API.Quests.Constants;
 using S1API.Saveables;
 using UnityEngine;
@@ -90,7 +91,12 @@ namespace S1API.Quests
         /// this keeps the 0.4.7 name (<c>Quest_</c> plus the first six GUID characters) so existing saves resolve.
         /// </summary>
         internal static string GetSaveFolderName(S1Quests.Quest quest) =>
-            "Quest_" + quest.GUID.ToString().Substring(0, 6);
+            "Quest_" + quest.GUID.ToString().Substring(0, SaveFolderGuidLength);
+
+        /// <summary>
+        /// INTERNAL: How many GUID characters tell quests apart in a save. Active quests must differ in them.
+        /// </summary>
+        internal const int SaveFolderGuidLength = 6;
 
         /// <summary>
         /// INTERNAL: Creates empty localized title and description holders on <see cref="S1Quest"/> where missing.
@@ -137,6 +143,55 @@ namespace S1API.Quests
 #endif
         }
 
+        /// <summary>
+        /// INTERNAL: Gives the title holder a localized source, which game 0.4.8's <c>Quest.GetQuest</c> reads for
+        /// every listed quest.
+        /// </summary>
+        /// <remarks>
+        /// Without a source the game's lookup throws as soon as an S1API quest is listed. The source borrows the string
+        /// table of one of the game's quests and names a key that table does not have. Call after <c>Awake</c>, which
+        /// would otherwise subscribe to the source and replace the plain text.
+        /// </remarks>
+        private void GiveTitleSource(string title)
+        {
+#if MONOMELON
+            FieldInfo? sourceField = AccessTools.Field(typeof(S1Localization.SmartLocalizedString), "_stringSource");
+            FieldInfo titleField = GetLocalizedTextField("_localizedTitle");
+            object? holder = titleField.GetValue(S1Quest);
+            if (sourceField == null || holder == null || sourceField.GetValue(holder) != null)
+                return;
+#else
+            var holder = S1Quest._localizedTitle;
+            if (holder is null || !(holder._stringSource is null))
+                return;
+#endif
+            foreach (S1Quests.Quest other in S1Quests.Quest.Quests)
+            {
+                if (other == null || other == S1Quest)
+                    continue;
+#if MONOMELON
+                object? otherHolder = titleField.GetValue(other);
+                if (otherHolder == null ||
+                    sourceField.GetValue(otherHolder) is not UnityEngine.Localization.LocalizedString source)
+                    continue;
+#else
+                var source = other._localizedTitle?._stringSource;
+                if (source is null)
+                    continue;
+#endif
+                var made = new UnityEngine.Localization.LocalizedString();
+                made.SetReference(source.TableReference, "S1API.Quest." + title);
+#if MONOMELON
+                sourceField.SetValue(holder, made);
+#else
+                holder._stringSource = made;
+#endif
+                return;
+            }
+
+            Logger.Warning($"No string table found for quest '{title}'; the game's quest lookup by name may fail.");
+        }
+
 #if MONOMELON
         private static FieldInfo GetLocalizedTextField(string fieldName) =>
             AccessTools.Field(typeof(S1Quests.Quest), fieldName)
@@ -158,6 +213,8 @@ namespace S1API.Quests
 
         private static readonly string EmptyGuid = Guid.Empty.ToString();
 
+        private static readonly Log Logger = new Log("Quest");
+
         /// <summary>
         /// Optional icon sprite to display for the quest.
         /// Override to use a custom icon loaded at runtime (e.g., from a file).
@@ -167,6 +224,7 @@ namespace S1API.Quests
 
         internal readonly S1Quests.Quest S1Quest;
         private readonly GameObject _gameObject;
+        private bool _failRaised;
 
         /// <summary>
         /// Gets the game's quest object that this quest drives.
@@ -240,6 +298,7 @@ namespace S1API.Quests
             TextOverrides.Set(S1Quest, TextOverrides.Slot.Name, Title);
             TextOverrides.Set(S1Quest, TextOverrides.Slot.Description, Description);
             WritePlainText(Title, Description);
+            GiveTitleSource(Title);
             S1Quest.onActiveState = new UnityEvent();
             S1Quest.onComplete = new UnityEvent();
             S1Quest.onInitialComplete = new UnityEvent();
@@ -308,6 +367,7 @@ namespace S1API.Quests
             PoiAccess.SetUIPrefab(poi, uiPrefabObject);
             S1Quest.PoIPrefab = poiPrefabObject;
 
+            S1Quest.onActiveState.AddListener((UnityAction)OnQuestActive);
             S1Quest.onQuestEnd.AddListener((UnityAction<S1Quests.EQuestState>)OnQuestEnded);
         }
 
@@ -391,15 +451,30 @@ namespace S1API.Quests
         /// <param name="questState">The state it ended in.</param>
         internal void OnQuestEnded(S1Quests.EQuestState questState)
         {
-            // Fire OnFail event if quest failed
             if (questState == S1Quests.EQuestState.Failed)
-            {
-                OnFail?.Invoke();
-            }
+                RaiseFailOnce();
             
             // Cleanup our quest in the API manager as well as game quests list
             S1Quests.Quest.Quests.Remove(S1Quest);
             QuestManager.Quests.Remove(this);
+        }
+
+        /// <summary>
+        /// INTERNAL: Called when the quest becomes active, also when the game or another player restarts it.
+        /// </summary>
+        internal void OnQuestActive() => _failRaised = false;
+
+        /// <summary>
+        /// INTERNAL: Raises <see cref="OnFail"/> once each time the quest is active. Game Quest.Fail ends the quest, then
+        /// ends it again when its own network message arrives.
+        /// </summary>
+        internal void RaiseFailOnce()
+        {
+            if (_failRaised)
+                return;
+
+            _failRaised = true;
+            OnFail?.Invoke();
         }
 
         /// <summary>

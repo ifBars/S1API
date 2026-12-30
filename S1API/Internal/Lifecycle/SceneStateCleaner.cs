@@ -64,14 +64,15 @@ namespace S1API.Internal.Lifecycle
                 Internal.Utils.SceneObjectIndexes.ResetAll();
                 if (afterUnload)
                 {
-                    for (int i = 0; i < NPC.All.Count; i++)
+                    // OnDestroyed overrides may change the list.
+                    foreach (NPC npc in NPC.All.ToArray())
                     {
-                        var npc = NPC.All[i];
                         if (npc != null)
                         {
                             TryRun(
                                 npc.CleanupRuntimeHooks,
                                 "Failed to remove NPC runtime hooks during scene cleanup");
+                            npc.NotifyDestroyed();
 
                             if (npc.gameObject != null)
                                 TryRun(() => UnityEngine.Object.Destroy(npc.gameObject));
@@ -81,7 +82,8 @@ namespace S1API.Internal.Lifecycle
                     NPC.FinalizedCustomNpcTypes.Clear();
                     NPCPatches.CustomNpcsReady = false; // Reset flag for next scene load
                     
-                    QuestManager.Quests.Clear();
+                    QuestManager.DestroyAll();
+                    QuestPatches.ResetState();
                     global::S1API.Map.Building.All.Clear();
                     DeliveryLocation.All.Clear();
                     Seat.Clear();

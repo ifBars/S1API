@@ -216,7 +216,7 @@ if (cleanCash != null)
 
 The identifiers for the game's quests are in `S1API.Quests.Identifiers`.
 
-`CreateQuest` accepts a `guid`, but [currently ignores it](https://github.com/ifBars/S1API/issues/537). Find your quests by title and give each one a unique title.
+If you look up your quests by title, give each one a unique title. Or pass a GUID string to `CreateQuest` and use `QuestManager.GetQuestByGuid`. Active quests must differ in the first six characters of their GUID, or the new quest gets a random one and S1API logs a warning.
 
 ## See Also
 

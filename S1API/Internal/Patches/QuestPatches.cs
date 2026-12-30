@@ -43,8 +43,24 @@ namespace S1API.Internal.Patches
         /// Temporary storage for quest data to be applied after entries are created.
         /// Maps Quest GUID to the QuestData that needs to be loaded.
         /// </summary>
-        private static readonly System.Collections.Generic.Dictionary<string, S1Datas.QuestData> PendingQuestDataByGuid
+        internal static readonly System.Collections.Generic.Dictionary<string, S1Datas.QuestData> PendingQuestDataByGuid
             = new System.Collections.Generic.Dictionary<string, S1Datas.QuestData>();
+
+        /// <summary>
+        /// INTERNAL: Drops quest data no quest picked up, so it cannot reach a quest in the next save.
+        /// </summary>
+        internal static void ResetState() => PendingQuestDataByGuid.Clear();
+
+        /// <summary>
+        /// INTERNAL: Drops the saved data of quests that were not restored. Otherwise a mod that creates its quest again
+        /// under the same GUID would get the state of the save that was just rejected.
+        /// </summary>
+        internal static void KeepPendingQuestData(System.Collections.Generic.IEnumerable<string?> restoredGuids)
+        {
+            var restored = new System.Collections.Generic.HashSet<string?>(restoredGuids, StringComparer.OrdinalIgnoreCase);
+            foreach (string guid in PendingQuestDataByGuid.Keys.Where(guid => !restored.Contains(guid)).ToArray())
+                PendingQuestDataByGuid.Remove(guid);
+        }
 
         /// <summary>
         /// Executes additional logic after quests are saved by the SaveManager.
@@ -237,6 +253,7 @@ namespace S1API.Internal.Patches
             if (!Directory.Exists(moddedQuestsPath))
             {
                 Directory.CreateDirectory(moddedQuestsPath);
+                KeepPendingQuestData(QuestManager.Quests.Select(quest => quest.S1Quest.StaticGUID));
                 return;
             }
 
@@ -257,6 +274,8 @@ namespace S1API.Internal.Patches
                     Logger.Error($"Modded quest in '{Path.Combine(moddedQuestsPath, questDirectory)}' failed to load; the other quests still load.\n{ex}");
                 }
             }
+
+            KeepPendingQuestData(QuestManager.Quests.Select(quest => quest.S1Quest.StaticGUID));
         }
 
         private static void LoadModdedQuestDirectory(S1Loaders.QuestsLoader loader, string moddedQuestsPath, string questDirectory)

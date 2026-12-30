@@ -10,6 +10,8 @@
     /// </remarks>
     public abstract class Registerable : IRegisterable
     {
+        private bool _destroyNotified;
+
         /// <summary>
         /// INTERNAL: Explicit interface call into the protected
         /// creation pipeline. Do not call directly from API users.
@@ -40,6 +42,27 @@
         internal virtual void DestroyInternal() =>
             OnDestroyed();
         
+        /// <summary>
+        /// INTERNAL: Runs <see cref="DestroyInternal"/> once, without letting a failing mod override interrupt the caller's
+        /// cleanup.
+        /// </summary>
+        internal void NotifyDestroyed()
+        {
+            // Set first: an override that destroys its own object gets here again.
+            if (_destroyNotified)
+                return;
+
+            _destroyNotified = true;
+            try
+            {
+                DestroyInternal();
+            }
+            catch (System.Exception ex)
+            {
+                MelonLoader.MelonLogger.Error($"[S1API] {GetType().FullName}.OnDestroyed failed: {ex}");
+            }
+        }
+
         /// <summary>
         /// Called after the instance has been created/registered.
         /// Override to perform setup that depends on registration.
