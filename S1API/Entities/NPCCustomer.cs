@@ -763,7 +763,7 @@ namespace S1API.Entities
                 {
                     var evt = GetCustomerUnityEvent("onUnlocked", true);
                     if (evt == null) return;
-                    global::S1API.Utils.EventHelper.AddListener(value, evt);
+                    global::S1API.Utils.EventHelper.AddSceneListener(value, evt);
                 }
                 catch (Exception) { }
             }
@@ -795,7 +795,7 @@ namespace S1API.Entities
                 {
                     var evt = GetCustomerUnityEvent("onDealCompleted", true);
                     if (evt == null) return;
-                    global::S1API.Utils.EventHelper.AddListener(value, evt);
+                    global::S1API.Utils.EventHelper.AddSceneListener(value, evt);
                 }
                 catch (Exception ex)
                 {
@@ -874,7 +874,7 @@ namespace S1API.Entities
 #if IL2CPPMELON
                 _contractAssignedBridge =
                     DelegateSupport.ConvertDelegate<UnityAction<S1Quests.Contract>>(
-                        new Action<S1Quests.Contract>(HandleContractAssigned))
+                        global::S1API.Internal.Lifecycle.SceneReferences.Relay<S1Quests.Contract>(HandleContractAssigned))
                     ?? throw new InvalidOperationException(
                         "Could not create the native contract-assigned listener.");
 #else
@@ -1158,7 +1158,7 @@ namespace S1API.Entities
 #endif
                             
                             // Start coroutine using MelonCoroutines
-                            MelonCoroutines.Start(WaitAndShowDialogue(container, dialogueHandler));
+                            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(WaitAndShowDialogue(container, dialogueHandler));
                         }
                     }
                 }

@@ -148,11 +148,17 @@ namespace S1API.Internal.PhoneApps
         /// </summary>
         internal static Action<string, string>? LogSinkForTesting;
 
+        /// <summary>Drops the unloaded home screen and the apps built on it. Registered apps stay.</summary>
+        internal static void ClearSceneState()
+        {
+            Built.Clear();
+            _home = null;
+        }
+
         internal static void ResetForTesting()
         {
             Registered.Clear();
-            Built.Clear();
-            _home = null;
+            ClearSceneState();
             LogSinkForTesting = null;
         }
 

@@ -312,7 +312,7 @@ namespace S1API.Casino
                 var activeSpin = new ActiveSpin(machine);
 
 #if (IL2CPPMELON)
-                activeSpin.CoroutineHandle = MelonCoroutines.Start(SpinSlotMachineForNPC(npc, machine, symbols, betAmount, activeSpin));
+                activeSpin.CoroutineHandle = global::S1API.Internal.Lifecycle.SceneCoroutines.Start(SpinSlotMachineForNPC(npc, machine, symbols, betAmount, activeSpin));
 #else
                 var coroutineService = S1DevUtilities.Singleton<S1DevUtilities.CoroutineService>.Instance;
                 if (coroutineService == null)
@@ -547,7 +547,7 @@ namespace S1API.Casino
                 {
 #if (IL2CPPMELON)
                     if (activeSpin.CoroutineHandle != null)
-                        MelonCoroutines.Stop(activeSpin.CoroutineHandle);
+                        global::S1API.Internal.Lifecycle.SceneCoroutines.Stop(activeSpin.CoroutineHandle);
 #else
                     var coroutineService = S1DevUtilities.Singleton<S1DevUtilities.CoroutineService>.Instance;
                     if (coroutineService != null && activeSpin.CoroutineHandle != null)

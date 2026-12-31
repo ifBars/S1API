@@ -347,7 +347,7 @@ namespace S1API.Internal.Deliveries
             if (!ScheduledBindings.Add(supplierKey))
                 return;
 
-            MelonCoroutines.Start(BindWhenSpawned(supplier, shop, stableId, supplierKey));
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(BindWhenSpawned(supplier, shop, stableId, supplierKey));
         }
 
         private static IEnumerator BindWhenSpawned(

@@ -20,6 +20,7 @@ using HarmonyLib;
 using MelonLoader;
 using S1API.Entities;
 using S1API.Internal.Entities;
+using S1API.Internal.Lifecycle;
 using S1API.Internal.Utils;
 using S1API.Logging;
 using UnityEngine;
@@ -148,7 +149,7 @@ namespace S1API.Internal.Patches
             if (!_startCalled)
             {
                 _startCalled = true;
-                MelonCoroutines.Start(WaitForNPCs(__instance));
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Start(WaitForNPCs(__instance));
             }
         }
 
@@ -158,7 +159,7 @@ namespace S1API.Internal.Patches
         private static IEnumerator WaitForNPCs(S1ContactsApp.ContactsApp contactsApp)
         {
             // Wait for custom NPCs to be ready - use polling for Il2Cpp compatibility
-            while (!NPCPatches.CustomNpcsReady)
+            while (contactsApp != null && !NPCPatches.CustomNpcsReady)
             {
                 yield return null;
             }
@@ -174,21 +175,16 @@ namespace S1API.Internal.Patches
                 yield break;
             
             // A few checks a second, not every frame: this searches the whole scene, inactive objects included.
-            while (!AllPresentInScene(customNPCs))
+            while (contactsApp != null && !AllPresentInScene(customNPCs))
                 yield return new WaitForSeconds(0.25f);
 
-            yield return new WaitUntil((Func<bool>)(() =>
-            {
-                return customNPCs.All(npc => npc.RelationshipDataAppliedFromPrefab);
-            }));
+            // Polled rather than WaitUntil, whose converted predicate would keep these NPCs in memory on IL2CPP.
+            while (contactsApp != null && !customNPCs.All(npc => npc.RelationshipDataAppliedFromPrefab))
+                yield return null;
 
             // Wait for all custom NPCs to have valid S1NPC references with RelationData
-            yield return new WaitUntil((Func<bool>)(() =>
-            {
-                return customNPCs.All(npc =>
-                    npc.S1NPC != null &&
-                    npc.S1NPC.RelationData != null);
-            }));
+            while (contactsApp != null && !customNPCs.All(npc => npc.S1NPC != null && npc.S1NPC.RelationData != null))
+                yield return null;
 
             // Additional frame delay to let everything settle
             yield return null;
@@ -196,8 +192,12 @@ namespace S1API.Internal.Patches
 
             // Wait per NPC rather than using only the global queue. Explicit-icon NPC sets
             // never enqueue a mugshot, while early-generated NPCs may enqueue before the rig exists.
-            yield return new WaitUntil((Func<bool>)(() =>
-                customNPCs.All(npc => npc.Appearance.MugshotReady)));
+            while (contactsApp != null && !customNPCs.All(npc => npc.Appearance.MugshotReady))
+                yield return null;
+
+            // The save was left while waiting.
+            if (contactsApp == null)
+                yield break;
 
             // Add circles after native Start so they are not processed as serialized native circles.
             AddRelationCircles(contactsApp);
@@ -295,7 +295,7 @@ namespace S1API.Internal.Patches
 
                 var cachedCircle = circle;
                 var cachedNPC = npc.S1NPC; // Cache the NPC reference directly
-                circle.onClicked = (Action)delegate
+                circle.onClicked = SceneReferences.Relay(() =>
                 {
                     contactsApp.DetailPanel.Open(cachedNPC);
 
@@ -305,7 +305,7 @@ namespace S1API.Internal.Patches
 
                     // Update selection indicator
                     contactsApp.SelectionIndicator.position = cachedCircle.Rect.position;
-                };
+                });
 
                 ApplyRoleIndicators(circle, npc.GetType());
             }
@@ -541,19 +541,15 @@ namespace S1API.Internal.Patches
                     if (startButton != null && zoomMethod != null)
                     {
                         var cachedOtherRect = otherCircle.Rect;
-                        startButton.onClick.AddListener((UnityEngine.Events.UnityAction)delegate
-                        {
-                            zoomMethod.Invoke(contactsApp, new object[] { cachedOtherRect });
-                        });
+                        startButton.onClick.AddListener(SceneReferences.UnityRelay(() =>
+                            zoomMethod.Invoke(contactsApp, new object[] { cachedOtherRect })));
                     }
 
                     if (endButton != null && zoomMethod != null)
                     {
                         var cachedNpcRect = npcCircle.Rect;
-                        endButton.onClick.AddListener((UnityEngine.Events.UnityAction)delegate
-                        {
-                            zoomMethod.Invoke(contactsApp, new object[] { cachedNpcRect });
-                        });
+                        endButton.onClick.AddListener(SceneReferences.UnityRelay(() =>
+                            zoomMethod.Invoke(contactsApp, new object[] { cachedNpcRect })));
                     }
                 }
             }

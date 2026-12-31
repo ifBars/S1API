@@ -362,7 +362,7 @@ namespace S1API.Audio
         private NativeAction CreateNativeStateChangedDispatcher()
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeAction>(NotifyStateChanged)
+            return DelegateSupport.ConvertDelegate<NativeAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(NotifyStateChanged))
                 ?? throw new InvalidOperationException("Could not create the native jukebox state-change delegate.");
 #else
             return NotifyStateChanged;

@@ -61,7 +61,7 @@ namespace S1API.Quests
         /// </summary>
         public event Action OnComplete
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, S1QuestEntry.onComplete);
+            add => global::S1API.Utils.EventHelper.AddSceneListener(value, S1QuestEntry.onComplete);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, S1QuestEntry.onComplete);
         }
 
@@ -234,7 +234,7 @@ namespace S1API.Quests
         private void SchedulePoiPresentation()
         {
             StopPendingPoiPresentation();
-            _ensurePoiPresentationCoroutine = MelonCoroutines.Start(EnsurePoiPresentation());
+            _ensurePoiPresentationCoroutine = global::S1API.Internal.Lifecycle.SceneCoroutines.Start(EnsurePoiPresentation());
         }
 
         private void StopPendingPoiPresentation()
@@ -242,7 +242,7 @@ namespace S1API.Quests
             if (_ensurePoiPresentationCoroutine == null)
                 return;
 
-            MelonCoroutines.Stop(_ensurePoiPresentationCoroutine);
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Stop(_ensurePoiPresentationCoroutine);
             _ensurePoiPresentationCoroutine = null;
         }
 

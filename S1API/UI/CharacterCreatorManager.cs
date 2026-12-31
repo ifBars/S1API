@@ -163,7 +163,7 @@ namespace S1API.UI
 
             // Restore camera transform and FOV if no other UI elements are active
             // Use coroutine to wait for base game's Close() coroutine to finish
-            MelonCoroutines.Start(RestoreAfterClose());
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(RestoreAfterClose());
 
             try
             {
@@ -302,6 +302,12 @@ namespace S1API.UI
                 }
 
                 _isInitialized = true;
+                global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() =>
+                {
+                    _s1Creator = null;
+                    _isInitialized = false;
+                    _eventsRegistered = false;
+                }, _s1Creator);
             }
             catch (Exception ex)
             {
@@ -363,7 +369,7 @@ namespace S1API.UI
                 
                 // Restore camera after a delay to let the base game's Close() coroutine finish
                 // The base game's Done() calls Close() which starts a coroutine that removes UI element
-                MelonCoroutines.Start(RestoreGameState());
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Start(RestoreGameState());
                 
                 OnCompleted?.Invoke(wrappedSettings);
             }

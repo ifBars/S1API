@@ -17,7 +17,7 @@ namespace S1API.Internal.Utils
         internal static void AddListener(Button button, Action action)
         {
             if (button == null || action == null) return;
-            global::S1API.Utils.EventHelper.AddListener(action, button.onClick);
+            global::S1API.Utils.EventHelper.AddSceneListener(action, button.onClick, button);
         }
 
         /// <summary>

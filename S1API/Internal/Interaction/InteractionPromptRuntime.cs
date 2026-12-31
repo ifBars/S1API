@@ -67,9 +67,9 @@ namespace S1API.Internal.Interaction
                 _interactable.AngleLimit = angleLimit;
                 ApplyDisplayLocation(displayPoint, displayCollider);
 
-                EventHelper.AddListener(_hoveredHandler, _interactable.onHovered);
-                EventHelper.AddListener(_interactionStartedHandler, _interactable.onInteractStart);
-                EventHelper.AddListener(_interactionEndedHandler, _interactable.onInteractEnd);
+                EventHelper.AddSceneListener(_hoveredHandler, _interactable.onHovered, _interactable);
+                EventHelper.AddSceneListener(_interactionStartedHandler, _interactable.onInteractStart, _interactable);
+                EventHelper.AddSceneListener(_interactionEndedHandler, _interactable.onInteractEnd, _interactable);
             }
             catch
             {

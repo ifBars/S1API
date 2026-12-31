@@ -1322,7 +1322,7 @@ namespace S1API.Internal.Patches
                     apiNpc.CreateInternal();
                 else
                 {
-                    MelonCoroutines.Start(NPCConversationLifecycle.RebindWhenSpawned(__instance));
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Start(NPCConversationLifecycle.RebindWhenSpawned(__instance));
                     apiNpc.CreateFromClientNetworkSpawn();
                 }
                 
@@ -1331,7 +1331,7 @@ namespace S1API.Internal.Patches
                 // We use a coroutine to delay until after the NPC is fully spawned/initialized
                 if (!InstanceFinder.IsServer)
                 {
-                    MelonCoroutines.Start(
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Start(
                         SetClientVisibilityDelayed(__instance, apiNpc));
                 }
             }
@@ -2686,7 +2686,7 @@ namespace S1API.Internal.Patches
                 // Assign customers - use a coroutine to ensure all NPCs are loaded first
                 if (dealerData.AssignedCustomerIDs != null && dealerData.AssignedCustomerIDs.Length > 0)
                 {
-                    MelonCoroutines.Start(DelayedCustomerAssignment(__instance, dealerData.AssignedCustomerIDs));
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Start(DelayedCustomerAssignment(__instance, dealerData.AssignedCustomerIDs));
                 }
 
                 // Restore contracts
@@ -3061,7 +3061,7 @@ namespace S1API.Internal.Patches
                 return;
 
             Logger.Debug($"[NPCPatches] Dealer '{dealerId}' not spawned yet; sending cash {savedCash:0.##} after spawn.");
-            MelonCoroutines.Start(SendDealerCashAfterSpawn(dealer, savedCash, dealerId));
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(SendDealerCashAfterSpawn(dealer, savedCash, dealerId));
         }
 
         private static IEnumerator SendDealerCashAfterSpawn(S1Economy.Dealer dealer, float savedCash, string dealerId)

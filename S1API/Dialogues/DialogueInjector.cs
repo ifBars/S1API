@@ -73,7 +73,7 @@ namespace S1API.Dialogues
             _isHooked = true;
 
             // @TODO: Check whether coroutines can be started with this.
-            MelonCoroutines.Start(WaitForNPCsAndInject());
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(WaitForNPCsAndInject());
         }
 
         /// <summary>

@@ -177,7 +177,7 @@ namespace S1API.Items
             // A distinct adapter keeps removal from touching an identical native listener.
             Action adapter = () => handler();
 #if IL2CPPMELON
-            NativeSlotAction nativeHandler = DelegateSupport.ConvertDelegate<NativeSlotAction>(adapter)
+            NativeSlotAction nativeHandler = DelegateSupport.ConvertDelegate<NativeSlotAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(adapter))
                 ?? throw new InvalidOperationException("Could not create the native item-slot delegate.");
             NativeSlotAction combined = current == null
                 ? nativeHandler

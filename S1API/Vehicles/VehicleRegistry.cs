@@ -213,6 +213,7 @@ namespace S1API.Vehicles
                 return existing;
             var wrapper = new LandVehicle(veh);
             _cache[veh] = wrapper;
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => _cache.Remove(veh), veh);
             return wrapper;
         }
     }

@@ -48,7 +48,7 @@ namespace S1API.Conditions
         /// </summary>
         public event Action OnEvaluateTrue
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, S1SystemTrigger.onEvaluateTrue);
+            add => global::S1API.Utils.EventHelper.AddSceneListener(value, S1SystemTrigger.onEvaluateTrue);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, S1SystemTrigger.onEvaluateTrue);
         }
 
@@ -57,7 +57,7 @@ namespace S1API.Conditions
         /// </summary>
         public event Action OnEvaluateFalse
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, S1SystemTrigger.onEvaluateFalse);
+            add => global::S1API.Utils.EventHelper.AddSceneListener(value, S1SystemTrigger.onEvaluateFalse);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, S1SystemTrigger.onEvaluateFalse);
         }
 

@@ -113,7 +113,7 @@ namespace S1API.Messaging
         private void Hook(S1Messaging.Response native)
         {
 #if IL2CPPMELON
-            native.add_OnResponseChosen(DelegateSupport.ConvertDelegate<NativeAction>(new Action(Dispatch)));
+            native.add_OnResponseChosen(DelegateSupport.ConvertDelegate<NativeAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(Dispatch)));
 #else
             native.OnResponseChosen += Dispatch;
 #endif

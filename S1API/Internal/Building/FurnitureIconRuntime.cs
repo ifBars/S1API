@@ -44,7 +44,7 @@ namespace S1API.Internal.Building
             }
 
             if (startProcessor)
-                MelonCoroutines.Start(ProcessQueue());
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Start(ProcessQueue());
         }
 
         private static IEnumerator ProcessQueue()
@@ -258,7 +258,7 @@ namespace S1API.Internal.Building
             }
 
             if (restart)
-                MelonCoroutines.Start(ProcessQueue());
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Start(ProcessQueue());
         }
 
         private enum RenderAttemptResult

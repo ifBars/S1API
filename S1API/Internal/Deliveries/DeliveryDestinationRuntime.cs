@@ -802,7 +802,7 @@ namespace S1API.Internal.Deliveries
         {
             if (!ListenedDropdowns.Add(dropdown.GetInstanceID()))
                 return;
-            dropdown.onValueChanged.AddListener((UnityEngine.Events.UnityAction<int>)delegate (int option)
+            dropdown.onValueChanged.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay<int>(option =>
             {
                 try
                 {
@@ -812,7 +812,7 @@ namespace S1API.Internal.Deliveries
                 {
                     Fail($"Delivery app dock option {option} could not be mapped to a loading dock; the order uses the option as vanilla does. {ex}");
                 }
-            });
+            }));
             Debug("Delivery app dock dropdown listener added.");
         }
 

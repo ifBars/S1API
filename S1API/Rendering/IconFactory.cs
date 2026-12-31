@@ -374,7 +374,7 @@ namespace S1API.Rendering
                 if (!_isProcessingAccessoryIcons)
                 {
                     _isProcessingAccessoryIcons = true;
-                    MelonCoroutines.Start(ProcessAccessoryIconQueue());
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Start(ProcessAccessoryIconQueue());
                 }
             }
         }

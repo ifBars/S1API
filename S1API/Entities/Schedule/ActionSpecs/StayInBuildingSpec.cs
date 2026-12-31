@@ -219,6 +219,11 @@ namespace S1API.Entities.Schedule
 						DoorIndex = DoorIndex
 					});
 				}
+				global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() =>
+				{
+					lock (PendingActions)
+						PendingActions.RemoveAll(pending => pending.Action == null);
+				}, action);
 				
 				// Try to resolve immediately in case building was just registered
 				TryResolvePendingActions();

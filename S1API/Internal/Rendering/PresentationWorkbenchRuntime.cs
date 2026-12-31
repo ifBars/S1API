@@ -253,7 +253,7 @@ namespace S1API.Internal.Rendering
                 {
                     _iconRefreshAt = -1f;
                     _iconCaptureRunning = true;
-                    MelonCoroutines.Start(
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Start(
                         CaptureIconAfterRender(_iconCaptureRevision));
                 }
 

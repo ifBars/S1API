@@ -146,21 +146,21 @@ namespace S1API.Entities.Schedule
             switch (ArriveBehaviour)
             {
                 case LocationArriveBehaviour.SmokeBreak:
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleSmoking(schedule, true), action.onStartAction);
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleSmoking(schedule, false), action.onEndAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleSmoking(schedule, true), action.onStartAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleSmoking(schedule, false), action.onEndAction);
                     break;
                 case LocationArriveBehaviour.Graffiti:
                     var destPos = destinationTransform != null ? destinationTransform.position : Destination;
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleGraffiti(this, schedule, destPos, true), action.onStartAction);
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleGraffiti(this, schedule, default, false), action.onEndAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleGraffiti(this, schedule, destPos, true), action.onStartAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleGraffiti(this, schedule, default, false), action.onEndAction);
                     break;
                 case LocationArriveBehaviour.Drinking:
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleDrinking(this, schedule, true), action.onStartAction);
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleDrinking(this, schedule, false), action.onEndAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleDrinking(this, schedule, true), action.onStartAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleDrinking(this, schedule, false), action.onEndAction);
                     break;
                 case LocationArriveBehaviour.HoldItem:
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleItemHolding(this, schedule, true), action.onStartAction);
-                    global::S1API.Utils.EventHelper.AddListener(() => ToggleItemHolding(this, schedule, false), action.onEndAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleItemHolding(this, schedule, true), action.onStartAction);
+                    global::S1API.Utils.EventHelper.AddSceneListener(() => ToggleItemHolding(this, schedule, false), action.onEndAction);
                     break;
                 case LocationArriveBehaviour.None:
                 default:

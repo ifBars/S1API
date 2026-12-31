@@ -190,6 +190,7 @@ namespace S1API.Leveling
 #endif
 
             _hookedManager = manager;
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => _hookedManager = null, manager);
         }
 
         private static void HandleRankChanged(S1Levelling.FullRank before, S1Levelling.FullRank after)

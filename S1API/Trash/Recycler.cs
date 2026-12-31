@@ -1,4 +1,5 @@
 using S1API.GameAccess;
+using S1API.Internal.Lifecycle;
 #if (MONOMELON || MONOBEPINEX)
 using S1Recycler = ScheduleOne.ObjectScripts.Recycler;
 #else
@@ -45,14 +46,9 @@ namespace S1API.Trash
             S1Recycler = recycler;
             _onStart = recycler.onStart;
             _onStop = recycler.onStop;
-#if (MONOMELON || MONOBEPINEX)
-            _startListener = new UnityAction(NotifyProcessingStarted);
-            _stopListener = new UnityAction(NotifyProcessingStopped);
-#else
             // Retain the converted delegates so removal uses the same native targets.
-            _startListener = (UnityAction)NotifyProcessingStarted;
-            _stopListener = (UnityAction)NotifyProcessingStopped;
-#endif
+            _startListener = SceneReferences.UnityRelay(NotifyProcessingStarted);
+            _stopListener = SceneReferences.UnityRelay(NotifyProcessingStopped);
 
             try
             {

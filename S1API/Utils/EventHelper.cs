@@ -16,6 +16,12 @@ namespace S1API.Utils
         internal static void RemoveListener(Action listener, Action<Action> unsubscribe) =>
             Internal.Abstraction.EventHelper.RemoveListener(listener, unsubscribe);
 
+        internal static void AddSceneListener(Action listener, UnityEvent unityEvent, UnityEngine.Object? owner = null) =>
+            Internal.Abstraction.EventHelper.AddSceneListener(listener, unityEvent, owner);
+
+        internal static void AddSceneListener<T>(Action<T> listener, UnityEvent<T> unityEvent, UnityEngine.Object? owner = null) =>
+            Internal.Abstraction.EventHelper.AddSceneListener(listener, unityEvent, owner);
+
         /// <summary>
         /// Adds a listener to a Unity event in a Mono and IL2CPP compatible manner.
         /// </summary>

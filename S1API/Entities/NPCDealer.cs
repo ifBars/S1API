@@ -184,7 +184,7 @@ namespace S1API.Entities
 
                 // Hook onLoaded (called after UI is loaded from save)
                 var prevLoaded = convo.onLoaded;
-                convo.onLoaded = new System.Action(() =>
+                convo.onLoaded = global::S1API.Internal.Lifecycle.SceneReferences.Relay(() =>
                 {
                     try { prevLoaded?.Invoke(); } catch { }
                     HideLockedEmptyConversation();
@@ -193,7 +193,7 @@ namespace S1API.Entities
 
                 // Hook onConversationOpened (called when player opens conversation)
                 var prevOpened = convo.onConversationOpened;
-                convo.onConversationOpened = new System.Action(() =>
+                convo.onConversationOpened = global::S1API.Internal.Lifecycle.SceneReferences.Relay(() =>
                 {
                     try { prevOpened?.Invoke(); } catch { }
                     RefreshDealerCategoryBadge();
@@ -985,7 +985,7 @@ namespace S1API.Entities
                     };
 
 #if IL2CPPMELON
-                    var wrapper = DelegateSupport.ConvertDelegate<NativeDealerRecruitedAction>(managedWrapper)
+                    var wrapper = DelegateSupport.ConvertDelegate<NativeDealerRecruitedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(managedWrapper))
                         ?? throw new InvalidOperationException("Failed to create IL2CPP dealer recruitment delegate.");
                     var existingValue = S1Economy.Dealer.onDealerRecruited;
                     var combined = existingValue != null
@@ -1086,9 +1086,9 @@ namespace S1API.Entities
                 onContractAcceptedField.SetValue(Component, combined);
 #else
                 var existing = Component.onContractAccepted;
-                System.Action dispatch = DispatchContractAccepted;
+                System.Action dispatch = global::S1API.Internal.Lifecycle.SceneReferences.Relay(DispatchContractAccepted);
                 Component.onContractAccepted = existing != null
-                    ? new System.Action(() =>
+                    ? global::S1API.Internal.Lifecycle.SceneReferences.Relay(() =>
                     {
                         existing?.Invoke();
                         dispatch();
@@ -1132,7 +1132,7 @@ namespace S1API.Entities
                 {
                     var evt = GetRecommendedUnityEvent(true);
                     if (evt == null) return;
-                    global::S1API.Utils.EventHelper.AddListener(value, evt);
+                    global::S1API.Utils.EventHelper.AddSceneListener(value, evt);
                 }
                 catch (Exception ex)
                 {

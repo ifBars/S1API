@@ -102,8 +102,8 @@ namespace S1API.Graffiti
         /// </summary>
         public event Action OnDrawingChanged
         {
-            add => S1SpraySurface.onDrawingChanged += value;
-            remove => S1SpraySurface.onDrawingChanged -= value;
+            add => S1SpraySurface.onDrawingChanged += global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
+            remove => S1SpraySurface.onDrawingChanged -= global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
         }
     }
 }

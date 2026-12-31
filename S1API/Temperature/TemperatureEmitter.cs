@@ -230,7 +230,7 @@ namespace S1API.Temperature
         private static NativeEmitterChangedAction CreateNativeChangedHandler(Action handler)
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeEmitterChangedAction>(handler)
+            return DelegateSupport.ConvertDelegate<NativeEmitterChangedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler))
                 ?? throw new InvalidOperationException("Could not create the native temperature-emitter delegate.");
 #else
             return handler;
@@ -246,6 +246,7 @@ namespace S1API.Temperature
 
             state = new ChangedRegistrationState(S1TemperatureEmitter);
             ChangedRegistrations.Add(instanceId, state);
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => ChangedRegistrations.Remove(instanceId), S1TemperatureEmitter);
             return state;
         }
 

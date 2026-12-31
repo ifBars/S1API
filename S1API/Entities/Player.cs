@@ -196,7 +196,10 @@ namespace S1API.Entities
             set
             {
                 if (value)
-                    InvinciblePlayers.Add(S1Player);
+                {
+                    if (InvinciblePlayers.Add(S1Player))
+                        global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(InvinciblePlayers.Clear);
+                }
                 else
                     InvinciblePlayers.Remove(S1Player);
             }
@@ -423,7 +426,7 @@ namespace S1API.Entities
         /// </summary>
         public event Action OnDeath
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, S1Player.Health.onDie);
+            add => global::S1API.Utils.EventHelper.AddSceneListener(value, S1Player.Health.onDie);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, S1Player.Health.onDie);
         }
 
@@ -432,7 +435,7 @@ namespace S1API.Entities
         /// </summary>
         public event Action OnRevive
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, S1Player.Health.onRevive);
+            add => global::S1API.Utils.EventHelper.AddSceneListener(value, S1Player.Health.onRevive);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, S1Player.Health.onRevive);
         }
 

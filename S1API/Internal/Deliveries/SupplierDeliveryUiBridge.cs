@@ -200,10 +200,10 @@ namespace S1API.Internal.Deliveries
             S1Delivery.DeliveryApp app,
             S1Delivery.DeliveryApp.DeliveryShopElement element)
         {
-            element.Button.onClick.AddListener((UnityAction)(() => app.OpenShop(element.Shop)));
+            element.Button.onClick.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(() => app.OpenShop(element.Shop)));
 #if IL2CPPMELON
             var onSelect = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<S1Delivery.DeliveryShop>>(
-                new Action<S1Delivery.DeliveryShop>(app.CloseShop));
+                global::S1API.Internal.Lifecycle.SceneReferences.Relay<S1Delivery.DeliveryShop>(app.CloseShop));
             element.Shop.OnSelect = Il2CppSystem.Delegate
                 .Combine(element.Shop.OnSelect, onSelect)
                 .Cast<Il2CppSystem.Action<S1Delivery.DeliveryShop>>();

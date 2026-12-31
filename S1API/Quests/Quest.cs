@@ -308,7 +308,7 @@ namespace S1API.Quests
             PoiAccess.SetUIPrefab(poi, uiPrefabObject);
             S1Quest.PoIPrefab = poiPrefabObject;
 
-            S1Quest.onQuestEnd.AddListener((UnityAction<S1Quests.EQuestState>)OnQuestEnded);
+            S1Quest.onQuestEnd.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay<S1Quests.EQuestState>(OnQuestEnded));
         }
 
         /// <summary>
@@ -460,7 +460,7 @@ namespace S1API.Quests
         /// </summary>
         public event Action OnComplete
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, S1Quest.onComplete);
+            add => global::S1API.Utils.EventHelper.AddSceneListener(value, S1Quest.onComplete);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, S1Quest.onComplete);
         }
 

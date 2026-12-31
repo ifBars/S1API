@@ -30,7 +30,7 @@ namespace S1API.Internal.Utils
             if (!TryGetOnValueChanged(toggle, out UnityEvent<bool>? evt) || evt == null)
                 return;
 
-            global::S1API.Utils.EventHelper.AddListener(listener, evt);
+            global::S1API.Utils.EventHelper.AddSceneListener(listener, evt, toggle);
         }
 
         /// <summary>

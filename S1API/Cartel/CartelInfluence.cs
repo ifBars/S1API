@@ -79,8 +79,10 @@ namespace S1API.Cartel
             {
                 if (value == null) return;
 #if IL2CPPMELON
+                Action<Region, float, float>? handler = value;
+                Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => handler = null);
                 Action<EMapRegion, float, float> adapter = (gameRegion, oldVal, newVal) =>
-                    value.Invoke(ConvertFromGameRegion(gameRegion), oldVal, newVal);
+                    handler?.Invoke(ConvertFromGameRegion(gameRegion), oldVal, newVal);
                 var nativeHandler = Il2CppInterop.Runtime.DelegateSupport
                     .ConvertDelegate<Il2CppSystem.Action<EMapRegion, float, float>>(adapter);
                 var current = S1Influence.OnInfluenceChanged;

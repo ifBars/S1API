@@ -284,8 +284,8 @@ namespace S1API.Entities.Schedule
                     if (gameLot != null && (gameLot.ParkingSpots == null || gameLot.ParkingSpots.Count == 0))
                     {
                         var gameVeh = vehObj as S1Vehicles.LandVehicle;
-                        if (gameVeh != null)
-                            VehiclesAtNoSpotLots.Add(gameVeh);
+                        if (gameVeh != null && VehiclesAtNoSpotLots.Add(gameVeh))
+                            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => VehiclesAtNoSpotLots.Remove(gameVeh), gameVeh);
                     }
                 }
 
