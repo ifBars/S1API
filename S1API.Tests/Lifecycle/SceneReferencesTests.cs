@@ -3,6 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using S1API.Internal.Lifecycle;
+#if MONOMELON
+using UnityEngine.Events;
+using EventHelper = S1API.Internal.Abstraction.EventHelper;
+#endif
 
 namespace S1API.Tests.Lifecycle;
 
@@ -12,6 +16,7 @@ public sealed class SceneReferencesCollection
     public const string Name = "Scene references";
 }
 
+#pragma warning disable CS0618 // The internal EventHelper is tested on purpose.
 [Collection(SceneReferencesCollection.Name)]
 public sealed class SceneReferencesTests
 {
@@ -23,29 +28,43 @@ public sealed class SceneReferencesTests
         Action<int> one = SceneReferences.Relay<int>(value => calls.Add($"one {value}"));
         Action<int, bool> two = SceneReferences.Relay<int, bool>((value, flag) => calls.Add($"two {value} {flag}"));
 
-        plain();
-        one(1);
-        two(2, true);
-        SceneReferences.ReleaseAll();
-        plain();
-        one(3);
-        two(4, false);
+        try
+        {
+            plain();
+            one(1);
+            two(2, true);
+            SceneReferences.ReleaseAll();
+            plain();
+            one(3);
+            two(4, false);
 
-        Assert.Equal(new[] { "plain", "one 1", "two 2 True" }, calls);
+            Assert.Equal(new[] { "plain", "one 1", "two 2 True" }, calls);
+        }
+        finally
+        {
+            SceneReferences.ReleaseAll();
+        }
     }
 
     [Fact]
     public void ReleasedRelayNoLongerHoldsWhatItsListenerCaptured()
     {
         var (relay, captured) = RelayWithCapture();
-        Collect();
-        Assert.True(captured.IsAlive);
+        try
+        {
+            Collect();
+            Assert.True(captured.IsAlive);
 
-        SceneReferences.ReleaseAll();
-        Collect();
+            SceneReferences.ReleaseAll();
+            Collect();
 
-        Assert.False(captured.IsAlive);
-        GC.KeepAlive(relay);
+            Assert.False(captured.IsAlive);
+            GC.KeepAlive(relay);
+        }
+        finally
+        {
+            SceneReferences.ReleaseAll();
+        }
     }
 
     [Fact]
@@ -53,12 +72,95 @@ public sealed class SceneReferencesTests
     {
         var released = 0;
         SceneReferences.ReleaseOnUnload(() => released++);
+        try
+        {
+            SceneReferences.ReleaseAll();
+            SceneReferences.ReleaseAll();
 
-        SceneReferences.ReleaseAll();
-        SceneReferences.ReleaseAll();
-
-        Assert.Equal(1, released);
+            Assert.Equal(1, released);
+        }
+        finally
+        {
+            SceneReferences.ReleaseAll();
+        }
     }
+
+#if MONOMELON
+    // UnityEvent needs GameAssembly on IL2CPP.
+    [Fact]
+    public void ListenerMovedToAnotherEventCanStillBeRemovedAfterTheUnload()
+    {
+        var calls = 0;
+        Action listener = () => calls++;
+        var sceneEvent = new UnityEvent();
+        var lastingEvent = new UnityEvent();
+        try
+        {
+            EventHelper.AddSceneListener(listener, sceneEvent);
+            EventHelper.RemoveListener(listener, sceneEvent);
+            EventHelper.AddListener(listener, lastingEvent);
+            SceneReferences.ReleaseAll();
+
+            lastingEvent.Invoke();
+            EventHelper.RemoveListener(listener, lastingEvent);
+            lastingEvent.Invoke();
+
+            Assert.Equal(1, calls);
+        }
+        finally
+        {
+            EventHelper.RemoveListener(listener, lastingEvent);
+            SceneReferences.ReleaseAll();
+        }
+    }
+
+    [Fact]
+    public void RemovedListenerIsLetGoBeforeTheUnload()
+    {
+        var sceneEvent = new UnityEvent();
+        try
+        {
+            var captured = AddAndRemoveWithCapture(sceneEvent);
+            Collect();
+
+            Assert.False(captured.IsAlive);
+        }
+        finally
+        {
+            SceneReferences.ReleaseAll();
+        }
+    }
+
+    [Fact]
+    public void ListenerStaysOnItsEventWhenRemovedFromAnother()
+    {
+        var calls = 0;
+        Action listener = () => calls++;
+        var first = new UnityEvent();
+        try
+        {
+            EventHelper.AddSceneListener(listener, first);
+            EventHelper.RemoveListener(listener, new UnityEvent());
+            first.Invoke();
+
+            Assert.Equal(1, calls);
+        }
+        finally
+        {
+            SceneReferences.ReleaseAll();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference AddAndRemoveWithCapture(UnityEvent sceneEvent)
+    {
+        var target = new object();
+        Action listener = () => GC.KeepAlive(target);
+        EventHelper.AddSceneListener(listener, sceneEvent);
+        EventHelper.RemoveListener(listener, sceneEvent);
+        return new WeakReference(target);
+    }
+#endif
 
     [Fact]
     public void FinishedRoutineLetsGoOfItsSteps()

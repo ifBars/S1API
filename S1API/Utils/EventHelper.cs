@@ -10,8 +10,8 @@ namespace S1API.Utils
     public static class EventHelper
     {
 #pragma warning disable CS0618
-        internal static void AddListener(Action listener, Action<Action> subscribe) =>
-            Internal.Abstraction.EventHelper.AddListener(listener, subscribe);
+        internal static void AddListener(Action listener, Action<Action> subscribe, UnityEngine.Object? owner = null) =>
+            Internal.Abstraction.EventHelper.AddListener(listener, subscribe, owner);
 
         internal static void RemoveListener(Action listener, Action<Action> unsubscribe) =>
             Internal.Abstraction.EventHelper.RemoveListener(listener, unsubscribe);

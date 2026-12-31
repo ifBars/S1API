@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using S1API.Internal.Lifecycle;
@@ -21,15 +22,15 @@ namespace S1API.Internal.Abstraction
         private static readonly Dictionary<Delegate, object> SubscribedGenericActions =
             new Dictionary<Delegate, object>();
 
-        internal static void AddListener(Action listener, Action<Action> subscribe)
+        internal static void AddListener(Action listener, Action<Action> subscribe, UnityEngine.Object? owner = null)
         {
             if (SubscribedActions.ContainsKey(listener))
                 return;
 
-            Action relay = SceneReferences.Relay(listener);
+            Action relay = SceneReferences.Relay(listener, owner);
             subscribe(relay);
             SubscribedActions.Add(listener, relay);
-            SceneReferences.ReleaseOnUnload(() => SubscribedActions.Remove(listener));
+            ForgetOnUnload(SubscribedActions, listener, relay, owner);
         }
 
         internal static void RemoveListener(Action listener, Action<Action> unsubscribe)
@@ -62,11 +63,23 @@ namespace S1API.Internal.Abstraction
             if (listener == null || unityEvent == null || SubscribedActions.ContainsKey(listener))
                 return;
 
-            Subscribe(listener, SceneReferences.Relay(listener, owner), unityEvent);
-            SceneReferences.ReleaseOnUnload(() => SubscribedActions.Remove(listener), owner);
+            object wrapped = Subscribe(listener, SceneReferences.Relay(listener, owner), unityEvent);
+            ForgetOnUnload(SubscribedActions, listener, wrapped, owner);
         }
 
-        private static void Subscribe(Action listener, Action target, UnityEvent unityEvent)
+        // The listener may have been removed and added to another event by then; that newer record stays.
+        private static void ForgetOnUnload(IDictionary records, Delegate listener, object wrapped, UnityEngine.Object? owner)
+        {
+            var key = new WeakReference(listener);
+            var added = new WeakReference(wrapped);
+            SceneReferences.ReleaseOnUnload(() =>
+            {
+                if (key.Target is { } target && records[target] is { } current && ReferenceEquals(current, added.Target))
+                    records.Remove(target);
+            }, owner);
+        }
+
+        private static object Subscribe(Action listener, Action target, UnityEvent unityEvent)
         {
 #if IL2CPPMELON
             UnityAction wrapped = target;
@@ -75,6 +88,7 @@ namespace S1API.Internal.Abstraction
 #endif
             unityEvent.AddListener(wrapped);
             SubscribedActions.Add(listener, wrapped);
+            return wrapped;
         }
 
         /// <summary>
@@ -119,11 +133,11 @@ namespace S1API.Internal.Abstraction
             if (listener == null || unityEvent == null || SubscribedGenericActions.ContainsKey(listener))
                 return;
 
-            Subscribe(listener, SceneReferences.Relay(listener, owner), unityEvent);
-            SceneReferences.ReleaseOnUnload(() => SubscribedGenericActions.Remove(listener), owner);
+            object wrapped = Subscribe(listener, SceneReferences.Relay(listener, owner), unityEvent);
+            ForgetOnUnload(SubscribedGenericActions, listener, wrapped, owner);
         }
 
-        private static void Subscribe<T>(Action<T> listener, Action<T> target, UnityEvent<T> unityEvent)
+        private static object Subscribe<T>(Action<T> listener, Action<T> target, UnityEvent<T> unityEvent)
         {
 #if IL2CPPMELON
             UnityAction<T> wrapped = target;
@@ -132,6 +146,7 @@ namespace S1API.Internal.Abstraction
 #endif
             unityEvent.AddListener(wrapped);
             SubscribedGenericActions.Add(listener, wrapped);
+            return wrapped;
         }
 
         /// <summary>

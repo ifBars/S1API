@@ -32,22 +32,41 @@ namespace S1API.Internal.Lifecycle
         /// </summary>
         internal static Action Relay(Action listener, UnityEngine.Object? owner = null)
         {
-            ReleaseOnUnload(() => listener = null!, owner);
-            return () => listener?.Invoke();
+            var held = Hold(listener, owner);
+            return () => held.Listener?.Invoke();
         }
 
         /// <inheritdoc cref="Relay(Action, UnityEngine.Object)"/>
         internal static Action<T> Relay<T>(Action<T> listener, UnityEngine.Object? owner = null)
         {
-            ReleaseOnUnload(() => listener = null!, owner);
-            return value => listener?.Invoke(value);
+            var held = Hold(listener, owner);
+            return value => held.Listener?.Invoke(value);
         }
 
         /// <inheritdoc cref="Relay(Action, UnityEngine.Object)"/>
         internal static Action<T1, T2> Relay<T1, T2>(Action<T1, T2> listener)
         {
-            ReleaseOnUnload(() => listener = null!);
-            return (first, second) => listener?.Invoke(first, second);
+            var held = Hold(listener, null);
+            return (first, second) => held.Listener?.Invoke(first, second);
+        }
+
+        private sealed class Held<T> where T : Delegate
+        {
+            internal T? Listener;
+        }
+
+        // Only the stand-in holds the listener. A listener that is removed early on Mono can then be collected right
+        // away, instead of waiting here for the unload.
+        private static Held<T> Hold<T>(T listener, UnityEngine.Object? owner) where T : Delegate
+        {
+            var held = new Held<T> { Listener = listener };
+            var waiting = new WeakReference<Held<T>>(held);
+            ReleaseOnUnload(() =>
+            {
+                if (waiting.TryGetTarget(out var target))
+                    target.Listener = null;
+            }, owner);
+            return held;
         }
 
 #if IL2CPPMELON

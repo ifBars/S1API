@@ -256,20 +256,20 @@ namespace S1API.Trash
             return true;
         }
 
-        private static NativeTrashAddedAction CreateNativeTrashAddedHandler(Action<string> handler)
+        private NativeTrashAddedAction CreateNativeTrashAddedHandler(Action<string> handler)
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeTrashAddedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler))
+            return DelegateSupport.ConvertDelegate<NativeTrashAddedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler, S1TrashContainer))
                 ?? throw new InvalidOperationException("Could not create the native trash-added delegate.");
 #else
             return trashId => handler(trashId);
 #endif
         }
 
-        private static NativeTrashLevelChangedAction CreateNativeTrashLevelChangedHandler(Action handler)
+        private NativeTrashLevelChangedAction CreateNativeTrashLevelChangedHandler(Action handler)
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeTrashLevelChangedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler))
+            return DelegateSupport.ConvertDelegate<NativeTrashLevelChangedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler, S1TrashContainer))
                 ?? throw new InvalidOperationException("Could not create the native trash-level delegate.");
 #else
             return () => handler();
