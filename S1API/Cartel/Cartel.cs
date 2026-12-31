@@ -78,6 +78,11 @@ namespace S1API.Cartel
 
                 _cachedInstance = new Cartel(s1Cartel);
                 _lastS1Cartel = s1Cartel;
+                Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() =>
+                {
+                    _cachedInstance = null;
+                    _lastS1Cartel = null;
+                });
                 return _cachedInstance;
             }
         }
@@ -181,6 +186,7 @@ namespace S1API.Cartel
 
                 // Track for removal
                 _eventDelegates[value] = il2cppDelegate;
+                Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => _eventDelegates.Remove(value));
 #else
                 // For Mono, use standard += operator
                 S1Cartel.OnStatusChange += (oldStatus, newStatus) =>
@@ -220,11 +226,12 @@ namespace S1API.Cartel
         /// </summary>
         private class EventWrapper
         {
-            private readonly Action<CartelStatus, CartelStatus> _handler;
+            private Action<CartelStatus, CartelStatus>? _handler;
 
             public EventWrapper(Action<CartelStatus, CartelStatus> handler)
             {
                 _handler = handler;
+                Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => _handler = null);
             }
 
             public void Handle(ECartelStatus oldStatus, ECartelStatus newStatus)

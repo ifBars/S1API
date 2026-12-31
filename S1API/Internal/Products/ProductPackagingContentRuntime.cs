@@ -453,7 +453,7 @@ namespace S1API.Internal.Products
             {
                 try
                 {
-                    MelonCoroutines.Start(
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Start(
                         ProcessGeneratedIconQueue(generation));
                 }
                 catch (Exception exception)

@@ -177,34 +177,34 @@ namespace S1API.Internal.Shops
             listingUI.onAddItem = Il2CppSystem.Delegate.Combine(
                 listingUI.onAddItem,
                 DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(
-                    new System.Action(() => shop.AddItem(listingUI))))
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay(() => shop.AddItem(listingUI))))
                 .Cast<Il2CppSystem.Action>();
             listingUI.onRemoveItem = Il2CppSystem.Delegate.Combine(
                 listingUI.onRemoveItem,
                 DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(
-                    new System.Action(() => shop.RemoveItem(listingUI))))
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay(() => shop.RemoveItem(listingUI))))
                 .Cast<Il2CppSystem.Action>();
             listingUI.onSetAmount = Il2CppSystem.Delegate.Combine(
                 listingUI.onSetAmount,
                 DelegateSupport.ConvertDelegate<Il2CppSystem.Action<int>>(
-                    new System.Action<int>(
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay<int>(
                         amount => shop.SetAmount(listingUI, amount))))
                 .Cast<Il2CppSystem.Action<int>>();
             listingUI.onAdjustAmount = Il2CppSystem.Delegate.Combine(
                 listingUI.onAdjustAmount,
                 DelegateSupport.ConvertDelegate<Il2CppSystem.Action<int>>(
-                    new System.Action<int>(
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay<int>(
                         amount => shop.AdjustAmount(listingUI, amount))))
                 .Cast<Il2CppSystem.Action<int>>();
             listingUI.hoverStart = Il2CppSystem.Delegate.Combine(
                 listingUI.hoverStart,
                 DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(
-                    new System.Action(() => shop.EntryHovered(listingUI))))
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay(() => shop.EntryHovered(listingUI))))
                 .Cast<Il2CppSystem.Action>();
             listingUI.hoverEnd = Il2CppSystem.Delegate.Combine(
                 listingUI.hoverEnd,
                 DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(
-                    new System.Action(() => shop.EntryUnhovered())))
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay(() => shop.EntryUnhovered())))
                 .Cast<Il2CppSystem.Action>();
 #else
             listingUI.onAddItem = (Action)System.Delegate.Combine(

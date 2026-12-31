@@ -288,6 +288,7 @@ namespace S1API.PhoneApp
         internal void SpawnUI(HomeScreen homeScreenInstance)
         {
             _homeScreenInstance = homeScreenInstance;
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => _homeScreenInstance = null, homeScreenInstance);
             
             GameObject? appsCanvas = homeScreenInstance.transform.parent.Find("AppsCanvas")?.gameObject;
             if (appsCanvas == null)
@@ -317,19 +318,19 @@ namespace S1API.PhoneApp
             // Subscribe to phone close apps event and register exit handler like native apps
             if (Phone.InstanceExists)
             {
-                _closeAppAction = new System.Action(CloseApp);
+                _closeAppAction = global::S1API.Internal.Lifecycle.SceneReferences.Relay(CloseApp);
                 Phone.Instance.closeApps += _closeAppAction;
                 
                 // Create IL2CPP-safe delegate instance
 #if IL2CPPMELON
-                _exitDelegate = DelegateSupport.ConvertDelegate<S1GameInput.ExitDelegate>(new System.Action<S1ExitAction>(HandleNativeExit));
+                _exitDelegate = DelegateSupport.ConvertDelegate<S1GameInput.ExitDelegate>(global::S1API.Internal.Lifecycle.SceneReferences.Relay<S1ExitAction>(HandleNativeExit));
 #else
                 _exitDelegate = new S1GameInput.ExitDelegate(HandleNativeExit);
 #endif
                 GameInput.RegisterExitListener(_exitDelegate, 1);
 
                 // Subscribe to phone closed to notify apps
-                _onPhoneClosedAction = OnPhoneClosed;
+                _onPhoneClosedAction = global::S1API.Internal.Lifecycle.SceneReferences.Relay(OnPhoneClosed);
                 Phone.Instance.onPhoneClosed += _onPhoneClosedAction;
             }
         }
@@ -401,7 +402,7 @@ namespace S1API.PhoneApp
             if (iconButton != null)
             {
                 iconButton.onClick.RemoveAllListeners();
-                global::S1API.Utils.EventHelper.AddListener(OpenApp, iconButton.onClick);
+                global::S1API.Utils.EventHelper.AddSceneListener(OpenApp, iconButton.onClick);
             }
         }
 

@@ -192,7 +192,7 @@ namespace S1API.Internal.Patches
             // Hidden until there is something to scroll.
             scrollbar.gameObject.SetActive(false);
 
-            EventHelper.AddListener<Vector2>(position =>
+            EventHelper.AddSceneListener<Vector2>(position =>
             {
                 float viewHeight = scrollRect.viewport.rect.height;
                 float contentHeight = scrollRect.content.rect.height;
@@ -210,7 +210,7 @@ namespace S1API.Internal.Patches
             }, scrollRect.onValueChanged);
 
             // Dragging the handle still scrolls.
-            EventHelper.AddListener<float>(
+            EventHelper.AddSceneListener<float>(
                 value => scrollRect.verticalNormalizedPosition = value,
                 scrollbar.onValueChanged);
         }

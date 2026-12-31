@@ -101,15 +101,15 @@ namespace S1API.Vehicles
         /// When this vehicle has started
         /// </summary>
         public event Action OnVehicleStart {
-            add => S1LandVehicle.onVehicleStart += value;
-            remove => S1LandVehicle.onVehicleStart -= value;
+            add => S1LandVehicle.onVehicleStart += global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
+            remove => S1LandVehicle.onVehicleStart -= global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
         }
         /// <summary>
         /// When this vehicle has stopped
         /// </summary>
         public event Action OnVehicleStop {
-            add => S1LandVehicle.onVehicleStop += value;
-            remove => S1LandVehicle.onVehicleStop -= value;
+            add => S1LandVehicle.onVehicleStop += global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
+            remove => S1LandVehicle.onVehicleStop -= global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
         }
 
         /// <summary>
@@ -128,8 +128,8 @@ namespace S1API.Vehicles
         /// When this vehicle has collided with something
         /// </summary>
         public event Action<Collision> OnCollision {
-            add => S1LandVehicle.onCollision += value;
-            remove => S1LandVehicle.onCollision -= value;
+            add => S1LandVehicle.onCollision += global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
+            remove => S1LandVehicle.onCollision -= global::S1API.Internal.Lifecycle.SceneReferences.GameListener(value);
         }
 
         /// <summary>

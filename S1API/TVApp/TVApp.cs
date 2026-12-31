@@ -430,7 +430,7 @@ namespace S1API.TVApp
 
             // Register exit listener at priority 3 (same as game's built-in TV apps)
 #if IL2CPPMELON
-            _exitDelegate = DelegateSupport.ConvertDelegate<S1GameInput.ExitDelegate>(new Action<S1ExitAction>(HandleExit));
+            _exitDelegate = DelegateSupport.ConvertDelegate<S1GameInput.ExitDelegate>(global::S1API.Internal.Lifecycle.SceneReferences.Relay<S1ExitAction>(HandleExit));
 #else
             _exitDelegate = new S1GameInput.ExitDelegate(HandleExit);
 #endif
@@ -481,7 +481,7 @@ namespace S1API.TVApp
             if (button != null)
             {
                 button.onClick.RemoveAllListeners();
-                global::S1API.Utils.EventHelper.AddListener(OnButtonClicked, button.onClick);
+                global::S1API.Utils.EventHelper.AddSceneListener(OnButtonClicked, button.onClick);
             }
         }
 

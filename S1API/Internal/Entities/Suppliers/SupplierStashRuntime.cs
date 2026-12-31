@@ -176,7 +176,7 @@ namespace S1API.Internal.Entities.Suppliers
 
             stash.IntObj.SetMessage($"View {stash.Supplier.LongDisplayName}'s stash");
             stash.IntObj.enabled = stash.Supplier.RelationData.Unlocked;
-            stash.IntObj.onInteractStart.AddListener((UnityAction)(() => UpdateSubtitle(stash)));
+            stash.IntObj.onInteractStart.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(() => UpdateSubtitle(stash)));
             stash.Storage.StorageEntityName = $"{stash.Supplier.LongDisplayName}'s Stash";
             if (stash.StashPoI != null)
             {
@@ -185,13 +185,13 @@ namespace S1API.Internal.Entities.Suppliers
             }
 #if IL2CPPMELON
             var onUnlocked = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<S1Relation.NPCRelationData.EUnlockType, bool>>(
-                new Action<S1Relation.NPCRelationData.EUnlockType, bool>((_, _) => EnableUnlockedStash(stash)));
+                global::S1API.Internal.Lifecycle.SceneReferences.Relay<S1Relation.NPCRelationData.EUnlockType, bool>((_, _) => EnableUnlockedStash(stash)));
             stash.Supplier.RelationData.OnUnlocked = Il2CppSystem.Delegate
                 .Combine(stash.Supplier.RelationData.OnUnlocked, onUnlocked)
                 .Cast<Il2CppSystem.Action<S1Relation.NPCRelationData.EUnlockType, bool>>();
 
             var onContentsChanged = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(
-                new Action(() => Recalculate(stash)));
+                global::S1API.Internal.Lifecycle.SceneReferences.Relay(() => Recalculate(stash)));
             stash.Storage.onContentsChanged = Il2CppSystem.Delegate
                 .Combine(stash.Storage.onContentsChanged, onContentsChanged)
                 .Cast<Il2CppSystem.Action>();
@@ -221,7 +221,7 @@ namespace S1API.Internal.Entities.Suppliers
             if (!ScheduledPlacements.Add(supplierKey))
                 return;
 
-            MelonCoroutines.Start(PlaceAfterSpawn(supplier, supplierKey));
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(PlaceAfterSpawn(supplier, supplierKey));
         }
 
         internal static S1Economy.SupplierStash? Find(S1Economy.Supplier supplier)

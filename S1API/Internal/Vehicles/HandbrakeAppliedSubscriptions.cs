@@ -30,11 +30,11 @@ namespace S1API.Internal.Vehicles
             if (ReferenceEquals(vehicle, null) || vehicle == null || handler == null)
                 return;
 
-            Action<bool> forward = applied =>
+            Action<bool> forward = Lifecycle.SceneReferences.Relay<bool>(applied =>
             {
                 if (applied)
                     handler();
-            };
+            }, vehicle);
             NativeHandbrakeChange native = forward;
             vehicle.OnHandbrakeChange += native;
 
@@ -43,6 +43,7 @@ namespace S1API.Internal.Vehicles
             {
                 subscriptions = new List<KeyValuePair<Action, NativeHandbrakeChange>>();
                 ByVehicle[key] = subscriptions;
+                Lifecycle.SceneReferences.ReleaseOnUnload(() => ByVehicle.Remove(key), vehicle);
             }
 
             subscriptions.Add(new KeyValuePair<Action, NativeHandbrakeChange>(handler, native));

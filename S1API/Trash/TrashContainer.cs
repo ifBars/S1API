@@ -256,20 +256,20 @@ namespace S1API.Trash
             return true;
         }
 
-        private static NativeTrashAddedAction CreateNativeTrashAddedHandler(Action<string> handler)
+        private NativeTrashAddedAction CreateNativeTrashAddedHandler(Action<string> handler)
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeTrashAddedAction>(handler)
+            return DelegateSupport.ConvertDelegate<NativeTrashAddedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler, S1TrashContainer))
                 ?? throw new InvalidOperationException("Could not create the native trash-added delegate.");
 #else
             return trashId => handler(trashId);
 #endif
         }
 
-        private static NativeTrashLevelChangedAction CreateNativeTrashLevelChangedHandler(Action handler)
+        private NativeTrashLevelChangedAction CreateNativeTrashLevelChangedHandler(Action handler)
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeTrashLevelChangedAction>(handler)
+            return DelegateSupport.ConvertDelegate<NativeTrashLevelChangedAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(handler, S1TrashContainer))
                 ?? throw new InvalidOperationException("Could not create the native trash-level delegate.");
 #else
             return () => handler();
@@ -281,7 +281,7 @@ namespace S1API.Trash
 #if IL2CPPMELON
             S1TrashContainer.onTrashAdded.AddListener(handler);
 #else
-            global::S1API.Utils.EventHelper.AddListener(handler, S1TrashContainer.onTrashAdded);
+            global::S1API.Utils.EventHelper.AddSceneListener(handler, S1TrashContainer.onTrashAdded, S1TrashContainer);
 #endif
         }
 
@@ -299,7 +299,7 @@ namespace S1API.Trash
 #if IL2CPPMELON
             S1TrashContainer.onTrashLevelChanged.AddListener(handler);
 #else
-            global::S1API.Utils.EventHelper.AddListener(handler, S1TrashContainer.onTrashLevelChanged);
+            global::S1API.Utils.EventHelper.AddSceneListener(handler, S1TrashContainer.onTrashLevelChanged, S1TrashContainer);
 #endif
         }
 
@@ -321,6 +321,7 @@ namespace S1API.Trash
 
             state = new TrashAddedRegistrationState(S1TrashContainer);
             TrashAddedRegistrations.Add(instanceId, state);
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => TrashAddedRegistrations.Remove(instanceId), S1TrashContainer);
             return state;
         }
 
@@ -355,6 +356,7 @@ namespace S1API.Trash
 
             state = new TrashLevelChangedRegistrationState(S1TrashContainer);
             TrashLevelChangedRegistrations.Add(instanceId, state);
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => TrashLevelChangedRegistrations.Remove(instanceId), S1TrashContainer);
             return state;
         }
 

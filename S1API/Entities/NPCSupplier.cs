@@ -242,7 +242,7 @@ namespace S1API.Entities
 
 #if IL2CPPMELON
             NativeAction dispatcher = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(
-                new Action(DispatchDeadDropReady))
+                global::S1API.Internal.Lifecycle.SceneReferences.Relay(DispatchDeadDropReady))
                 ?? throw new InvalidOperationException("Could not create the native dead-drop event dispatcher.");
 #else
             NativeAction dispatcher = DispatchDeadDropReady;

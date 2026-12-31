@@ -34,7 +34,7 @@ namespace S1API.Internal.Compatibility
             RenderingEpoch++;
             if (_captureCoroutine != null)
             {
-                MelonLoader.MelonCoroutines.Stop(_captureCoroutine);
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Stop(_captureCoroutine);
                 _captureCoroutine = null;
             }
             if (_fallbackMugshotGenerator != null)
@@ -49,7 +49,7 @@ namespace S1API.Internal.Compatibility
             S1CoreAvatar.Outfit outfit,
             Action<Texture2D> callback)
         {
-            _captureCoroutine = MelonLoader.MelonCoroutines.Start(
+            _captureCoroutine = global::S1API.Internal.Lifecycle.SceneCoroutines.Start(
                 CapturePortrait(generator, appearance, outfit, callback));
         }
 

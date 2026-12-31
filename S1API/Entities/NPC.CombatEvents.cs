@@ -196,7 +196,7 @@ namespace S1API.Entities
                 return;
             }
             _knockedOutRelay ??= RaiseKnockedOut;
-            global::S1API.Utils.EventHelper.AddListener(_knockedOutRelay, nativeEvent);
+            global::S1API.Utils.EventHelper.AddSceneListener(_knockedOutRelay, nativeEvent);
             _knockedOutRelayEvent = nativeEvent;
             _knockedOutRelayAttached = true;
         }

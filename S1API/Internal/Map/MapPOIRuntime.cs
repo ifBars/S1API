@@ -55,7 +55,7 @@ namespace S1API.Internal.Map
                 return;
             }
 
-            _initializationCoroutine = MelonCoroutines.Start(InitializeWhenReady());
+            _initializationCoroutine = global::S1API.Internal.Lifecycle.SceneCoroutines.Start(InitializeWhenReady());
         }
 
         internal void ApplyLabel()
@@ -177,7 +177,7 @@ namespace S1API.Internal.Map
             {
                 try
                 {
-                    MelonCoroutines.Stop(_initializationCoroutine);
+                    global::S1API.Internal.Lifecycle.SceneCoroutines.Stop(_initializationCoroutine);
                 }
                 catch
                 {
@@ -230,7 +230,7 @@ namespace S1API.Internal.Map
             _nativePOI = _root.AddComponent<S1Map.POI>();
             _nativePOI.OnUICreated = new UnityEvent();
 #if IL2CPPMELON
-            _nativePOI.OnUICreated.AddListener((UnityAction)ApplyUIState);
+            _nativePOI.OnUICreated.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(ApplyUIState));
 #else
             _nativePOI.OnUICreated.AddListener(new UnityAction(ApplyUIState));
 #endif

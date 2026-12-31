@@ -668,7 +668,7 @@ namespace S1API.Internal.Products
             }
 
             if (startProcessor)
-                MelonCoroutines.Start(ProcessGeneratedIconQueue());
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Start(ProcessGeneratedIconQueue());
         }
 
         private static IEnumerator ProcessGeneratedIconQueue()

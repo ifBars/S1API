@@ -122,8 +122,8 @@ namespace S1API.Doors
 
         private void SubscribeToEvents()
         {
-            global::S1API.Utils.EventHelper.AddListener(HandleDoorOpened, _controller.onDoorOpened);
-            global::S1API.Utils.EventHelper.AddListener(HandleDoorClosed, _controller.onDoorClosed);
+            global::S1API.Utils.EventHelper.AddSceneListener(HandleDoorOpened, _controller.onDoorOpened, _controller);
+            global::S1API.Utils.EventHelper.AddSceneListener(HandleDoorClosed, _controller.onDoorClosed, _controller);
         }
 
         private void HandleDoorOpened(S1Doors.EDoorSide side)

@@ -277,7 +277,7 @@ namespace S1API.Entities.Schedule
 
             // Start a coroutine that waits for arrival, then starts gambling
 #if (IL2CPPMELON)
-            MelonCoroutines.Start(WaitForArrivalThenGamble(npc, targetPosition, BetAmount, MaxSearchDistance, 
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(WaitForArrivalThenGamble(npc, targetPosition, BetAmount, MaxSearchDistance, 
                 SessionMode, SpinCount, EndTime, TimeBetweenSpins, effectiveStartTime));
 #else
             S1DevUtilities.Singleton<S1DevUtilities.CoroutineService>.Instance.StartCoroutine(

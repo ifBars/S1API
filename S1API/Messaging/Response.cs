@@ -113,7 +113,9 @@ namespace S1API.Messaging
         private void Hook(S1Messaging.Response native)
         {
 #if IL2CPPMELON
-            native.add_OnResponseChosen(DelegateSupport.ConvertDelegate<NativeAction>(new Action(Dispatch)));
+            native.add_OnResponseChosen(DelegateSupport.ConvertDelegate<NativeAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(Dispatch)));
+            // Its listener stops at the unload, so a response a mod keeps is created again for the next save.
+            global::S1API.Internal.Lifecycle.SceneReferences.ReleaseOnUnload(() => _native = null);
 #else
             native.OnResponseChosen += Dispatch;
 #endif

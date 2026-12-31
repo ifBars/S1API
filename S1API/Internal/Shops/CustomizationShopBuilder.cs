@@ -298,7 +298,7 @@ namespace S1API.Internal.Shops
         }
 
         // Shop scenes can unload; destroyed categories and options are dropped from the bookkeeping.
-        private static void Prune()
+        internal static void Prune()
         {
             Categories.RemoveAll(c => c.Category == null);
             Shops.RemoveAll(s => s.UI == null);
@@ -426,9 +426,9 @@ namespace S1API.Internal.Shops
         // Late path: the category's Awake already ran, so repeat what it does for an option.
         private static void WireToCategory(S1UICustomization.CharacterCustomizationCategory category, S1UICustomization.CharacterCustomizationOption option)
         {
-            option.onSelect.AddListener((UnityAction)(() => CallCategory(category, "OptionSelected", option)));
-            option.onDeselect.AddListener((UnityAction)(() => CallCategory(category, "OptionDeselected", option)));
-            option.onPurchase.AddListener((UnityAction)(() => CallCategory(category, "OptionPurchased", option)));
+            option.onSelect.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(() => CallCategory(category, "OptionSelected", option)));
+            option.onDeselect.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(() => CallCategory(category, "OptionDeselected", option)));
+            option.onPurchase.AddListener(global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(() => CallCategory(category, "OptionPurchased", option)));
 
             var options = GetOptions(category);
             options.Add(option);

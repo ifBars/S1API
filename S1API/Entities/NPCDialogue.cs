@@ -412,9 +412,9 @@ namespace S1API.Entities
             // Handler events are invoked from DialogueHandler.ChoiceCallback and DialogueCallback
             try
             {
-                global::S1API.Utils.EventHelper.AddListener(Internal_OnChoice, handler.onDialogueChoiceChosen);
-                global::S1API.Utils.EventHelper.AddListener(Internal_OnNode, handler.onDialogueNodeDisplayed);
-                global::S1API.Utils.EventHelper.AddListener(Internal_OnConversationStart, handler.onConversationStart);
+                global::S1API.Utils.EventHelper.AddSceneListener(Internal_OnChoice, handler.onDialogueChoiceChosen);
+                global::S1API.Utils.EventHelper.AddSceneListener(Internal_OnNode, handler.onDialogueNodeDisplayed);
+                global::S1API.Utils.EventHelper.AddSceneListener(Internal_OnConversationStart, handler.onConversationStart);
                 handler.OnDialogueEnd += dialogueEndedDispatcher;
             }
             catch
@@ -586,7 +586,7 @@ namespace S1API.Entities
                 try { controller.ClearOverrideContainer(); } catch { }
                 try { global::S1API.Utils.EventHelper.RemoveListener((System.Action)ClearOnce, Handler.onConversationStart); } catch { }
             }
-            try { global::S1API.Utils.EventHelper.AddListener((System.Action)ClearOnce, Handler.onConversationStart); } catch { }
+            try { global::S1API.Utils.EventHelper.AddSceneListener((System.Action)ClearOnce, Handler.onConversationStart); } catch { }
 
             return true;
         }
@@ -647,7 +647,7 @@ namespace S1API.Entities
         private NativeAction? CreateDialogueEndedDispatcher()
         {
 #if IL2CPPMELON
-            return DelegateSupport.ConvertDelegate<NativeAction>(new Action(Internal_OnDialogueEnded));
+            return DelegateSupport.ConvertDelegate<NativeAction>(global::S1API.Internal.Lifecycle.SceneReferences.Relay(Internal_OnDialogueEnded));
 #else
             return Internal_OnDialogueEnded;
 #endif

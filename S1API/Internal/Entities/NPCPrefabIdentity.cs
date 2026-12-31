@@ -203,7 +203,7 @@ namespace S1API.Internal.Entities
             // apply immediately, then retry briefly in case Avatar isn't yet available on clients.
             TryApplyNow();
             if (!_applied)
-                MelonCoroutines.Start(DelayedApply());
+                global::S1API.Internal.Lifecycle.SceneCoroutines.Start(DelayedApply());
         }
 
         /// <summary>

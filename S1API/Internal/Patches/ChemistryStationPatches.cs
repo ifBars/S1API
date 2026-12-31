@@ -266,7 +266,7 @@ namespace S1API.Internal.Patches
                     continue;
 
                 entry.Button.onClick.AddListener(
-                    (UnityAction)(() => SelectRecipeFromClick(canvas, entry)));
+                    global::S1API.Internal.Lifecycle.SceneReferences.UnityRelay(() => SelectRecipeFromClick(canvas, entry)));
             }
         }
 

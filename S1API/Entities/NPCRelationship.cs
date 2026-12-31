@@ -193,7 +193,7 @@ namespace S1API.Entities
 
                     object? existing = GetNativeEventValue(member, Component);
 #if IL2CPPMELON
-                    System.Action<float> wrapped = new System.Action<float>(d => { try { value(d); } catch { } });
+                    System.Action<float> wrapped = global::S1API.Internal.Lifecycle.SceneReferences.Relay<float>(d => { try { value(d); } catch { } });
                     var combined = (Il2CppSystem.Delegate)Il2CppSystem.Delegate.Combine(existing as Il2CppSystem.Delegate, (Il2CppSystem.Delegate)(object)wrapped);
                     SetNativeEventValue(member, Component, combined);
                     _relationshipChangedHandlers[value] = wrapped;
@@ -327,7 +327,7 @@ namespace S1API.Entities
 #if IL2CPPMELON
             _nativeRelationshipUnlockedDispatcher =
                 DelegateSupport.ConvertDelegate<NativeRelationshipUnlockedAction>(
-                    new Action<S1Relation.NPCRelationData.EUnlockType, bool>(
+                    global::S1API.Internal.Lifecycle.SceneReferences.Relay<S1Relation.NPCRelationData.EUnlockType, bool>(
                         DispatchUnlocked))
                 ?? throw new InvalidOperationException(
                     "Could not create the native relationship-unlocked dispatcher.");

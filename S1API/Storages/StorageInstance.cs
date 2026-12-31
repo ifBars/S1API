@@ -363,7 +363,7 @@ namespace S1API.Storages
         /// </summary>
         public event Action OnOpened
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, h => S1Storage.onOpened += h);
+            add => global::S1API.Utils.EventHelper.AddListener(value, h => S1Storage.onOpened += h, S1Storage);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, h => S1Storage.onOpened -= h);
         }
 
@@ -372,7 +372,7 @@ namespace S1API.Storages
         /// </summary>
         public event Action OnClosed
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, h => S1Storage.onClosed += h);
+            add => global::S1API.Utils.EventHelper.AddListener(value, h => S1Storage.onClosed += h, S1Storage);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, h => S1Storage.onClosed -= h);
         }
 
@@ -381,7 +381,7 @@ namespace S1API.Storages
         /// </summary>
         public event Action OnContentsChanged
         {
-            add => global::S1API.Utils.EventHelper.AddListener(value, h => S1Storage.onContentsChanged += h);
+            add => global::S1API.Utils.EventHelper.AddListener(value, h => S1Storage.onContentsChanged += h, S1Storage);
             remove => global::S1API.Utils.EventHelper.RemoveListener(value, h => S1Storage.onContentsChanged -= h);
         }
     }

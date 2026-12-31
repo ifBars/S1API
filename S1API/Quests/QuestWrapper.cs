@@ -86,7 +86,7 @@ namespace S1API.Quests
             {
                 if (_isBaseGameQuest)
                 {
-                    global::S1API.Utils.EventHelper.AddListener(value, _baseGameQuest!.onComplete);
+                    global::S1API.Utils.EventHelper.AddSceneListener(value, _baseGameQuest!.onComplete);
                 }
                 else
                 {
@@ -128,7 +128,7 @@ namespace S1API.Quests
                     _failWrapperActions[value] = wrapper;
                     
                     // Subscribe to onQuestEnd
-                    global::S1API.Utils.EventHelper.AddListener(wrapper, _baseGameQuest!.onQuestEnd);
+                    global::S1API.Utils.EventHelper.AddSceneListener(wrapper, _baseGameQuest!.onQuestEnd);
                 }
                 else
                 {

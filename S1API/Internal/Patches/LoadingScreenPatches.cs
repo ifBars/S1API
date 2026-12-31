@@ -88,7 +88,7 @@ namespace S1API.Internal.Patches
 
             _isWaitingForRenderedIcons = true;
             _waitForMugshots = waitForMugshots;
-            MelonCoroutines.Start(
+            global::S1API.Internal.Lifecycle.SceneCoroutines.Start(
                 WaitForRenderedIconsThenClose(
                     __instance,
                     waitForMugshots));

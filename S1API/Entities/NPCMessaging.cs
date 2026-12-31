@@ -128,7 +128,7 @@ namespace S1API.Entities
 
 #if (IL2CPPMELON)
             _nativeConversationOpenedDispatcher = DelegateSupport.ConvertDelegate<NativeAction>(
-                new Action(DispatchConversationOpened))
+                global::S1API.Internal.Lifecycle.SceneReferences.Relay(DispatchConversationOpened))
                 ?? throw new InvalidOperationException("Could not create the native conversation-opened dispatcher.");
 #else
             _nativeConversationOpenedDispatcher = DispatchConversationOpened;

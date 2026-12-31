@@ -381,7 +381,7 @@ namespace S1API.Dialogues
             if (_handler != diag || _node != node) ClearPaging();
         }
 
-        private static void ClearPaging()
+        internal static void ClearPaging()
         {
             _handler = null;
             _node = null;

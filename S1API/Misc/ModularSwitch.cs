@@ -105,12 +105,12 @@ namespace S1API.Misc
         private void SubscribeToEvents()
         {
 #if !MONOMELON
-            _switch.onToggled += new System.Action<bool>(HandleToggled);
+            _switch.onToggled += global::S1API.Internal.Lifecycle.SceneReferences.Relay<bool>(HandleToggled, _switch);
 #else
             _switch.onToggled += HandleToggled;
 #endif
-            global::S1API.Utils.EventHelper.AddListener(HandleSwitchedOn, _switch.switchedOn);
-            global::S1API.Utils.EventHelper.AddListener(HandleSwitchedOff, _switch.switchedOff);
+            global::S1API.Utils.EventHelper.AddSceneListener(HandleSwitchedOn, _switch.switchedOn, _switch);
+            global::S1API.Utils.EventHelper.AddSceneListener(HandleSwitchedOff, _switch.switchedOff, _switch);
         }
 
         private void HandleToggled(bool isOn) =>
@@ -152,7 +152,7 @@ namespace S1API.Misc
                             intObj.SetMessage(_offMessage);
                         }
                     };
-                    global::S1API.Utils.EventHelper.AddListener(hoverHandler, intObj.onHovered);
+                    global::S1API.Utils.EventHelper.AddSceneListener(hoverHandler, intObj.onHovered, intObj);
                     _hoverListenerAdded = true;
                 }
             }

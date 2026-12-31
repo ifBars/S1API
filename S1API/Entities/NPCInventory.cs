@@ -158,7 +158,7 @@ namespace S1API.Entities
                     var slot = new S1Items.ItemSlot();
                     
 #if IL2CPPMELON
-                    var handler = new System.Action(() =>
+                    var handler = global::S1API.Internal.Lifecycle.SceneReferences.Relay(() =>
                     {
                         try { TryInvokeContentsChanged(inv); }
                         catch
